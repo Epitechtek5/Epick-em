@@ -28,6 +28,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const CLIENT_ID: &str = "epickem-test.apps.googleusercontent.com";
 const REDIRECT_URI: &str = "https://epickem.test/auth/google/callback";
+const WEB_REDIRECT_URI: &str = "https://epickem.test/auth/google/web-callback";
 const KID: &str = "cle-de-test";
 
 type Tweak = fn(&mut Value);
@@ -54,17 +55,22 @@ fn signing_key() -> &'static (EncodingKey, JwkSet) {
 /// `code_challenge` PKCE que le vérificateur présenté doit satisfaire.
 #[derive(Default)]
 struct FakeGoogle {
-    codes: Mutex<HashMap<String, (String, String)>>,
+    codes: Mutex<HashMap<String, (String, String, String)>>,
     down: AtomicBool,
 }
 
 #[async_trait]
 impl OidcProvider for FakeGoogle {
-    async fn exchange_code(&self, code: &str, verifier: &str) -> Result<String, OidcError> {
+    async fn exchange_code(
+        &self,
+        code: &str,
+        verifier: &str,
+        redirect_uri: &str,
+    ) -> Result<String, OidcError> {
         if self.down.load(Ordering::SeqCst) {
             return Err(OidcError::Provider("panne simulée".into()));
         }
-        let (token, challenge) = self
+        let (token, challenge, expected_uri) = self
             .codes
             .lock()
             .unwrap()
@@ -72,6 +78,9 @@ impl OidcProvider for FakeGoogle {
             .ok_or_else(|| OidcError::Provider("code inconnu".into()))?;
         if pkce_challenge(verifier) != challenge {
             return Err(OidcError::Provider("PKCE refusé".into()));
+        }
+        if redirect_uri != expected_uri {
+            return Err(OidcError::Provider("redirect_uri différente".into()));
         }
         Ok(token)
     }
@@ -133,13 +142,16 @@ fn consent(
     let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
     assert_eq!(query["state"], authorization["state"].as_str().unwrap());
     assert_eq!(query["client_id"], CLIENT_ID);
-    assert_eq!(query["redirect_uri"], REDIRECT_URI);
+    let web = query["state"].starts_with("web.");
+    let redirect_uri = if web { WEB_REDIRECT_URI } else { REDIRECT_URI };
+    assert_eq!(query["redirect_uri"], redirect_uri);
     let code = format!("code-{}", uuid::Uuid::new_v4());
     google.codes.lock().unwrap().insert(
         code.clone(),
         (
             id_token(who, &query["nonce"], tweak),
             query["code_challenge"].clone(),
+            redirect_uri.into(),
         ),
     );
     (code, query["state"].clone())
@@ -180,6 +192,7 @@ async fn setup(
                 client_id: CLIENT_ID.into(),
                 client_secret: "secret".into(),
                 redirect_uri: REDIRECT_URI.into(),
+                web_redirect_uri: Some(WEB_REDIRECT_URI.into()),
             },
             google.clone(),
         ))
@@ -559,6 +572,60 @@ async fn linking_never_steals_an_identity() {
         Value::Null
     );
     assert_eq!(status, StatusCode::CONFLICT);
+}
+
+#[actix_web::test]
+async fn web_and_mobile_return_to_their_own_address() {
+    let (app, google, _) = setup(ALL).await;
+    for (path, web) in [
+        ("/auth/google/authorize", false),
+        ("/auth/google/authorize?client=mobile", false),
+        ("/auth/google/authorize?client=web", true),
+    ] {
+        let (status, authorization) = post(&app, path, json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        let (code, state) = consent(&google, &authorization, &who("g-w", "w@gmail.com"), |_| {});
+        assert_eq!(state.starts_with("web."), web, "{path}");
+        // Le client d'une demande ne peut pas être changé par l'appelant.
+        let forged = match state.strip_prefix("web.") {
+            Some(token) => token.to_string(),
+            None => format!("web.{state}"),
+        };
+        let (status, body) = post(
+            &app,
+            "/auth/google/callback",
+            json!({ "code": code, "state": forged }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{path}: {body}");
+        let (status, body) = post(
+            &app,
+            "/auth/google/callback",
+            json!({ "code": code, "state": state }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{path}: {body}");
+    }
+    let (status, _) = post(&app, "/auth/google/authorize?client=autre", json!({})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let alice = logged_in_as(&app, "alice", "secret123").await;
+    let (_, authorization) = post_as(
+        &app,
+        access(&alice),
+        "/account/google/authorize?client=web",
+        json!({}),
+    )
+    .await;
+    let (code, state) = consent(&google, &authorization, &who("g-l", "l@gmail.com"), |_| {});
+    let (status, body) = post_as(
+        &app,
+        access(&alice),
+        "/account/google/link",
+        json!({ "code": code, "state": state }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
 }
 
 #[actix_web::test]

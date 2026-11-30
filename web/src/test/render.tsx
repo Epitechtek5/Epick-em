@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 
 import App from '@/App'
+import type { SecurityStatus } from '@/features/security/api'
 import type { Team, TournamentTeam } from '@/features/teams/types'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { AuthProvider } from '@/lib/auth/AuthProvider'
@@ -70,6 +71,16 @@ export async function renderSignedIn(username = 'alice') {
 // Session déjà ouverte avec un rôle donné (sans passer par l'écran de connexion).
 export function signInAs(role: Role = 'user', username = 'alice') {
   tokenStore.set({ accessToken: makeJwt(role, username), refreshToken: 'refresh-1' })
+}
+
+// Compte par mot de passe, sans Google ni double authentification (GET /account/security).
+export const SECURITY: SecurityStatus = {
+  password_set: true,
+  google_linked: false,
+  two_factor_enabled: false,
+  recovery_codes_remaining: 0,
+  google_available: true,
+  two_factor_available: true,
 }
 
 export const GAME_A = {

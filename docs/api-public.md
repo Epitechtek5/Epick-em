@@ -19,7 +19,7 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /forgot-password` | aucune | `{ email }` | `204` (toujours, voir ci-dessous) |
 | `POST /reset-password` | aucune | `{ token, password }` | `204` |
 | `POST /login/2fa` | aucune | `{ mfa_token, code }` (TOTP ou code de récupération) | `200` jetons |
-| `POST /auth/google/authorize` | aucune | — | `200` `{ authorization_url, state }` |
+| `POST /auth/google/authorize` | aucune | `?client` (`mobile` par défaut, ou `web`) | `200` `{ authorization_url, state }` |
 | `POST /auth/google/callback` | aucune | `{ code, state }` | `200` jetons ou défi de second facteur |
 | `GET /account/security` | JWT valide | — | `200` `{ password_set, google_linked, two_factor_enabled, recovery_codes_remaining, google_available, two_factor_available }` |
 | `POST /account/google/authorize` | JWT valide | — | `200` `{ authorization_url, state }` |
@@ -399,6 +399,7 @@ Format `{ "error", "message", "errors"? }` :
 | `RESEND_API_KEY` | — (facultative) | clé d'API [Resend](https://resend.com) ; sans elle, aucun e-mail n'est envoyé (un avertissement est journalisé au démarrage) |
 | `MAIL_FROM` | `Epick'em <onboarding@resend.dev>` | expéditeur, sur un domaine vérifié chez Resend en production |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | — (facultatives, toutes ou aucune) | connexion Google ; l'URL de retour (HTTPS, ou HTTP vers `localhost`) est la page du front enregistrée dans la console Google |
+| `GOOGLE_WEB_REDIRECT_URI` | `GOOGLE_REDIRECT_URI` | URL de retour des demandes `?client=web` (`/auth/google/authorize` et `/account/google/authorize`), `<origine du front>/auth/google/web-callback` ; requise dès que l'application mobile est associée au domaine, car elle intercepte `/auth/google/callback` (App Link) |
 | `TOTP_ENCRYPTION_KEY` | — (facultative) | 64 caractères hexadécimaux (`openssl rand -hex 32`) chiffrant les secrets TOTP ; sans elle, la double authentification est indisponible. Secret critique : la perdre bloque les comptes protégés |
 | `INVITATION_DEFAULT_TTL_HOURS` | `168` | validité par défaut d'une invitation |
 | `INVITATION_MAX_TTL_HOURS` | `720` | validité maximale demandable |

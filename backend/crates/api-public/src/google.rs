@@ -51,11 +51,20 @@ impl std::error::Error for OidcError {}
 #[async_trait]
 pub trait OidcProvider: Send + Sync {
     /// Échange le code d'autorisation contre le jeton d'identité (JWT brut).
-    async fn exchange_code(&self, code: &str, code_verifier: &str) -> Result<String, OidcError>;
+    /// `redirect_uri` est celle de la demande d'autorisation.
+    async fn exchange_code(
+        &self,
+        code: &str,
+        code_verifier: &str,
+        redirect_uri: &str,
+    ) -> Result<String, OidcError>;
 
     /// Clés publiques de signature ; `refresh` ignore le cache.
     async fn signing_keys(&self, refresh: bool) -> Result<JwkSet, OidcError>;
 }
+
+/// Préfixe du `state` d'une demande faite par le front web.
+pub const WEB_STATE_PREFIX: &str = "web.";
 
 /// Identité vérifiée.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,12 +105,22 @@ impl GoogleAuth {
         Ok(Self::new(config, provider))
     }
 
+    /// URL de retour du client qui a lancé la demande, lue dans le `state`. Celui-ci vient du
+    /// serveur et n'est accepté que si son empreinte est enregistrée : le client ne peut pas être
+    /// changé entre l'autorisation et l'échange du code.
+    fn redirect_uri(&self, state: &str) -> &str {
+        match &self.config.web_redirect_uri {
+            Some(uri) if state.starts_with(WEB_STATE_PREFIX) => uri,
+            _ => &self.config.redirect_uri,
+        }
+    }
+
     /// URL vers laquelle rediriger le navigateur.
     pub fn authorization_url(&self, state: &str, nonce: &str, code_verifier: &str) -> String {
         let mut url = url::Url::parse(AUTHORIZATION_ENDPOINT).expect("URL constante valide");
         url.query_pairs_mut()
             .append_pair("client_id", &self.config.client_id)
-            .append_pair("redirect_uri", &self.config.redirect_uri)
+            .append_pair("redirect_uri", self.redirect_uri(state))
             .append_pair("response_type", "code")
             .append_pair("scope", "openid email profile")
             .append_pair("state", state)
@@ -116,10 +135,14 @@ impl GoogleAuth {
     pub async fn authenticate(
         &self,
         code: &str,
+        state: &str,
         code_verifier: &str,
         nonce: &str,
     ) -> Result<Identity, OidcError> {
-        let id_token = self.provider.exchange_code(code, code_verifier).await?;
+        let id_token = self
+            .provider
+            .exchange_code(code, code_verifier, self.redirect_uri(state))
+            .await?;
         let kid = jsonwebtoken::decode_header(&id_token)
             .map_err(|err| OidcError::InvalidToken(err.to_string()))?
             .kid
@@ -188,7 +211,6 @@ struct GoogleHttp {
     client: reqwest::Client,
     client_id: String,
     client_secret: String,
-    redirect_uri: String,
     keys: Mutex<Option<(JwkSet, Instant)>>,
 }
 
@@ -201,7 +223,6 @@ impl GoogleHttp {
                 .build()?,
             client_id: config.client_id.clone(),
             client_secret: config.client_secret.clone(),
-            redirect_uri: config.redirect_uri.clone(),
             keys: Mutex::new(None),
         })
     }
@@ -214,7 +235,12 @@ struct TokenEndpointResponse {
 
 #[async_trait]
 impl OidcProvider for GoogleHttp {
-    async fn exchange_code(&self, code: &str, code_verifier: &str) -> Result<String, OidcError> {
+    async fn exchange_code(
+        &self,
+        code: &str,
+        code_verifier: &str,
+        redirect_uri: &str,
+    ) -> Result<String, OidcError> {
         let response = self
             .client
             .post(TOKEN_ENDPOINT)
@@ -224,7 +250,7 @@ impl OidcProvider for GoogleHttp {
                 ("code_verifier", code_verifier),
                 ("client_id", &self.client_id),
                 ("client_secret", &self.client_secret),
-                ("redirect_uri", &self.redirect_uri),
+                ("redirect_uri", redirect_uri),
             ])
             .send()
             .await
@@ -282,7 +308,7 @@ mod tests {
         struct Never;
         #[async_trait]
         impl OidcProvider for Never {
-            async fn exchange_code(&self, _: &str, _: &str) -> Result<String, OidcError> {
+            async fn exchange_code(&self, _: &str, _: &str, _: &str) -> Result<String, OidcError> {
                 unreachable!()
             }
             async fn signing_keys(&self, _: bool) -> Result<JwkSet, OidcError> {
@@ -294,6 +320,7 @@ mod tests {
                 client_id: "client".into(),
                 client_secret: "secret".into(),
                 redirect_uri: "https://epickem.test/auth/google".into(),
+                web_redirect_uri: None,
             },
             Arc::new(Never),
         );
