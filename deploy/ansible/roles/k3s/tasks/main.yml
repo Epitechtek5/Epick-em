@@ -62,3 +62,25 @@
     remote_src: true
     extra_opts: [--strip-components=1, --wildcards, "*/helm"]
     creates: /usr/local/bin/helm
+
+# Redirection HTTP → HTTPS pour tout le cluster (Traefik). Le défi HTTP-01 de cert-manager suit
+# la redirection vers 443 : Let's Encrypt ne vérifie pas le certificat à ce stade.
+- name: Traefik — redirection de HTTP vers HTTPS
+  ansible.builtin.copy:
+    dest: /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
+    content: |
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChartConfig
+      metadata:
+        name: traefik
+        namespace: kube-system
+      spec:
+        valuesContent: |-
+          ports:
+            web:
+              redirections:
+                entryPoint:
+                  to: websecure
+                  scheme: https
+                  permanent: true
+    mode: "0644"
