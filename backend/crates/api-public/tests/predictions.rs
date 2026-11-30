@@ -230,7 +230,19 @@ async fn every_route_requires_a_token() {
 #[actix_web::test]
 async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     let store = Arc::new(MemoryStore::new());
-    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let events = Arc::new(infra::MemoryBus::new());
+    let live = Arc::new(infra::MemoryLive::new());
+    let config = api_public::config::AuthConfig {
+        jwt_secret: common::SECRET.into(),
+        access_token_ttl: Duration::from_secs(900),
+        refresh_token_ttl: Duration::from_secs(3600),
+    };
+    let state = common::with_test_mailer(
+        api_public::AppState::new(store.clone(), config)
+            .unwrap()
+            .with_bus(events.clone(), live.clone()),
+    );
+    let app = actix_web::test::init_service(api_public::app(state)).await;
     let a = arena(&app, store).await;
     let (tid, step, ids) = (&a.tournament, &a.step, &a.participants);
     let (fan, rival) = (&a.fans[0], &a.fans[1]);
@@ -572,7 +584,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     let (_, mine) = get(&app, &format!("/predictions?tournament_id={tid}"), fan).await;
     assert_eq!(mine.as_array().unwrap().len(), 1);
 
-    // A correction after settlement is consumed by the periodic worker and replaces points.
+    // A correction after settlement produces an event and replaces points.
     let corrected_results: Vec<Value> = ids
         .iter()
         .enumerate()
@@ -600,6 +612,18 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{corrected_result}");
+    let correction = events
+        .published()
+        .into_iter()
+        .find(|event| {
+            event.kind
+                == domain::events::EventKind::ScoreCorrected {
+                    tournament_id: tid.parse().unwrap(),
+                    match_id: Some(main.parse().unwrap()),
+                    cause: domain::events::ChangeCause::Api,
+                }
+        })
+        .expect("a committed correction must emit score.corrected");
     // Correcting a completed tournament can reopen its sporting state, never its wagers.
     let (status, _) = put(
         &app,
@@ -618,10 +642,17 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     .await;
     assert_eq!(status, StatusCode::OK, "{response}");
 
-    resolve_pending(a.store.as_ref() as &dyn AuthStore, 10)
+    let mut notices = infra::LiveBus::subscribe(live.as_ref());
+    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction)
         .await
         .unwrap();
     let (_, corrected) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
+    let (_, corrected_global) = get(&app, "/leaderboard", fan).await;
+    assert_eq!(corrected_global, corrected);
+    assert!(
+        std::iter::from_fn(|| notices.try_recv().ok())
+            .any(|message| message.event == domain::events::live::PICKEM_RESOLVED)
+    );
     let fan_score = corrected
         .as_array()
         .unwrap()
@@ -639,7 +670,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
         .find(|q| q["id"] == scorer_q.as_str())
         .unwrap();
     assert_eq!(scorer["my_answer"]["outcome"], "incorrect", "{scorer}");
-    resolve_pending(a.store.as_ref() as &dyn AuthStore, 10)
+    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction)
         .await
         .unwrap();
     let (_, replayed) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;

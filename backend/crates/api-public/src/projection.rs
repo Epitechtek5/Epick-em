@@ -6,6 +6,7 @@
 //! tournoi reste en lecture seule ([`crate::external::protect_external`]) : seule la
 //! synchronisation l'écrit.
 
+use crate::realtime::{score_corrected, tournament_changed};
 use crate::store::{
     AuthStore, Bracket, MatchResult, MatchStatus, MatchType, ParticipantStatus, ProjectedEntry,
     ProjectedGroup, ProjectedMatch, ProjectedMember, ProjectedParticipant, ProjectedStep,
@@ -17,7 +18,9 @@ use connectors::model::{
     BracketFormat, CompetitionState, ExternalEvent, ExternalMatch, ExternalPhase,
     ExternalTournament, MatchState,
 };
-use connectors::sync::{ProjectionEntry, Projector};
+use connectors::sync::{ChangeEvent, ChangeKind, ProjectionEntry, Projector};
+use domain::events::ChangeCause;
+use infra::{EventBus, LiveBus};
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -29,16 +32,52 @@ const NAME_MAX: usize = 255;
 /// [`Projector`] qui écrit dans le store de l'API.
 pub struct StoreProjector {
     store: Arc<dyn AuthStore>,
+    bus: Option<(Arc<dyn EventBus>, Arc<dyn LiveBus>)>,
 }
 
 impl StoreProjector {
+    pub fn with_bus(mut self, events: Arc<dyn EventBus>, live: Arc<dyn LiveBus>) -> Self {
+        self.bus = Some((events, live));
+        self
+    }
+
     pub fn new(store: Arc<dyn AuthStore>) -> Self {
-        StoreProjector { store }
+        StoreProjector { store, bus: None }
     }
 }
 
 #[async_trait]
 impl Projector for StoreProjector {
+    async fn committed(&self, tournament_id: Uuid, changes: &[ChangeEvent]) {
+        if let Some((events, live)) = &self.bus {
+            let corrected = changes.iter().any(|change| {
+                matches!(
+                    change.kind,
+                    ChangeKind::ResultCorrected | ChangeKind::MatchReopened
+                )
+            });
+            if corrected {
+                score_corrected(
+                    events.as_ref(),
+                    live.as_ref(),
+                    tournament_id,
+                    None,
+                    ChangeCause::ExternalSync,
+                )
+                .await;
+            } else {
+                tournament_changed(
+                    events.as_ref(),
+                    live.as_ref(),
+                    tournament_id,
+                    None,
+                    ChangeCause::ExternalSync,
+                )
+                .await;
+            }
+        }
+    }
+
     async fn prepare(
         &self,
         tournament_id: Uuid,
