@@ -162,7 +162,11 @@ export default function ExternalCompetitionScreen({
       ListEmptyComponent={<ScreenState message={t('external.noData')} />}
       renderItem={({ item }) =>
         item.match ? (
-          <SourceMatch match={item.match} event={event} />
+          <SourceMatch
+            match={item.match}
+            event={event}
+            tournamentId={tournamentId}
+          />
         ) : (
           <Card className="py-4 shadow-none">
             <CardContent className="gap-1 px-4">
@@ -179,12 +183,15 @@ export default function ExternalCompetitionScreen({
 function SourceMatch({
   match,
   event,
+  tournamentId,
 }: {
   match: ExternalMatch;
   event: ExternalEvent;
+  tournamentId: string;
 }) {
   const { t } = useTranslation();
   const source = useTournamentSource();
+  const route = source?.match_routes?.[event.external_id]?.[match.external_id];
   const [expanded, setExpanded] = useState(false);
   const name = (id: string | null) =>
     event.entrants.find((item) => item.external_id === id)?.name ??
@@ -208,6 +215,24 @@ function SourceMatch({
           </Text>
         ) : null}
         {match.forfeit ? <Text>{t('external.forfeit')}</Text> : null}
+        {route ? (
+          <Button
+            variant="outline"
+            onPress={() =>
+              router.push({
+                pathname:
+                  '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]',
+                params: {
+                  tournamentId,
+                  stepId: route.step_id,
+                  matchId: route.match_id,
+                },
+              })
+            }
+          >
+            <Text>{t('predictions.matchPredictions')}</Text>
+          </Button>
+        ) : null}
         <Button
           variant="outline"
           accessibilityState={{ expanded }}

@@ -135,6 +135,22 @@ export default function TournamentsScreen() {
   return (
     <View className="flex-1 bg-background px-5 pt-4">
       <View className="mb-3 gap-3">
+        <View className="flex-row flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onPress={() => router.push('/(authenticated)/predictions')}
+          >
+            <Text>{t('predictions.history')}</Text>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onPress={() => router.push('/(authenticated)/leaderboard')}
+          >
+            <Text>{t('predictions.globalLeaderboard')}</Text>
+          </Button>
+        </View>
         <View className="flex-row items-center gap-2">
           <View className="flex-1 flex-row items-center rounded-md border border-input bg-background px-3">
             <Icon icon={Search01Icon} tone="muted-foreground" size={18} />

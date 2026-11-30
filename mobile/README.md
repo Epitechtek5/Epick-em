@@ -37,7 +37,13 @@ Imported tournaments display their original source, a safe HTTP(S) link when ava
 
 The authenticated source endpoint accepts `?details=true` to include the canonical snapshot and observed capabilities. It excludes administrative error diagnostics. The app refreshes source metadata on focus and every 30 seconds while the screen is focused; a changed synchronization timestamp refreshes the affected screen. Previously loaded data remains in memory during temporary read failures for the same account and resource, with an error notice. Authentication, authorization and resource removal failures discard affected data. This does not provide persistent offline storage or allow browsing never-loaded screens offline.
 
-The client only calls the generic backend connector API. Provider credentials, synchronization and result recalculation stay on the server. The backend's existing spectator-owned prediction and Pick'em routes remain writable; this issue does not introduce new prediction/Pick'em screens where none existed in the mobile app.
+The client calls the generic backend connector API. Provider credentials, synchronization and result recalculation stay on the server. A projected match can open its prediction panel from the imported competition.
+
+## Spectator predictions and Pick’em
+
+Open **Match predictions** on a match card or use the prediction panel in match details. Pick the duel winner or tap FFA participants in finishing order. A recorded best-of-three or best-of-five format also offers an optional exact score. The countdown displays the scheduled start. The API controls the lock, distribution and awarded points.
+
+**Tournaments → My predictions** groups saved entries by tournament and filters them by status. A tournament’s **Pick’em** displays its questions, answers and official results. **Prediction leaderboard** ranks spectators in that tournament. **Global leaderboard** combines points across tournaments. Both rankings update through the authenticated WebSocket and support focus refresh and pull-to-refresh. Imported competitions use the same spectator API.
 
 ## Tournament import previews
 

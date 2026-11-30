@@ -25,6 +25,9 @@ jest.mock('@/features/matches/context', () => ({
 jest.mock('@/features/games/use-game-resource', () => ({
   useGameResource: jest.fn(),
 }));
+jest.mock('@/components/matches/MatchPredictionPanel', () => ({
+  MatchPredictionPanel: () => null,
+}));
 jest.mock('@/features/auth/session', () => ({ useAuth: jest.fn() }));
 jest.mock('react-native-gesture-handler', () => {
   const { View } = jest.requireActual('react-native');

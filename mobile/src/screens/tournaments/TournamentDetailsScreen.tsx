@@ -234,6 +234,8 @@ export default function TournamentDetailsScreen() {
     ranking: '/(authenticated)/tournaments/[tournamentId]/ranking',
     scoring: '/(authenticated)/tournaments/[tournamentId]/scoring',
     steps: '/(authenticated)/tournaments/[tournamentId]/steps',
+    pickem: '/(authenticated)/tournaments/[tournamentId]/pickem',
+    leaderboard: '/(authenticated)/tournaments/[tournamentId]/leaderboard',
     teams: '/(authenticated)/tournaments/[tournamentId]/teams',
     edit: '/(authenticated)/tournaments/[tournamentId]/edit',
     management: '/(authenticated)/tournaments/[tournamentId]/management',
@@ -493,6 +495,12 @@ export default function TournamentDetailsScreen() {
             </Button>
             <Button variant="default" onPress={() => open('steps')}>
               <Text numberOfLines={1}>{t('steps.title')}</Text>
+            </Button>
+            <Button variant="outline" onPress={() => open('pickem')}>
+              <Text>{t('predictions.pickem')}</Text>
+            </Button>
+            <Button variant="outline" onPress={() => open('leaderboard')}>
+              <Text>{t('predictions.leaderboard')}</Text>
             </Button>
           </View>
         </CardContent>
