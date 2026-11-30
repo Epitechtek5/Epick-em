@@ -55,9 +55,9 @@ server {
     }
 
     # Liens reçus par e-mail (<PUBLIC_URL>/reset-password?token=…, /verify-email?token=…) et
-    # demande de lien : fallback SPA, sans journal d'accès (l'URL contient le jeton), sans
+    # demande de lien, retour de Google (?code=…&state=…) : fallback SPA, sans journal d'accès (l'URL contient le jeton), sans
     # Referer vers d'autres sites, sans cache.
-    location ~ ^/(verify-email|reset-password|forgot-password)/?$ {
+    location ~ ^/(verify-email|reset-password|forgot-password|auth/google/callback|auth/google/web-callback)/?$ {
         access_log off;
         add_header Referrer-Policy no-referrer always;
         add_header Cache-Control no-store always;

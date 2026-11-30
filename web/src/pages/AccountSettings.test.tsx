@@ -5,7 +5,7 @@ import { defaultNotifications, type SettingsPatch, type UserSettings } from '@/f
 import { tokenStore } from '@/lib/auth/token-store'
 import { themeStore, THEME_STORAGE_KEY } from '@/lib/theme/theme-store'
 import { makeJwt } from '@/test/jwt'
-import { jsonResponse, renderApp, routeFetch, signInAs } from '@/test/render'
+import { jsonResponse, renderApp, routeFetch, SECURITY, signInAs } from '@/test/render'
 import { chooseLanguage } from '@/test/language'
 
 const PROFILE = {
@@ -60,6 +60,7 @@ function serve(options: ServerOptions = {}) {
       state.settings = { ...state.settings, ...patch, notifications } as UserSettings
       return jsonResponse(200, state.settings)
     }
+    if (path === '/account/security') return jsonResponse(200, SECURITY)
     if (path === '/me' && method === 'GET') return jsonResponse(200, state.profile)
     if (path === '/me/update' && method === 'PATCH') {
       const body = JSON.parse(String(init.body)) as { picture_url: string }

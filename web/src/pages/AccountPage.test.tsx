@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { tokenStore } from '@/lib/auth/token-store'
-import { jsonResponse, renderApp, routeFetch, signInAs } from '@/test/render'
+import { jsonResponse, renderApp, routeFetch, SECURITY, signInAs } from '@/test/render'
 
 const PROFILE = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -17,6 +17,7 @@ type Handler = Parameters<typeof routeFetch>[0]
 
 function serve(onUpdate?: Handler) {
   return routeFetch((path, init) => {
+    if (path === '/account/security') return jsonResponse(200, SECURITY)
     if (path === '/me' && (init.method ?? 'GET') === 'GET') return jsonResponse(200, PROFILE)
     if (path === '/me/update' && onUpdate) return onUpdate(path, init)
     return jsonResponse(404, { error: 'not_found' })
@@ -63,8 +64,7 @@ describe('AccountPage', () => {
     expect(await screen.findByText(/Demande enregistrée/)).toHaveTextContent('New@Example.com')
     expect(screen.getByText('Nouvelle adresse en attente de confirmation : new@example.com')).toBeInTheDocument()
     expect(screen.getByLabelText('Nouvelle adresse e-mail')).toHaveValue('')
-    const [url, init] = fetchMock.mock.calls[1]
-    expect(url).toBe('/api/me/update')
+    const [, init] = fetchMock.mock.calls.find(([url]) => url === '/api/me/update')!
     expect(init.method).toBe('PATCH')
     expect(JSON.parse(String(init.body))).toEqual({ email: 'New@Example.com' })
   })
@@ -81,7 +81,7 @@ describe('AccountPage', () => {
     await user.clear(screen.getByLabelText('Nouvelle adresse e-mail'))
     await changeEmail(user, ' Alice@Example.com ')
     expect(await screen.findByRole('alert')).toHaveTextContent('déjà celle de votre compte')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/api/me/update')
   })
 
   it('409 email_taken : erreur rattachée au champ', async () => {
@@ -127,8 +127,8 @@ describe('AccountPage', () => {
 
   it('affiche une adresse non confirmée', async () => {
     signInAs('user')
-    routeFetch(() =>
-      jsonResponse(200, { ...PROFILE, email_verified_at: null }),
+    routeFetch((path) =>
+      jsonResponse(200, path === '/account/security' ? SECURITY : { ...PROFILE, email_verified_at: null }),
     )
     renderApp('/account')
 
@@ -138,7 +138,8 @@ describe('AccountPage', () => {
   it('erreur de chargement puis nouvel essai', async () => {
     signInAs('user')
     let calls = 0
-    routeFetch(() => {
+    routeFetch((path) => {
+      if (path === '/account/security') return jsonResponse(200, SECURITY)
       calls += 1
       if (calls === 1) throw new TypeError('Failed to fetch')
       return jsonResponse(200, { ...PROFILE, email: null, email_verified_at: null })

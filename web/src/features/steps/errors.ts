@@ -29,6 +29,7 @@ export function stepErrorKey(
     if (error.status === 403) return 'steps.errors.forbidden'
     if (error.status === 404) return 'steps.errors.notFound'
     if (code === 'step_position_taken') return 'steps.errors.positionTaken'
+    if (code === 'externally_managed') return 'external.errors.readOnly'
     if (code === 'tournament_locked') return 'steps.errors.locked'
     if (code === 'invalid_status_transition') {
       if (action === 'generate') return 'steps.generation.errors.conflict'

@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, ChampionIcon, Download04Icon, RefreshIcon, Task01Icon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, ChampionIcon, CloudDownloadIcon, Download04Icon, RefreshIcon, Task01Icon } from '@hugeicons/core-free-icons'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { StateMessage } from '@/components/games/StateMessage'
@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Label } from '@/components/ui/label'
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { getTournamentSource } from '@/features/external/api'
 import { listAllGames } from '@/features/games/api'
 import { readNotice } from '@/features/games/notice'
 import { isUuid } from '@/features/teams/validation'
@@ -66,6 +67,20 @@ export default function TournamentsPage() {
   const tournaments = state.status === 'success' ? state.data.slice(0, TOURNAMENTS_PAGE_SIZE) : []
   const hasNext = state.status === 'success' && state.data.length > TOURNAMENTS_PAGE_SIZE
 
+  // Source des tournois importés de la page (GET /tournaments/{id}/source, une requête par carte) ;
+  // sans réponse, la carte s'affiche sans pastille.
+  const ids = tournaments.map((tournament) => tournament.id)
+  const { state: sourcesState } = useAsyncResource(
+    async (signal) =>
+      new Map(
+        await Promise.all(
+          ids.map(async (id) => [id, await getTournamentSource(id, { signal }).catch(() => null)] as const),
+        ),
+      ),
+    [ids.join(',')],
+  )
+  const sources = sourcesState.status === 'success' ? sourcesState.data : null
+
   const update = (next: { page?: number; game?: string; status?: string }) => {
     const query: Record<string, string> = {}
     const game = next.game ?? gameFilter
@@ -109,6 +124,13 @@ export default function TournamentsPage() {
                 >
                   <Icon icon={Download04Icon} />
                   {t('tournaments.transfer')}
+                </Link>
+                <Link
+                  to="/tournaments/external-imports"
+                  className={cn(buttonVariants({ variant: 'outline' }), 'border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white')}
+                >
+                  <Icon icon={CloudDownloadIcon} />
+                  {t('external.imports.title')}
                 </Link>
                 <Link
                   to="/tournament-templates"
@@ -210,6 +232,7 @@ export default function TournamentsPage() {
             <li key={tournament.id}>
               <TournamentCard
                 tournament={tournament}
+                sourceName={sources?.get(tournament.id)?.provider_name}
                 gameName={
                   gameById.get(tournament.game_id)?.name ??
                   (gamesState.status === 'loading' ? '…' : t('teams.unknownGame'))

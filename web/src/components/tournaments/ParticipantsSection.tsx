@@ -21,6 +21,7 @@ import { Icon } from '@/components/ui/icon'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { useTournamentSource } from '@/features/external/source-context'
 import { listTournamentTeamMembers } from '@/features/teams/api'
 import type { TournamentTeam } from '@/features/teams/types'
 import {
@@ -103,6 +104,8 @@ export function ParticipantsSection({
 }: ParticipantsSectionProps) {
   const { t, lang } = useI18n()
   const { userId, refreshRole } = useAuth()
+  // Origine du tournoi non vérifiée : aucune écriture proposée (tournoi peut-être importé).
+  const { readOnly } = useTournamentSource()
   const canManage = access.can_manage
   // Tous les inscrits : places occupées, files d'attente, position et statut du compte connecté.
   const everyone = useAsyncResource((signal) => listAllParticipants(tournament.id, signal), [tournament.id])
@@ -346,7 +349,7 @@ export function ParticipantsSection({
         </section>
       ) : null}
 
-      {registration === 'open' ? (
+      {registration === 'open' && readOnly ? null : registration === 'open' ? (
         <RegisterForm
           tournament={tournament}
           teams={teams}
@@ -407,7 +410,7 @@ export function ParticipantsSection({
               participant={participant}
               name={nameOf(participant)}
               team={participant.tournament_team_id ? teamMap.get(participant.tournament_team_id) : undefined}
-              canAct={canActOn(participant, userId, canManage, teamMap)}
+              canAct={!readOnly && canActOn(participant, userId, canManage, teamMap)}
               canReferee={access.can_referee}
               isAdmin={canManage}
               own={canActOn(participant, userId, false, teamMap)}

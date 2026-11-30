@@ -13,6 +13,7 @@ import { StateMessage } from '@/components/games/StateMessage'
 import { TeamCard } from '@/components/teams/TeamCard'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
 import { readNotice } from '@/features/games/notice'
 import { listTournamentTeams, TEAMS_PAGE_SIZE } from '@/features/teams/api'
 import { teamErrorKey } from '@/features/teams/errors'
@@ -37,6 +38,7 @@ export default function TournamentTeamsPage() {
   const { t } = useI18n()
   useDocumentTitle(t('tournamentTeams.title'))
   const { userId } = useAuth()
+  const { readOnly } = useTournamentSource()
   const notice = readNotice(useLocation().state)
   const [params, setParams] = useSearchParams()
   const page = readPage(params.get('page'))
@@ -83,14 +85,18 @@ export default function TournamentTeamsPage() {
             <Icon icon={RefreshIcon} />
             {t('tournamentTeams.refresh')}
           </Button>
-          <Link to={`${base}/copy`} className={cn(buttonVariants({ variant: 'outline' }), HERO_ACTION)}>
-            <Icon icon={Copy01Icon} />
-            {t('tournamentTeams.copy')}
-          </Link>
-          <Link to={`${base}/new`} className={cn(buttonVariants(), HERO_PRIMARY)}>
-            <Icon icon={Add01Icon} />
-            {t('tournamentTeams.create')}
-          </Link>
+          {readOnly ? null : (
+            <>
+              <Link to={`${base}/copy`} className={cn(buttonVariants({ variant: 'outline' }), HERO_ACTION)}>
+                <Icon icon={Copy01Icon} />
+                {t('tournamentTeams.copy')}
+              </Link>
+              <Link to={`${base}/new`} className={cn(buttonVariants(), HERO_PRIMARY)}>
+                <Icon icon={Add01Icon} />
+                {t('tournamentTeams.create')}
+              </Link>
+            </>
+          )}
         </div>
       </PageHero>
 

@@ -11,6 +11,7 @@ import { StatsCell } from '@/components/matches/StatsCell'
 import { Avatar, FactTile, PageHero, SectionCard } from '@/components/tournaments/ui'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
 import { deleteGame, finishGame, getGame, getMatch, saveGameResults } from '@/features/matches/api'
 import { isConflict, matchErrorDetail, matchErrorKey } from '@/features/matches/errors'
 import { formatStatValue } from '@/features/matches/format'
@@ -38,6 +39,7 @@ export default function MatchGamePage() {
   const { tournamentId = '', stepId = '', matchId = '', number: rawNumber = '' } = useParams()
   const { t, lang } = useI18n()
   const { isAdmin, refreshRole } = useAuth()
+  const { readOnly } = useTournamentSource()
   const navigate = useNavigate()
   const number = /^[1-5]$/.test(rawNumber) ? Number(rawNumber) : null
   const valid = isUuid(tournamentId) && isUuid(stepId) && isUuid(matchId) && number !== null
@@ -105,7 +107,7 @@ export default function MatchGamePage() {
   const title = number !== null ? t('matches.games.number', { number }) : t('matches.games.detail')
   useDocumentTitle(tournament ? `${title} · ${tournament.name}` : title)
   const matchPath = `/tournaments/${tournamentId}/steps/${stepId}/matches/${matchId}`
-  const editable = isAdmin && step !== null && match !== null && game !== null && canEditGame(step, match, game)
+  const editable = isAdmin && !readOnly && step !== null && match !== null && game !== null && canEditGame(step, match, game)
 
   function failed(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 403) void refreshRole()

@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 
 import { Avatar } from '@/components/tournaments/ui'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
+import { sourceScore } from '@/features/external/format'
 import { isBye, isFinalReset, orderedParticipants, type Slot } from '@/features/matches/organize'
 import type { Match, MatchParticipant } from '@/features/matches/types'
 import { formatDateTime, formatPoints } from '@/features/tournaments/format'
@@ -35,7 +37,10 @@ export function SlotLabel({ slot, numbers }: { slot: Slot; numbers: Map<string, 
 // Ligne d'un participant : rang du match, nom, points et résultat renvoyés par le serveur.
 export function ParticipantLine({ participant, identity, compact = false }: { participant: MatchParticipant; identity: Identity; compact?: boolean }) {
   const { t, lang } = useI18n()
-  const scored = participant.rank !== null || participant.result !== null || participant.points !== 0
+  // Tournoi importé : le score de la source (les points du serveur n'en sont pas un).
+  const { source } = useTournamentSource()
+  const score = source ? sourceScore(participant) : null
+  const scored = source ? score !== null : participant.rank !== null || participant.result !== null || participant.points !== 0
   return (
     <li className={cn('flex min-w-0 items-center gap-2', participant.result === 'win' && 'font-semibold')}>
       <span className="w-7 shrink-0 text-center font-mono text-xs text-muted-foreground">
@@ -54,9 +59,18 @@ export function ParticipantLine({ participant, identity, compact = false }: { pa
       </span>
       {scored ? (
         <span className="shrink-0 font-mono text-xs tabular-nums">
-          {formatPoints(lang, participant.points)}
-          <span className="sr-only"> {t('matches.pointsUnit')}</span>
-          <span aria-hidden="true"> {t('matches.pointsShort')}</span>
+          {source ? (
+            <>
+              <span className="sr-only">{t('external.competition.score')} </span>
+              {formatPoints(lang, score ?? 0)}
+            </>
+          ) : (
+            <>
+              {formatPoints(lang, participant.points)}
+              <span className="sr-only"> {t('matches.pointsUnit')}</span>
+              <span aria-hidden="true"> {t('matches.pointsShort')}</span>
+            </>
+          )}
         </span>
       ) : null}
       {participant.result ? <ResultBadge result={participant.result} className="shrink-0" /> : null}
