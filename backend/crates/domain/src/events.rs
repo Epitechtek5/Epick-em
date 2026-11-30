@@ -38,6 +38,7 @@ impl Event {
     pub fn tournament_id(&self) -> Uuid {
         match &self.kind {
             EventKind::TournamentChanged { tournament_id, .. }
+            | EventKind::ScoreCorrected { tournament_id, .. }
             | EventKind::TournamentDeleted { tournament_id } => *tournament_id,
         }
     }
@@ -59,6 +60,13 @@ pub enum EventKind {
     /// Les données d'un tournoi ont changé (résultats, matchs, étapes, statut…) ; `match_id`
     /// quand un seul match est en cause. Déclenche la résolution des pronostics.
     TournamentChanged {
+        tournament_id: Uuid,
+        match_id: Option<Uuid>,
+        cause: ChangeCause,
+    },
+    /// A committed correction invalidates spectator results, even after settlement.
+    #[serde(rename = "score.corrected")]
+    ScoreCorrected {
         tournament_id: Uuid,
         match_id: Option<Uuid>,
         cause: ChangeCause,
@@ -104,6 +112,8 @@ pub mod live {
     pub const TOURNAMENT_DELETED: &str = "tournament.deleted";
     /// Un pronostic a été posé, changé ou retiré sur un match : `{ tournament_id, match_id }`.
     pub const PREDICTIONS_UPDATED: &str = "predictions.updated";
+    /// Prediction or Pick'em outcomes changed, including zero-point outcomes.
+    pub const PICKEM_RESOLVED: &str = "pickem.resolved";
     /// Points des pronostics recalculés : `{ tournament_id }`.
     pub const LEADERBOARD_UPDATED: &str = "leaderboard.updated";
 }

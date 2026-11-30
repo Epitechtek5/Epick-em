@@ -6,7 +6,7 @@
 //! tournoi reste en lecture seule ([`crate::external::protect_external`]) : seule la
 //! synchronisation l'écrit.
 
-use crate::realtime::tournament_changed;
+use crate::realtime::{score_corrected, tournament_changed};
 use crate::store::{
     AuthStore, Bracket, MatchResult, MatchStatus, MatchType, ParticipantStatus, ProjectedEntry,
     ProjectedGroup, ProjectedMatch, ProjectedMember, ProjectedParticipant, ProjectedStep,
@@ -18,7 +18,7 @@ use connectors::model::{
     BracketFormat, CompetitionState, ExternalEvent, ExternalMatch, ExternalPhase,
     ExternalTournament, MatchState,
 };
-use connectors::sync::{ProjectionEntry, Projector};
+use connectors::sync::{ChangeEvent, ChangeKind, ProjectionEntry, Projector};
 use domain::events::ChangeCause;
 use infra::{EventBus, LiveBus};
 use serde_json::json;
@@ -48,16 +48,33 @@ impl StoreProjector {
 
 #[async_trait]
 impl Projector for StoreProjector {
-    async fn committed(&self, tournament_id: Uuid) {
+    async fn committed(&self, tournament_id: Uuid, changes: &[ChangeEvent]) {
         if let Some((events, live)) = &self.bus {
-            tournament_changed(
-                events.as_ref(),
-                live.as_ref(),
-                tournament_id,
-                None,
-                ChangeCause::ExternalSync,
-            )
-            .await;
+            let corrected = changes.iter().any(|change| {
+                matches!(
+                    change.kind,
+                    ChangeKind::ResultCorrected | ChangeKind::MatchReopened
+                )
+            });
+            if corrected {
+                score_corrected(
+                    events.as_ref(),
+                    live.as_ref(),
+                    tournament_id,
+                    None,
+                    ChangeCause::ExternalSync,
+                )
+                .await;
+            } else {
+                tournament_changed(
+                    events.as_ref(),
+                    live.as_ref(),
+                    tournament_id,
+                    None,
+                    ChangeCause::ExternalSync,
+                )
+                .await;
+            }
         }
     }
 

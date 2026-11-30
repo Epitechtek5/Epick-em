@@ -515,6 +515,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
         1
     );
     assert_eq!(heard.recv().await.unwrap().event, "predictions.updated");
+    assert_eq!(heard.recv().await.unwrap().event, "pickem.resolved");
     let topics_heard = [heard.recv().await.unwrap(), heard.recv().await.unwrap()];
     assert!(
         topics_heard
@@ -602,17 +603,36 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     let (_, mine) = get(&app, &format!("/predictions?tournament_id={tid}"), fan).await;
     assert_eq!(mine.as_array().unwrap().len(), 1);
 
-    // A correction after settlement is consumed by the periodic worker and replaces points.
+    // A correction event after settlement replaces points in both leaderboards.
     a.store
         .set_participant_points(ids[1].parse().unwrap(), 1000.0);
-    resolve_pending(a.store.as_ref() as &dyn AuthStore, 10)
-        .await
-        .unwrap();
+    let correction = event(EventKind::ScoreCorrected {
+        tournament_id,
+        match_id: None,
+        cause: ChangeCause::Api,
+    });
+    bus.publish(&correction).await.unwrap();
+    assert_eq!(
+        consume_once(store, &bus, &live, Duration::ZERO)
+            .await
+            .unwrap(),
+        1
+    );
     let (_, corrected) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
     assert_eq!(corrected[0]["points"], 60.0);
-    resolve_pending(a.store.as_ref() as &dyn AuthStore, 10)
+    let (_, corrected_global) = get(&app, "/leaderboard", fan).await;
+    assert_eq!(corrected_global, corrected);
+    let notices: Vec<_> = std::iter::from_fn(|| heard.try_recv().ok()).collect();
+    assert!(
+        notices
+            .iter()
+            .any(|message| message.event == "pickem.resolved")
+    );
+    bus.publish(&correction).await.unwrap();
+    consume_once(store, &bus, &live, Duration::ZERO)
         .await
         .unwrap();
+    assert!(heard.try_recv().is_err());
     let (_, replayed) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
     assert_eq!(corrected, replayed);
 

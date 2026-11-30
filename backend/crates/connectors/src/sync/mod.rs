@@ -451,7 +451,7 @@ pub fn diff(previous: Option<&ExternalTournament>, next: &ExternalTournament) ->
 #[async_trait]
 pub trait Projector: Send + Sync {
     /// Notification only, called after an accepted atomic save. Must never write a projection.
-    async fn committed(&self, _tournament_id: Uuid) {}
+    async fn committed(&self, _tournament_id: Uuid, _changes: &[ChangeEvent]) {}
 
     async fn prepare(
         &self,
@@ -578,7 +578,7 @@ impl SyncService {
             && (!changes.is_empty() || record.snapshot.is_none())
             && let (Some(projector), Some(tournament_id)) = (&self.projector, record.tournament_id)
         {
-            projector.committed(tournament_id).await;
+            projector.committed(tournament_id, changes).await;
         }
         match (outcome, saved) {
             (Ok((_, changes)), Ok(())) => SyncReport {

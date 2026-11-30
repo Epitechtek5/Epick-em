@@ -118,15 +118,52 @@ pub async fn tournament_changed(
     match_id: Option<Uuid>,
     cause: ChangeCause,
 ) {
-    publish(
+    publish_tournament_update(
         events,
-        &event(EventKind::TournamentChanged {
+        live,
+        EventKind::TournamentChanged {
             tournament_id,
             match_id,
             cause,
-        }),
+        },
+        tournament_id,
+        match_id,
+        cause,
     )
     .await;
+}
+
+pub async fn score_corrected(
+    events: &dyn EventBus,
+    live: &dyn LiveBus,
+    tournament_id: Uuid,
+    match_id: Option<Uuid>,
+    cause: ChangeCause,
+) {
+    publish_tournament_update(
+        events,
+        live,
+        EventKind::ScoreCorrected {
+            tournament_id,
+            match_id,
+            cause,
+        },
+        tournament_id,
+        match_id,
+        cause,
+    )
+    .await;
+}
+
+async fn publish_tournament_update(
+    events: &dyn EventBus,
+    live: &dyn LiveBus,
+    kind: EventKind,
+    tournament_id: Uuid,
+    match_id: Option<Uuid>,
+    cause: ChangeCause,
+) {
+    publish(events, &event(kind)).await;
     broadcast(
         live,
         LiveMessage::new(
@@ -207,7 +244,8 @@ pub async fn handle_event(
     event: &Event,
 ) -> Result<Option<ResolutionReport>, StoreError> {
     match &event.kind {
-        EventKind::TournamentChanged { tournament_id, .. } => {
+        EventKind::TournamentChanged { tournament_id, .. }
+        | EventKind::ScoreCorrected { tournament_id, .. } => {
             let report = resolve_tournament(store, *tournament_id).await?;
             if let Some(report) = &report {
                 announce(live, report).await;

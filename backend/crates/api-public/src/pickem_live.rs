@@ -33,6 +33,15 @@ pub async fn announce(bus: &dyn LiveBus, report: &ResolutionReport) {
     }
     drop(states);
     if report.changed > 0 {
+        crate::realtime::broadcast(
+            bus,
+            LiveMessage::new(
+                topics::tournament(report.tournament_id),
+                live::PICKEM_RESOLVED,
+                data.clone(),
+            ),
+        )
+        .await;
         for topic in [
             topics::tournament(report.tournament_id),
             topics::LEADERBOARD.into(),

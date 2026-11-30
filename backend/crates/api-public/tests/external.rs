@@ -1103,4 +1103,15 @@ async fn synchronisations_publish_only_real_changes() {
     s.source.finished.store(true, Ordering::SeqCst);
     post(&app, &sync, &s.admin, json!({})).await;
     assert_eq!(changes(&s), 2, "le set s'est terminé");
+    s.source.finished.store(false, Ordering::SeqCst);
+    post(&app, &sync, &s.admin, json!({})).await;
+    assert_eq!(changes(&s), 2);
+    assert!(s.events.published().iter().any(|e| {
+        e.kind
+            == EventKind::ScoreCorrected {
+                tournament_id: tournament,
+                match_id: None,
+                cause: ChangeCause::ExternalSync,
+            }
+    }));
 }

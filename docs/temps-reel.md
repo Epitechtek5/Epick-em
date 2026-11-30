@@ -23,10 +23,13 @@ sync externe ─┘   (groupe api-internal, ack)   │
 ## Événements métier (Redis Streams)
 
 - Flux `epickem:events` (plafonné à ~100 000 entrées), champ `event` en JSON :
-  `{"id", "occurred_at" (ms), "type": "tournament_changed" | "tournament_deleted", "tournament_id", …}`.
+  `{"id", "occurred_at" (ms), "type": "tournament_changed" | "tournament_deleted" | "score.corrected", "tournament_id", …}`.
 - Publiés par api-public après toute écriture **réussie** sous `/tournaments/{id}/…` (hors
   pronostics et Pick'em, qui ne changent pas les données du tournoi), et par la
   synchronisation quand un instantané **change** le tournoi importé.
+- Une correction ou réouverture détectée dans le journal de synchronisation produit
+  `score.corrected` après enregistrement de l'instantané. Le consommateur recalcule les
+  pronostics et réponses du tournoi, même s'il était déjà réglé.
 - Consommés par api-internal dans le groupe `api-internal` (nom du consommateur : `HOSTNAME`).
   Un événement n'est acquitté qu'après traitement ; un événement livré mais non acquitté depuis
   60 s (instance tombée) est repris par un autre consommateur (`XAUTOCLAIM`). Rejouer un
@@ -43,8 +46,9 @@ message publié par une instance (ou par api-internal) atteint donc tous les cli
 |---|---|---|
 | `tournament:<id>` | `tournament.updated` | données du tournoi modifiées (`data.cause` : `api` ou `external_sync`) |
 | `tournament:<id>` | `tournament.deleted` | tournoi supprimé |
-| `tournament:<id>` | `predictions.updated` | un spectateur a changé un pronostic (`data.match_id`) |
-| `tournament:<id>`, `leaderboard` | `leaderboard.updated` | une résolution a changé des points |
+| `tournament:<id>` | `predictions.updated` | un spectateur a changé un pronostic (`data.match_id`) ou une fenêtre de pronostic ou de réponse s'est verrouillée |
+| `tournament:<id>` | `pickem.resolved` | une issue ou un score de pronostic ou de réponse a changé, y compris une réponse résolue à zéro point |
+| `tournament:<id>`, `leaderboard` | `leaderboard.updated` | une résolution a changé des données du classement |
 
 Les messages ne portent que des identifiants : le client relit l'API (les droits restent ceux
 de l'API REST).
