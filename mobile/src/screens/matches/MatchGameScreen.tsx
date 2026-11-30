@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -84,6 +85,7 @@ function GameEditor({
   config: ResultConfig;
 }) {
   const { t } = useTranslation();
+  const source = useTournamentSource();
   const { token, user } = useAuth();
   const action = useMatchAction();
   const [saved, setSaved] = useState(initial);
@@ -93,6 +95,7 @@ function GameEditor({
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState('');
   const canEdit =
+    !source &&
     user?.role === 'admin' &&
     context.step.status === 'ongoing' &&
     ['scheduled', 'ongoing'].includes(match.status) &&

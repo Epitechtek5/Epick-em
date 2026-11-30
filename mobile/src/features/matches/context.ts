@@ -13,6 +13,7 @@ import type { MatchStatus } from './types';
 
 export function matchError(error: unknown) {
   if (!(error instanceof ApiError)) return 'errors.network';
+  if (error.code === 'externally_managed') return 'external.readOnly';
   if (error.status === 409) return 'matches.conflict';
   if (error.status === 400) {
     const fields: Record<string, string> = {
@@ -41,7 +42,9 @@ export async function loadIdentities(token: string, tournamentId: string) {
   await Promise.all(
     participants.map(async (p) => {
       try {
-        if (p.user_id) names[p.id] = (await getUser(token, p.user_id)).username;
+        if (p.display_name) names[p.id] = p.display_name;
+        else if (p.user_id)
+          names[p.id] = (await getUser(token, p.user_id)).username;
         else if (p.tournament_team_id)
           names[p.id] = (
             await getTournamentTeam(token, p.tournament_team_id)

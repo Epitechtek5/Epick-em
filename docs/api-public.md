@@ -22,13 +22,13 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /auth/google/authorize` | aucune | `?client` (`mobile` par défaut, ou `web`) | `200` `{ authorization_url, state }` |
 | `POST /auth/google/callback` | aucune | `{ code, state }` | `200` jetons ou défi de second facteur |
 | `GET /account/security` | JWT valide | — | `200` `{ password_set, google_linked, two_factor_enabled, recovery_codes_remaining, google_available, two_factor_available }` |
-| `POST /account/google/authorize` | JWT valide, **récent** | — | `200` `{ authorization_url, state }` |
-| `POST /account/google/link` | JWT valide, **récent** | `{ code, state, second_factor? }` | `204` |
-| `POST /account/google/unlink` | JWT valide, **récent** | `{ code? }` (second facteur) | `204` |
-| `POST /2fa/setup` | JWT valide, **récent** | — | `200` `{ secret, otpauth_uri }` |
-| `POST /2fa/enable` | JWT valide, **récent** | `{ code }` | `200` `{ recovery_codes }` |
-| `POST /2fa/disable` | JWT valide, **récent** | `{ code }` | `204` |
-| `POST /2fa/recovery-codes` | JWT valide, **récent** | `{ code }` | `200` `{ recovery_codes }` ; les anciens codes ne valent plus rien et les jetons de rafraîchissement du compte sont révoqués |
+| `POST /account/google/authorize` | JWT valide | — | `200` `{ authorization_url, state }` |
+| `POST /account/google/link` | JWT valide | `{ code, state, second_factor? }` | `204` |
+| `POST /account/google/unlink` | JWT valide | `{ code? }` (second facteur) | `204` |
+| `POST /2fa/setup` | JWT valide | — | `200` `{ secret, otpauth_uri }` |
+| `POST /2fa/enable` | JWT valide | `{ code }` | `200` `{ recovery_codes }` |
+| `POST /2fa/disable` | JWT valide | `{ code }` | `204` |
+| `POST /2fa/recovery-codes` | JWT valide | `{ code }` | `200` `{ recovery_codes }` ; les anciens codes ne valent plus rien et les jetons de rafraîchissement du compte sont révoqués |
 | `GET /users` | JWT valide | `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, username, role }]` |
 | `GET /user/{id}` | JWT valide | — | `200` `{ id, username, role }` |
 | `GET /me/settings` | JWT valide | — | `200` `{ language, theme, notifications }` (voir [notifications](notifications.md)) |
@@ -136,12 +136,12 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `GET /connectors` | JWT valide, **administrateur** | — | `200` `[{ id, display_name, capabilities }]` : sources configurées (start.gg si `STARTGG_TOKEN`, fichiers JSON si `EXTERNAL_JSON_DIR`) |
 | `GET /connectors/{provider}/tournaments` | JWT valide, **administrateur** | `?q=` (2 à 100 caractères) | `200` `[{ provider, external_id, slug, name, url, starts_at, ends_at }]` ; `404` source inconnue ; `503` source indisponible |
 | `POST /connectors/resolve` | JWT valide, **administrateur** | `{ url }` | `200` `{ tournament, events: [{ external_id, name, game, url, starts_at, state, entrant_count }], already_imported }` ; `400` URL non reconnue ; `404` tournoi introuvable chez la source ; `503` |
-| `POST /external-tournaments` | JWT valide, **administrateur** | `{ url, event_ids, game_id, name? }` | `201` le tournoi externe et son premier instantané ; `400` URL, épreuves ou jeu invalides ; `409` `already_imported` ou `tournament_name_taken` ; `503` (rien n'est créé) |
+| `POST /external-tournaments` | Valid JWT, **administrator** | `{ url, event_ids, game_id, name? }`; optional `?background=true` | Default: `201` with the first snapshot, or rollback on failure. Background mode: `202` with a durable source and local tournament ID, without waiting for the snapshot. Read `/tournaments/{id}/source?details=true` until `last_success_at` is set; `stale` reports failures, retained for automatic/manual retry. `400` invalid input; `409` duplicate source/name; `503` provider unavailable during validation. |
 | `GET /external-tournaments` | JWT valide, **administrateur** | — | `200` état de synchronisation de chaque tournoi externe (sans instantané) |
 | `GET /external-tournaments/{id}` | JWT valide, **administrateur** | — | `200` `{ id, provider, external_id, name, url, tournament_id, event_ids, state, capabilities, last_attempt_at, last_success_at, next_sync_at, last_error, consecutive_failures, stale, snapshot }` |
 | `POST /external-tournaments/{id}/sync` | JWT valide, **administrateur** | — | `200` l'état après synchronisation (`stale: true` et `last_error` si la source a échoué : l'instantané précédent reste servi) ; `409` `sync_in_progress` |
 | `DELETE /external-tournaments/{id}` | JWT valide, **administrateur** | — | `204` : la source, ses événements et le tournoi local |
-| `GET /tournaments/{id}/source` | JWT valide | — | `200` `{ provider, provider_name, url, last_success_at, stale }` : attribution à afficher avec les données ; `404` si le tournoi est local |
+| `GET /tournaments/{id}/source` | Valid JWT | `?details=true` (optional) | `200` `{ id, provider, provider_name, url, last_success_at, stale, capabilities, snapshot }`; `snapshot` contains provider-neutral competition data only when details are requested, otherwise null. Administrative synchronization diagnostics are not exposed. `404` for a local tournament. |
 | `GET /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `200` mon pronostic et `locked` ; `404` si je n'en ai pas ou si le match n'est pas de ce tournoi |
 | `PUT /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | `{ winner_id }` (duel) ou `{ ranking }` (FFA, inscrits du match dans l'ordre pronostiqué) | `200` le pronostic (issue `pending`) ; `400` si le choix ne convient pas au match ; `409` `prediction_locked` |
 | `DELETE /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `204` ; `404` sans pronostic ; `409` `prediction_locked` |
@@ -185,7 +185,7 @@ et les jetons s'obtiennent avec `POST /login/2fa`.
 Décisions : [ADR-011](adr/011-connexion-google-et-double-authentification.md).
 
 - **Google :** le front appelle `/auth/google/authorize`, redirige vers `authorization_url`, puis renvoie `code` et `state` reçus sur `GOOGLE_REDIRECT_URI` à `/auth/google/callback`. Le `state` est valable 10 minutes et une seule fois. Une identité Google inconnue crée un compte (adresse vérifiée par Google, nom d'utilisateur déduit de l'adresse, mot de passe aléatoire inutilisable : `/forgot-password` permet d'en choisir un). Si l'adresse appartient déjà à un compte, la réponse est `409 account_exists` : rien n'est fusionné, l'utilisateur se connecte puis lie Google avec `/account/google/authorize` et `/account/google/link`.
-- **Authentification récente** (« récent » ci-dessus) : connexion de moins de 10 minutes (`auth_time`), sinon `403 reauthentication_required`. Si la double authentification est active, lier, délier, désactiver ou régénérer les codes exige aussi un code (`second_factor` ou `code`).
+- **Security changes:** a valid authenticated session is required, without an additional authentication-age limit. When 2FA is enabled, linking, unlinking, disabling or regenerating codes also requires a valid second factor (`second_factor` or `code`).
 - **Déliaison :** refusée (`409 last_login_method`) si le compte n'a pas de mot de passe choisi ; révoque les jetons de rafraîchissement.
 - **TOTP :** `/2fa/setup` renvoie un secret (base32) et une URI `otpauth://` à afficher en QR code ; la double authentification n'est active qu'après `/2fa/enable` avec un code valide, qui renvoie dix codes de récupération (affichés une seule fois, usage unique). `/2fa/disable` révoque les jetons de rafraîchissement.
 - **Limites :** défi de 5 minutes et 5 essais ; 10 codes par compte par quart d'heure ; 30 demandes Google par client et par étape (autorisation, retour, et pour la liaison d'un compte autorisation et liaison, aussi limitées par compte) par quart d'heure (`429 too_many_attempts`). Le client est l'adresse de la connexion, sauf derrière un proxy de confiance (`TRUSTED_PROXIES`, adresses ou réseaux CIDR) : c'est alors la première adresse non fiable de `X-Forwarded-For` en partant de la droite ; un code TOTP ne sert qu'une fois.
@@ -373,7 +373,6 @@ Format `{ "error", "message", "errors"? }` :
 | `409` | `invalid_status_transition` | changement de statut impossible depuis le statut actuel |
 | `400` | `invalid_oauth_state` | `state` Google inconnu, expiré, déjà utilisé ou d'un autre usage |
 | `401` | `invalid_second_factor` | code TOTP ou de récupération refusé (ou absent alors que la double authentification est active) |
-| `403` | `reauthentication_required` | action sensible avec une authentification de plus de 10 minutes |
 | `403` | `provider_email_unverified` | le compte Google n'a pas d'adresse vérifiée |
 | `409` | `account_exists` | l'adresse du compte Google appartient déjà à un compte : se connecter puis lier Google |
 | `409` | `identity_taken` | compte Google déjà lié à un compte, ou compte déjà lié à Google |

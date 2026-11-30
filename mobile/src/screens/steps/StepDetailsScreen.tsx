@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -29,6 +30,7 @@ import { useTournamentAccess } from '@/features/tournaments/use-tournament-acces
 
 export default function StepDetailsScreen() {
   const { t } = useTranslation();
+  const source = useTournamentSource();
   const { token } = useAuth();
   const { tournamentId, stepId } = useLocalSearchParams<{
     tournamentId: string;
@@ -254,68 +256,70 @@ export default function StepDetailsScreen() {
         />
       ) : null}
 
-      <Card>
-        <CardContent className="gap-2 pt-5">
-          <Text className="font-semibold">{t('steps.configuration')}</Text>
-          <InfoRow
-            label={t('steps.advanced.seeding')}
-            value={t(
-              `steps.advanced.seedingOptions.${(step.rules ?? defaultStepRules).seeding}`,
-            )}
-          />
-          <InfoRow
-            label={t('steps.advanced.qualification')}
-            value={t(
-              `steps.advanced.qualificationOptions.${(step.rules ?? defaultStepRules).qualification}`,
-            )}
-          />
-          <InfoRow
-            label={t('steps.advanced.defaultSeries')}
-            value={`BO${(step.rules ?? defaultStepRules).best_of}`}
-          />
-          <InfoRow
-            label={t('steps.fields.groupCount')}
-            value={String(step.group_count)}
-          />
-          <InfoRow
-            label={t('steps.fields.groupSize')}
-            value={String(step.group_size)}
-          />
-          <InfoRow
-            label={t('steps.fields.matchesPerGroup')}
-            value={String(step.matches_per_group)}
-          />
-          <InfoRow
-            label={t('steps.fields.advancePerGroup')}
-            value={String(step.advance_per_group)}
-          />
-          <InfoRow
-            label={t('steps.fields.totalQualified')}
-            value={String(step.group_count * step.advance_per_group)}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="gap-2 pt-5">
-          <Text className="font-semibold">{t('steps.tiebreak.title')}</Text>
-          {step.tiebreak.length ? (
-            step.tiebreak.map((criterion, index) => (
-              <Text key={criterion}>
-                {index + 1}.{' '}
-                {['head_to_head', 'game_differential', 'buchholz'].includes(
-                  criterion,
-                )
-                  ? t(`steps.advanced.criteria.${criterion}`)
-                  : criterion}
-              </Text>
-            ))
-          ) : (
-            <Text variant="muted">{t('steps.tiebreak.empty')}</Text>
-          )}
-        </CardContent>
-      </Card>
-
+      {!source ? (
+        <>
+          <Card>
+            <CardContent className="gap-2 pt-5">
+              <Text className="font-semibold">{t('steps.configuration')}</Text>
+              <InfoRow
+                label={t('steps.advanced.seeding')}
+                value={t(
+                  `steps.advanced.seedingOptions.${(step.rules ?? defaultStepRules).seeding}`,
+                )}
+              />
+              <InfoRow
+                label={t('steps.advanced.qualification')}
+                value={t(
+                  `steps.advanced.qualificationOptions.${(step.rules ?? defaultStepRules).qualification}`,
+                )}
+              />
+              <InfoRow
+                label={t('steps.advanced.defaultSeries')}
+                value={`BO${(step.rules ?? defaultStepRules).best_of}`}
+              />
+              <InfoRow
+                label={t('steps.fields.groupCount')}
+                value={String(step.group_count)}
+              />
+              <InfoRow
+                label={t('steps.fields.groupSize')}
+                value={String(step.group_size)}
+              />
+              <InfoRow
+                label={t('steps.fields.matchesPerGroup')}
+                value={String(step.matches_per_group)}
+              />
+              <InfoRow
+                label={t('steps.fields.advancePerGroup')}
+                value={String(step.advance_per_group)}
+              />
+              <InfoRow
+                label={t('steps.fields.totalQualified')}
+                value={String(step.group_count * step.advance_per_group)}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="gap-2 pt-5">
+              <Text className="font-semibold">{t('steps.tiebreak.title')}</Text>
+              {step.tiebreak.length ? (
+                step.tiebreak.map((criterion, index) => (
+                  <Text key={criterion}>
+                    {index + 1}.{' '}
+                    {['head_to_head', 'game_differential', 'buchholz'].includes(
+                      criterion,
+                    )
+                      ? t(`steps.advanced.criteria.${criterion}`)
+                      : criterion}
+                  </Text>
+                ))
+              ) : (
+                <Text variant="muted">{t('steps.tiebreak.empty')}</Text>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      ) : null}
       <View className="gap-3">
         <Text className="text-lg font-semibold">{t('steps.groups')}</Text>
         {ranking.length ? (
@@ -349,7 +353,9 @@ export default function StepDetailsScreen() {
                       />
                     </View>
                     <Text>
-                      {t('steps.points', { points: participant.points })}
+                      {source
+                        ? ''
+                        : t('steps.points', { points: participant.points })}
                     </Text>
                   </View>
                 ))}

@@ -84,6 +84,8 @@ export type TournamentChanges = Partial<
 >;
 
 export interface TournamentParticipant {
+  external_id?: string | null;
+  display_name?: string | null;
   id: string;
   tournament_id: string;
   user_id: string | null;
@@ -152,9 +154,10 @@ export type ScoringDefinition =
   | { mode: 'table'; points_table: Record<string, number> };
 
 export interface PlayerRank {
+  display_name?: string | null;
   rank: number;
   participant_id: string;
-  user_id: string;
+  user_id: string | null;
   tournament_team_id: string | null;
   points: number;
 }

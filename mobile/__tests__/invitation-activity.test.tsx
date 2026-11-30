@@ -189,3 +189,29 @@ it('discards a late response after logout', async () => {
   expect(screen.getByTestId('count')).toHaveTextContent('0');
   expect(screen.getByTestId('notice')).toHaveTextContent('none');
 });
+
+it('hides the previous account activity while the next account is loading', async () => {
+  const view = await render(
+    <InvitationActivityProvider>
+      <Probe />
+    </InvitationActivityProvider>,
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('count')).toHaveTextContent('1'),
+  );
+  jest.mocked(listInvitations).mockImplementation(() => new Promise(() => {}));
+  jest.mocked(useAuth).mockReturnValue({
+    user: { id: other },
+    token: 'other-access',
+  } as ReturnType<typeof useAuth>);
+  await view.rerender(
+    <InvitationActivityProvider>
+      <Probe />
+    </InvitationActivityProvider>,
+  );
+  expect(screen.getByTestId('count')).toHaveTextContent('0');
+  expect(screen.getByTestId('notice')).toHaveTextContent('none');
+  expect(SecureStore.getItemAsync).toHaveBeenCalledWith(
+    `epickem.invitation-activity.${other}`,
+  );
+});

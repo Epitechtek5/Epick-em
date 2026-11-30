@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -40,6 +41,7 @@ import { getUser } from '@/features/users/api';
 
 export default function TournamentDetailsScreen() {
   const { t, i18n } = useTranslation();
+  const source = useTournamentSource();
   const { token, user } = useAuth();
   const { tournamentId } = useLocalSearchParams<{ tournamentId: string }>();
   const insets = useSafeAreaInsets();
@@ -159,7 +161,7 @@ export default function TournamentDetailsScreen() {
     ]);
   }
 
-  if (loading || error || !data) {
+  if (!data || (!source && (loading || error))) {
     return (
       <ScreenState
         loading={loading}
@@ -172,11 +174,12 @@ export default function TournamentDetailsScreen() {
 
   const { tournament, participants, teamRegistrations, loadedAt } = data;
   const canManage =
-    user?.role === 'admin' ||
-    data.roles?.owner_id === user?.id ||
-    data.roles?.roles.some(
-      (role) => role.user_id === user?.id && role.role === 'admin',
-    );
+    !source &&
+    (user?.role === 'admin' ||
+      data.roles?.owner_id === user?.id ||
+      data.roles?.roles.some(
+        (role) => role.user_id === user?.id && role.role === 'admin',
+      ));
   const activeParticipants = participants.filter(
     (participant) =>
       participant.status === 'registered' ||
@@ -204,6 +207,7 @@ export default function TournamentDetailsScreen() {
         : false),
   );
   const canActOnRegistration = Boolean(
+    !source &&
     myRegistration &&
     (user?.role === 'admin' ||
       myRegistration.user_id === user?.id ||
@@ -212,6 +216,7 @@ export default function TournamentDetailsScreen() {
         : false)),
   );
   const registrationOpen =
+    !source &&
     tournament.status === 'registration' &&
     (!tournament.registration_open_at ||
       loadedAt >= Date.parse(tournament.registration_open_at)) &&
@@ -270,8 +275,12 @@ export default function TournamentDetailsScreen() {
       contentContainerClassName="gap-4 px-5 py-5"
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
     >
+      {error && source ? (
+        <FormMessage>{`${t(error)} · ${t('external.cached')}`}</FormMessage>
+      ) : null}
       {message ? <FormMessage>{t(message)}</FormMessage> : null}
-      {user?.role === 'admin' &&
+      {!source &&
+      user?.role === 'admin' &&
       tournament.participant_type === 'solo' &&
       ['draft', 'registration'].includes(tournament.status) ? (
         <Button
@@ -293,12 +302,14 @@ export default function TournamentDetailsScreen() {
             label={t(`tournaments.status.${tournament.status}`)}
           />
           <Text variant="muted">
-            {t(`tournaments.participantType.${tournament.participant_type}`)}
+            {source
+              ? t('external.readOnlyShort')
+              : t(`tournaments.participantType.${tournament.participant_type}`)}
           </Text>
         </View>
         <Text className="text-2xl font-semibold">{tournament.name}</Text>
         <Text className="font-medium">{data.gameName}</Text>
-        {tournament.description ? (
+        {!source && tournament.description ? (
           <Text variant="muted">{tournament.description}</Text>
         ) : null}
       </View>
@@ -309,11 +320,27 @@ export default function TournamentDetailsScreen() {
       >
         <InfoLine
           label={t('tournaments.fields.startDate')}
-          value={formatTournamentDate(tournament.start_date, i18n.language)}
+          value={
+            source
+              ? source.snapshot?.starts_at == null
+                ? t('external.notProvided')
+                : new Date(source.snapshot.starts_at * 1000).toLocaleString(
+                    i18n.language,
+                  )
+              : formatTournamentDate(tournament.start_date, i18n.language)
+          }
         />
         <InfoLine
           label={t('tournaments.fields.endDate')}
-          value={formatTournamentDate(tournament.end_date, i18n.language)}
+          value={
+            source
+              ? source.snapshot?.ends_at == null
+                ? t('external.notProvided')
+                : new Date(source.snapshot.ends_at * 1000).toLocaleString(
+                    i18n.language,
+                  )
+              : formatTournamentDate(tournament.end_date, i18n.language)
+          }
         />
         {tournament.registration_open_at ? (
           <InfoLine
@@ -335,61 +362,67 @@ export default function TournamentDetailsScreen() {
         ) : null}
       </InfoCard>
 
-      <InfoCard
-        icon={UserGroupIcon}
-        title={t('tournaments.detailsSections.registration')}
-      >
-        <InfoLine
-          label={t('tournaments.detailsSections.availability')}
-          value={t(
-            isFull
-              ? 'tournaments.registrationStates.full'
-              : registrationOpen
-                ? 'tournaments.registrationStates.open'
-                : 'tournaments.registrationStates.closed',
-          )}
-        />
-        <InfoLine
-          label={t('tournaments.detailsSections.capacity')}
-          value={`${activeParticipants.length} / ${tournament.max_participants}`}
-        />
-        {tournament.team_min_starters ? (
+      {!source ? (
+        <InfoCard
+          icon={UserGroupIcon}
+          title={t('tournaments.detailsSections.registration')}
+        >
           <InfoLine
-            label={t('tournaments.fields.teamComposition')}
-            value={`${tournament.team_min_starters}–${tournament.team_max_starters}`}
+            label={t('tournaments.detailsSections.availability')}
+            value={t(
+              isFull
+                ? 'tournaments.registrationStates.full'
+                : registrationOpen
+                  ? 'tournaments.registrationStates.open'
+                  : 'tournaments.registrationStates.closed',
+            )}
           />
-        ) : null}
-        <InfoLine
-          label={t('tournaments.fields.mode')}
-          value={t(`tournaments.mode.${tournament.mode}`)}
-        />
-        <InfoLine
-          label={t('tournaments.fields.visibility')}
-          value={t(`tournaments.visibility.${tournament.visibility}`)}
-        />
-        {tournament.location ? (
           <InfoLine
-            label={t('tournaments.fields.location')}
-            value={tournament.location}
+            label={t('tournaments.detailsSections.capacity')}
+            value={`${activeParticipants.length} / ${tournament.max_participants}`}
           />
-        ) : null}
-        {tournament.rules ? (
-          <View className="gap-2">
-            <Text className="font-medium">{t('tournaments.fields.rules')}</Text>
-            <Text variant="muted">{tournament.rules}</Text>
-          </View>
-        ) : null}
-        <InfoLine
-          label={t('tournaments.fields.owner')}
-          value={data.ownerName ?? t('common.noData')}
-        />
-        {tournament.participant_type === 'solo' ? (
+          {tournament.team_min_starters ? (
+            <InfoLine
+              label={t('tournaments.fields.teamComposition')}
+              value={`${tournament.team_min_starters}–${tournament.team_max_starters}`}
+            />
+          ) : null}
           <InfoLine
-            label={t('tournaments.fields.teamScoringMode')}
-            value={t(`tournaments.teamScoring.${tournament.team_scoring_mode}`)}
+            label={t('tournaments.fields.mode')}
+            value={t(`tournaments.mode.${tournament.mode}`)}
           />
-        ) : null}
-      </InfoCard>
+          <InfoLine
+            label={t('tournaments.fields.visibility')}
+            value={t(`tournaments.visibility.${tournament.visibility}`)}
+          />
+          {tournament.location ? (
+            <InfoLine
+              label={t('tournaments.fields.location')}
+              value={tournament.location}
+            />
+          ) : null}
+          {tournament.rules ? (
+            <View className="gap-2">
+              <Text className="font-medium">
+                {t('tournaments.fields.rules')}
+              </Text>
+              <Text variant="muted">{tournament.rules}</Text>
+            </View>
+          ) : null}
+          <InfoLine
+            label={t('tournaments.fields.owner')}
+            value={data.ownerName ?? t('common.noData')}
+          />
+          {tournament.participant_type === 'solo' ? (
+            <InfoLine
+              label={t('tournaments.fields.teamScoringMode')}
+              value={t(
+                `tournaments.teamScoring.${tournament.team_scoring_mode}`,
+              )}
+            />
+          ) : null}
+        </InfoCard>
+      ) : null}
 
       <View className="gap-2">
         {!myRegistration && registrationOpen && !isFull ? (

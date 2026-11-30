@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -18,6 +19,7 @@ import { useTranslation } from '@/i18n';
 
 export default function TournamentStepsScreen() {
   const { t } = useTranslation();
+  const source = useTournamentSource();
   const { tournamentId } = useLocalSearchParams<{ tournamentId: string }>();
   const { canManage } = useTournamentAccess(tournamentId);
   const insets = useSafeAreaInsets();
@@ -59,7 +61,9 @@ export default function TournamentStepsScreen() {
 
   const editable =
     canManage && ['draft', 'registration'].includes(data.tournament.status);
-  const chainProblems = stepChainProblems(data.tournament, data.steps);
+  const chainProblems = source
+    ? []
+    : stepChainProblems(data.tournament, data.steps);
 
   return (
     <FlatList
@@ -76,7 +80,9 @@ export default function TournamentStepsScreen() {
       }
       ListHeaderComponent={
         <View className="gap-3">
-          <Text variant="muted">{t('steps.progressionHint')}</Text>
+          {!source ? (
+            <Text variant="muted">{t('steps.progressionHint')}</Text>
+          ) : null}
           {error ? <FormMessage>{t(error)}</FormMessage> : null}
           {chainProblems.map((problem) => (
             <FormMessage key={problem}>{t(problem)}</FormMessage>
@@ -99,7 +105,7 @@ export default function TournamentStepsScreen() {
       ListEmptyComponent={<ScreenState message={t('steps.empty')} />}
       renderItem={({ item, index }) => (
         <View className="gap-1">
-          {index > 0 ? (
+          {index > 0 && !source ? (
             <Text className="text-center" variant="muted">
               ↓
             </Text>
@@ -124,19 +130,23 @@ export default function TournamentStepsScreen() {
                   {t(`steps.format.${item.format}`)} ·{' '}
                   {t(`steps.matchType.${item.match_type}`)}
                 </Text>
-                <Text variant="muted">
-                  {t('steps.summary', {
-                    groups: item.group_count,
-                    size: item.group_size,
-                    advance: item.advance_per_group,
-                  })}
-                </Text>
-                <Text variant="muted">
-                  {t('steps.capacityProgression', {
-                    capacity: item.group_count * item.group_size,
-                    qualified: item.group_count * item.advance_per_group,
-                  })}
-                </Text>
+                {!source ? (
+                  <>
+                    <Text variant="muted">
+                      {t('steps.summary', {
+                        groups: item.group_count,
+                        size: item.group_size,
+                        advance: item.advance_per_group,
+                      })}
+                    </Text>
+                    <Text variant="muted">
+                      {t('steps.capacityProgression', {
+                        capacity: item.group_count * item.group_size,
+                        qualified: item.group_count * item.advance_per_group,
+                      })}
+                    </Text>
+                  </>
+                ) : null}
               </CardContent>
             </Card>
           </Pressable>

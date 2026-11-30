@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { MatchGames } from '@/components/matches/MatchGames';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -22,6 +23,7 @@ import { useTournamentAccess } from '@/features/tournaments/use-tournament-acces
 
 export default function MatchDetailsScreen() {
   const { t } = useTranslation();
+  const source = useTournamentSource();
   const { token, user } = useAuth();
   const state = useMatchContext();
   const action = useMatchAction();
@@ -31,7 +33,7 @@ export default function MatchDetailsScreen() {
   const { data, tournamentId, stepId } = state;
   const { canReferee } = useTournamentAccess(tournamentId);
 
-  if (state.error || !data?.match || !token) {
+  if ((!source && state.error) || !data?.match || !token) {
     return <MatchState {...state} />;
   }
 
@@ -95,21 +97,26 @@ export default function MatchDetailsScreen() {
 
   return (
     <MatchPage>
+      {state.error ? (
+        <FormMessage>{`${t(state.error)} · ${t('external.cached')}`}</FormMessage>
+      ) : null}
       {action.error ? <FormMessage>{t(action.error)}</FormMessage> : null}
       {notice ? <FormMessage success>{t(notice)}</FormMessage> : null}
 
       <MatchScoreboard match={match} data={data} />
-      <Button
-        onPress={() =>
-          router.push({
-            pathname:
-              '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/workflow',
-            params,
-          })
-        }
-      >
-        <Text>{t('matchWorkflow.title')}</Text>
-      </Button>
+      {!source ? (
+        <Button
+          onPress={() =>
+            router.push({
+              pathname:
+                '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/workflow',
+              params,
+            })
+          }
+        >
+          <Text>{t('matchWorkflow.title')}</Text>
+        </Button>
+      ) : null}
       <MatchGames match={match} data={data} onCreated={state.reload} />
 
       {match.next_match_id ? (

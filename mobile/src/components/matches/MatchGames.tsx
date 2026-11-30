@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import Add01Icon from '@hugeicons/core-free-icons/Add01Icon';
@@ -25,12 +26,14 @@ export function MatchGames({
   onCreated: () => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const source = useTournamentSource();
   const { token, user } = useAuth();
   const action = useMatchAction();
   const games = [...(match.games ?? [])].sort((a, b) => a.number - b.number);
   const bestOf = match.best_of ?? 1;
   const ongoing = games.find((game) => game.status === 'ongoing');
   const canEdit =
+    !source &&
     user?.role === 'admin' &&
     data.step.status === 'ongoing' &&
     ['scheduled', 'ongoing'].includes(match.status);
@@ -59,6 +62,7 @@ export function MatchGames({
       },
     });
   }
+  if (source) return null;
   return (
     <View className="gap-3">
       <View className="gap-3 rounded-xl border border-border bg-card p-4">
