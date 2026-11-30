@@ -17,5 +17,9 @@ node_modules/
 .vscode/
 .DS_Store
 
+# Données locales de démonstration (make demo)
+.demo/
+__pycache__/
+
 # Local Git worktrees
 /.worktrees/

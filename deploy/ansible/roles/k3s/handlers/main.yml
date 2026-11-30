@@ -1,0 +1,6 @@
+- name: Redémarrer k3s
+  ansible.builtin.service:
+    name: k3s
+    state: restarted
+  # Au premier passage k3s n'est pas encore installé : le service est démarré plus bas.
+  failed_when: false
