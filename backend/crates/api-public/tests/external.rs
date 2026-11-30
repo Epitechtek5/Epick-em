@@ -590,6 +590,17 @@ async fn import_creates_a_read_only_tournament_once() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(details["snapshot"], source["snapshot"]);
     assert_eq!(details["capabilities"], source["capabilities"]);
+    let route = &details["match_routes"]["main"]["final"];
+    let step = route["step_id"].as_str().unwrap();
+    let found = route["match_id"].as_str().unwrap();
+    let (status, projected) = get(
+        &app,
+        &format!("/tournaments/{tournament}/steps/{step}/matches/{found}"),
+        &s.player,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{projected}");
+    assert_eq!(projected["id"], found);
     assert!(details.get("last_error").is_none());
     assert!(details.get("next_sync_at").is_none());
 }

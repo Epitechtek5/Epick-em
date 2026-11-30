@@ -4637,6 +4637,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
             match_id: found.id,
             winner_id: Some(participant.id),
             ranking: None,
+            score: None,
         })
         .await
         .unwrap();
@@ -4764,6 +4765,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
                 match_id: found.id,
                 winner_id: Some(participant.id),
                 ranking: None,
+                score: None,
             })
             .await,
         Err(StoreError::PredictionLocked)
@@ -4817,6 +4819,7 @@ async fn prediction_writes_recheck_status_and_clock_after_waiting() {
         match_id,
         winner_id: Some(winner),
         ranking: None,
+        score: None,
     };
     store
         .pickem()

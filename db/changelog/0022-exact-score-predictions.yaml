@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0022-exact-score-predictions
+      author: epickem
+      changes:
+        - addColumn:
+            tableName: prediction
+            columns:
+              - column:
+                  name: score
+                  type: jsonb
+        - sql:
+            sql: |
+              ALTER TABLE prediction ADD CONSTRAINT prediction_duel_score
+                CHECK (score IS NULL OR (winner_id IS NOT NULL AND jsonb_typeof(score) = 'object'));
+      rollback:
+        - dropColumn:
+            tableName: prediction
+            columnName: score

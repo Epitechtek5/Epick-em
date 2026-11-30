@@ -61,12 +61,21 @@ pub struct Prediction {
     pub winner_id: Option<Uuid>,
     /// Inscrits dans l'ordre pronostiqué, en FFA.
     pub ranking: Option<Vec<Uuid>>,
+    /// Optional exact score, in predicted winner–opponent order.
+    #[serde(default)]
+    pub score: Option<DuelScore>,
     pub outcome: PickOutcome,
     /// Points gagnés ; 0 tant que le match n'est pas résolu.
     pub points: f64,
     /// Horodatages RFC 3339 en UTC.
     pub created_at: String,
     pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct DuelScore {
+    pub winner_games: i32,
+    pub loser_games: i32,
 }
 
 /// Pronostic à créer ou à remplacer (un seul par spectateur et par match).
@@ -77,6 +86,7 @@ pub struct PredictionInput {
     pub match_id: Uuid,
     pub winner_id: Option<Uuid>,
     pub ranking: Option<Vec<Uuid>>,
+    pub score: Option<DuelScore>,
 }
 
 /// Question de Pick'em d'un tournoi.

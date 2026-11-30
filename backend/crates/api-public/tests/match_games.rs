@@ -23,6 +23,7 @@ macro_rules! app_type {
 }
 
 struct Setup {
+    store: Arc<MemoryStore>,
     admin: String,
     game: String,
     players: Vec<String>,
@@ -157,6 +158,7 @@ async fn setup() -> (app_type!(), Setup) {
     (
         app,
         Setup {
+            store,
             admin,
             game,
             players,
@@ -590,6 +592,94 @@ async fn only_numeric_stats_enter_a_scoring_rule() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
         assert!(error["errors"]["stat_id"].is_string(), "{error}");
     }
+}
+
+#[actix_web::test]
+async fn exact_score_predictions_are_optional_locked_and_resolved() {
+    let (app, s) = setup().await;
+    let series = series(&app, &s, "pool").await;
+    let match_id = new_match(&app, &s, &series, 3).await;
+    let path = format!("/tournaments/{}/matches/{match_id}/prediction", series.tid);
+    let score = json!({"winner_games": 2, "loser_games": 0});
+    let (_, summary) = get(&app, &format!("{path}s"), &s.admin).await;
+    assert_eq!(summary["score_wins_required"], 2);
+
+    for invalid in [
+        json!({"winner_games": 3, "loser_games": 0}),
+        json!({"winner_games": 2, "loser_games": 2}),
+        json!({"winner_games": 2, "loser_games": -1}),
+    ] {
+        let (status, error) = put(
+            &app,
+            &path,
+            &s.admin,
+            json!({"winner_id": series.ids[0], "score": invalid}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"]["score"].is_string());
+    }
+    for (token, predicted_tally) in [
+        (&s.admin, score.clone()),
+        (&s.players[0], json!({"winner_games": 2, "loser_games": 1})),
+    ] {
+        let (status, saved) = put(
+            &app,
+            &path,
+            token,
+            json!({"winner_id": series.ids[0], "score": predicted_tally}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["score"], predicted_tally);
+    }
+    let (status, saved) = put(
+        &app,
+        &path,
+        &s.players[1],
+        json!({"winner_id": series.ids[0]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(saved["score"].is_null());
+
+    let (_, open) = get(&app, "/predictions?include_context=true", &s.admin).await;
+    assert_eq!(open[0]["context"]["locked"], false);
+    assert_eq!(open[0]["context"]["step_id"], series.step);
+    assert!(open[0]["context"]["names"][&series.ids[0]].is_string());
+
+    assert_eq!(
+        play(&app, &s, &series, &match_id, 0).await.0,
+        StatusCode::OK
+    );
+    let (status, error) = put(&app, &path, &s.admin, json!({"winner_id": series.ids[0]})).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["error"], "prediction_locked");
+    let (_, locked) = get(&app, "/predictions?include_context=true", &s.admin).await;
+    assert_eq!(locked[0]["context"]["locked"], true);
+    assert_eq!(
+        play(&app, &s, &series, &match_id, 0).await.0,
+        StatusCode::OK
+    );
+    api_public::resolution::resolve_tournament(s.store.as_ref(), series.tid.parse().unwrap())
+        .await
+        .unwrap();
+    for (token, outcome, points) in [
+        (&s.admin, "correct", 15.0),
+        (&s.players[0], "partial", 10.0),
+        (&s.players[1], "correct", 10.0),
+    ] {
+        let (_, resolved) = get(&app, &path, token).await;
+        assert_eq!(resolved["outcome"], outcome);
+        assert_eq!(resolved["points"], points);
+    }
+    let (_, leaders) = get(
+        &app,
+        &format!("/tournaments/{}/leaderboard?limit=1", series.tid),
+        &s.admin,
+    )
+    .await;
+    assert_eq!(leaders[0]["points"], 15.0);
 }
 
 #[actix_web::test]

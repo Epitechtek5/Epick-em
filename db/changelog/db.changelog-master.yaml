@@ -54,3 +54,5 @@ databaseChangeLog:
       file: changelog/0021-preserve-spectator-locks.yaml
   - include:
       file: changelog/0016-google-oauth-and-totp.yaml
+  - include:
+      file: changelog/0022-exact-score-predictions.yaml

@@ -13,7 +13,7 @@ use super::{PgStore, StoreError};
 
 fn prediction_columns() -> String {
     format!(
-        "id, user_id, tournament_id, match_id, winner_id, ranking::text, outcome, points, \
+        "id, user_id, tournament_id, match_id, winner_id, ranking::text, score::text, outcome, points, \
          {} AS created_at, {} AS updated_at",
         ts("created_at"),
         ts("updated_at")
@@ -26,6 +26,7 @@ type PredictionRow = (
     Uuid,
     Uuid,
     Option<Uuid>,
+    Option<String>,
     Option<String>,
     String,
     f64,
@@ -41,6 +42,7 @@ fn prediction(row: PredictionRow) -> Result<Prediction, StoreError> {
         match_id,
         winner_id,
         ranking,
+        score,
         outcome,
         points,
         created,
@@ -50,6 +52,10 @@ fn prediction(row: PredictionRow) -> Result<Prediction, StoreError> {
         .map(|text| serde_json::from_str::<Vec<Uuid>>(&text))
         .transpose()
         .map_err(|err| StoreError::Other(format!("classement pronostiqué illisible : {err}")))?;
+    let score = score
+        .map(|text| serde_json::from_str(&text))
+        .transpose()
+        .map_err(|err| StoreError::Other(format!("Invalid predicted score: {err}")))?;
     Ok(Prediction {
         id,
         user_id,
@@ -57,6 +63,7 @@ fn prediction(row: PredictionRow) -> Result<Prediction, StoreError> {
         match_id,
         winner_id,
         ranking,
+        score,
         outcome: outcome.parse()?,
         points,
         created_at: created,
@@ -128,11 +135,16 @@ fn ranking_text(ranking: &Option<Vec<Uuid>>) -> Option<String> {
 #[async_trait]
 impl PickemStore for PgStore {
     async fn upsert_prediction(&self, input: PredictionInput) -> Result<Prediction, StoreError> {
+        let score = input
+            .score
+            .map(|score| serde_json::to_string(&score))
+            .transpose()
+            .map_err(|err| StoreError::Other(format!("Invalid predicted score: {err}")))?;
         let row = sqlx::query_as::<_, PredictionRow>(&format!(
-            "INSERT INTO prediction (user_id, tournament_id, match_id, winner_id, ranking) \
-             VALUES ($1, $2, $3, $4, $5::jsonb) \
+            "INSERT INTO prediction (user_id, tournament_id, match_id, winner_id, ranking, score) \
+             VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) \
              ON CONFLICT (user_id, match_id) DO UPDATE SET winner_id = EXCLUDED.winner_id, \
-             ranking = EXCLUDED.ranking, outcome = 'pending', points = 0, updated_at = now() \
+             ranking = EXCLUDED.ranking, score = EXCLUDED.score, outcome = 'pending', points = 0, updated_at = now() \
              RETURNING {}",
             prediction_columns()
         ))
@@ -141,6 +153,7 @@ impl PickemStore for PgStore {
         .bind(input.match_id)
         .bind(input.winner_id)
         .bind(ranking_text(&input.ranking))
+        .bind(score)
         .fetch_one(&self.pool)
         .await?;
         prediction(row)

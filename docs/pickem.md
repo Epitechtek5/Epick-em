@@ -55,8 +55,11 @@ an explicit event. The worker revisits all tournaments with predictions or quest
 - Les messages [temps réel](temps-reel.md) signalent aux clients quand relire les pronostics
   et les classements. Le recalcul périodique (30 s par défaut) prend le relais si un
   événement métier n'a pas pu être publié.
-- Le barème des pronostics porte sur le vainqueur ou les rangs, même pour les matchs joués
-  en plusieurs manches.
+- The winner of a duel earns a prediction 10 points. A duel with a recorded best-of-three
+  or best-of-five format accepts an optional `score` with `winner_games` and `loser_games`.
+  The exact official series score adds 5 points. Older winner-only predictions still earn
+  10 points for a correct winner. Incorrect picks earn zero, and official corrections recalculate
+  the leaderboard. The API uses recorded games won to award the score bonus.
 - Le classement général additionne tous les tournois, sans saison ni groupe privé.
 
 ## Write guards and live updates

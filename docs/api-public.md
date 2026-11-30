@@ -143,13 +143,13 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `DELETE /external-tournaments/{id}` | JWT valide, **administrateur** | — | `204` : la source, ses événements et le tournoi local |
 | `GET /tournaments/{id}/source` | Valid JWT | `?details=true` (optional) | `200` `{ id, provider, provider_name, url, last_success_at, stale, capabilities, snapshot }`; `snapshot` contains provider-neutral competition data only when details are requested, otherwise null. Administrative synchronization diagnostics are not exposed. `404` for a local tournament. |
 | `GET /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `200` mon pronostic et `locked` ; `404` si je n'en ai pas ou si le match n'est pas de ce tournoi |
-| `PUT /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | `{ winner_id }` (duel) ou `{ ranking }` (FFA, inscrits du match dans l'ordre pronostiqué) | `200` le pronostic (issue `pending`) ; `400` si le choix ne convient pas au match ; `409` `prediction_locked` |
+| `PUT /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | `{ winner_id, score? }` (duel) ou `{ ranking }` (FFA, inscrits dans l’ordre pronostiqué). Le `score` facultatif des BO3/BO5 contient `winner_games` et `loser_games`. | `200` le pronostic (issue `pending`), `400` choix ou score invalide, `409 prediction_locked` |
 | `DELETE /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `204` ; `404` sans pronostic ; `409` `prediction_locked` |
 | `GET /tournaments/{id}/matches/{match_id}/predictions` | JWT valide | — | `200` `{ locked, count, distribution, predictions }` : avant le verrouillage, le nombre seulement |
-| `GET /predictions` | JWT valide | `?tournament_id` | `200` mes pronostics, du plus récent au plus ancien |
+| `GET /predictions` | JWT valide | `?tournament_id`, `?include_context=true` | `200` mes pronostics, du plus récent au plus ancien. L’option `include_context` ajoute le nom du tournoi, les noms des participants choisis, le verrou et les données de navigation. |
 | `GET /tournaments/{id}/leaderboard` | JWT valide | `?limit` (1 à 100, 50), `?offset` | `200` `[{ rank, user_id, username, points, correct, resolved }]` : spectateurs du tournoi par points |
 | `GET /leaderboard` | JWT valide | `?limit`, `?offset` | `200` classement général, tous tournois confondus |
-| `GET /tournaments/{id}/pickem` | JWT valide | — | `200` `[{ …question, locked, expected, my_answer }]` |
+| `GET /tournaments/{id}/pickem` | JWT valide | — | `200` `[{ …question, locked, upcoming, expected, my_answer, correct_participant_ids }]`. Les bonnes réponses apparaissent après verrouillage et résolution. |
 | `GET /tournaments/{id}/pickem/templates` | JWT valide, **administrateur** | — | `200` `[{ kind, default_points, available, reason, steps }]` : modèles résolubles avec les données du tournoi |
 | `POST /tournaments/{id}/pickem/questions` | JWT valide, **administrateur** | `{ kind, params?, points?, opens_at?, locks_at? }` | `201` la question ; `400` modèle indisponible, `params` ou `locks_at` invalides |
 | `PATCH /tournaments/{id}/pickem/questions/{question_id}` | JWT valide, **administrateur** | `{ points?, locks_at? }` | `200` ; `409` `pickem_locked` |

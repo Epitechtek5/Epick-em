@@ -19,7 +19,7 @@ fn write_error(err: crate::store::StoreError) -> ApiError {
 use crate::auth::{AppState, Claims};
 use crate::error::{ApiError, ErrorResponse};
 use crate::external::is_external;
-use crate::resolution::{expected_qualifiers, step_param};
+use crate::resolution::{expected_qualifiers, facts, question_answers, step_param};
 use crate::store::{
     Answer, AnswerInput, Question, QuestionInput, QuestionKind, QuestionUpdate, StepStatus,
     Tournament, TournamentStatus, now_rfc3339,
@@ -86,9 +86,13 @@ struct QuestionView {
     question: Question,
     /// Les réponses sont fermées.
     locked: bool,
+    /// The server has not reached the opening time.
+    upcoming: bool,
     /// Nombre d'inscrits à choisir : 1, ou les qualifiés attendus pour `step_qualifiers`.
     expected: usize,
     my_answer: Option<Answer>,
+    /// Official correct choices once available. An empty list means the question is void.
+    correct_participant_ids: Option<Vec<Uuid>>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -292,12 +296,30 @@ async fn get_pickem(
         .collect();
     let now = now_rfc3339();
     let mut views = Vec::with_capacity(questions.len());
+    let mut results = None;
     for question in questions {
+        let upcoming = question.opens_at > now;
+        let locked = upcoming || locked_for(&state, &question, &tournament, &now).await?;
+        let correct_participant_ids = if locked && !upcoming {
+            if results.is_none() {
+                results = Some(
+                    facts(state.store.as_ref(), tournament.clone())
+                        .await
+                        .map_err(write_error)?,
+                );
+            }
+            results
+                .as_ref()
+                .and_then(|results| question_answers(&question, results).0)
+        } else {
+            None
+        };
         views.push(QuestionView {
-            locked: question.opens_at > now
-                || locked_for(&state, &question, &tournament, &now).await?,
+            locked,
+            upcoming,
             expected: expected_of(&state, &question).await?,
             my_answer: answers.remove(&question.id),
+            correct_participant_ids,
             question,
         });
     }
