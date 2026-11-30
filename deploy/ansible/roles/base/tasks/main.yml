@@ -12,13 +12,57 @@
       APT::Periodic::Unattended-Upgrade "1";
     mode: "0644"
 
+- name: Compte d'administration {{ admin_user }}
+  when: admin_user | length > 0
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+    create_home: true
+
+- name: Compte d'administration — sudo sans mot de passe (connexion par clé uniquement)
+  when: admin_user | length > 0
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/90-{{ admin_user }}
+    content: "{{ admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Compte d'administration — dossier .ssh
+  when: admin_user | length > 0
+  ansible.builtin.file:
+    path: /home/{{ admin_user }}/.ssh
+    state: directory
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: "0700"
+
+# Copie unique des clés de l'utilisateur de connexion (root sur Scaleway), sans écraser des clés
+# déjà posées. Garde-fou : on ne coupe l'accès root que si le compte a bien une clé.
+- name: Compte d'administration — clés SSH autorisées (copie de celles de la connexion)
+  when: admin_user | length > 0
+  ansible.builtin.copy:
+    src: /root/.ssh/authorized_keys
+    dest: /home/{{ admin_user }}/.ssh/authorized_keys
+    remote_src: true
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: "0600"
+    force: false
+
+- name: Compte d'administration — une clé est bien installée
+  when: admin_user | length > 0
+  ansible.builtin.command: test -s /home/{{ admin_user }}/.ssh/authorized_keys
+  changed_when: false
+
 - name: SSH par clé uniquement, pas de root
   ansible.builtin.copy:
     dest: /etc/ssh/sshd_config.d/10-epickem.conf
     content: |
       PasswordAuthentication no
       KbdInteractiveAuthentication no
-      PermitRootLogin no
+      PermitRootLogin {{ 'no' if admin_user | length > 0 else 'prohibit-password' }}
     mode: "0644"
   notify: Recharger sshd
 

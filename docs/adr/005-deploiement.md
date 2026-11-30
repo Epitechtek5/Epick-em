@@ -45,7 +45,7 @@ Composants à déployer : api-public, api-internal, front web, PostgreSQL, Redis
 
 ### En ligne : k3s + Helm + Ansible
 
-- **Hébergement :** une VM de l'offre gratuite d'un fournisseur cloud (cible : Oracle Cloud Always Free, instance ARM), avec k3s en nœud unique.
+- **Hébergement :** une VM d'un fournisseur cloud, avec k3s en nœud unique. Cible initiale : Oracle Cloud Always Free (ARM) ; **retenu pour le premier déploiement : Scaleway** (instance amd64 Ubuntu 24.04, aucune dépendance au fournisseur : Ansible + k3s fonctionnent sur toute VM Ubuntu).
 - **Helm :** un chart `deploy/helm/epickem` contenant api-public (Deployment + HPA possible), api-internal, web, PostgreSQL, Redis, Job de migration (hook `post-install` / `pre-upgrade` : la base fait partie de la release, elle n'existe pas encore avant la première installation), Ingress avec TLS (cert-manager + Let's Encrypt).
 - **Ansible :** provisioning reproductible de la VM (durcissement, pare-feu, k3s, cert-manager) et rôle de déploiement qui exécute `helm upgrade --install` avec les valeurs de l'environnement.
 - **Images :** publiées sur GitHub Container Registry, taggées par SHA de commit et par version semver.
