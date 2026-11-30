@@ -34,7 +34,35 @@ export default function AuthenticatedLayout() {
         ),
       }}
     >
+      <Stack.Screen
+        name="tournaments/external-import"
+        options={{ title: t('external.import') }}
+      />
+      <Stack.Screen
+        name="tournaments/external-imports"
+        options={{ title: t('external.imports') }}
+      />
+      <Stack.Screen
+        name="tournaments/[tournamentId]/external"
+        options={{ title: t('external.competition') }}
+      />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="predictions"
+        options={{ title: t('predictions.history') }}
+      />
+      <Stack.Screen
+        name="leaderboard"
+        options={{ title: t('predictions.globalLeaderboard') }}
+      />
+      <Stack.Screen
+        name="tournaments/[tournamentId]/leaderboard"
+        options={{ title: t('predictions.leaderboard') }}
+      />
+      <Stack.Screen
+        name="tournaments/[tournamentId]/pickem"
+        options={{ title: t('predictions.pickem') }}
+      />
       <Stack.Screen
         name="invitations/index"
         options={{ title: t('invitations.title') }}

@@ -340,9 +340,9 @@ async fn games_are_unique_whatever_the_case_and_seeded() {
     assert!(updated.images.is_empty());
     assert_eq!(store.find_game(created.id).await.unwrap(), Some(updated));
 
-    // Les jeux initiaux de la migration 0006 sont présents.
+    // La base de test est partagée : les jeux initiaux peuvent être après la première page.
     let names: Vec<_> = store
-        .list_games(100, 0)
+        .list_games(i64::MAX, 0)
         .await
         .unwrap()
         .into_iter()
@@ -4637,6 +4637,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
             match_id: found.id,
             winner_id: Some(participant.id),
             ranking: None,
+            score: None,
         })
         .await
         .unwrap();
@@ -4764,6 +4765,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
                 match_id: found.id,
                 winner_id: Some(participant.id),
                 ranking: None,
+                score: None,
             })
             .await,
         Err(StoreError::PredictionLocked)
@@ -4817,6 +4819,7 @@ async fn prediction_writes_recheck_status_and_clock_after_waiting() {
         match_id,
         winner_id: Some(winner),
         ranking: None,
+        score: None,
     };
     store
         .pickem()
@@ -5148,7 +5151,7 @@ async fn apply_import_is_one_transaction_with_seeds_and_lock() {
 #[tokio::test]
 #[ignore = "requires migrated PostgreSQL"]
 async fn import_rechecks_after_a_concurrent_scoring_update() {
-    let store = Arc::new(store().await);
+    let store = store().await;
     let game_id = game(&store).await;
     let name = unique("ConcurrentImport");
     let saved = store
@@ -5184,18 +5187,46 @@ async fn import_rechecks_after_a_concurrent_scoring_update() {
     let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
         .await
         .unwrap();
+    let importer_pool = sqlx::PgPool::connect_with(
+        pool.connect_options()
+            .as_ref()
+            .clone()
+            .application_name(&name),
+    )
+    .await
+    .unwrap();
+    let importer = PgStore::new(CachedDb::new(importer_pool, Arc::new(MemoryCache::new())));
     let mut writer = pool.begin().await.unwrap();
     sqlx::query("UPDATE scoring_rule SET coefficient = 9 WHERE id = $1")
         .bind(rule.id)
         .execute(&mut *writer)
         .await
         .unwrap();
-    let importer = store.clone();
     let task = tokio::spawn(async move { importer.apply_import(plan).await });
-    // The old implementation reads the old digest, then waits on DELETE and loses this update.
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    // Let the importer try to lock the tables while the writer holds scoring_rule.
+    tokio::time::timeout(Duration::from_secs(3), async {
+        while !sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = $1 \
+             AND (wait_event_type = 'Lock' OR query = 'ROLLBACK'))",
+        )
+        .bind(&name)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the import should attempt to lock the tables before the writer commits");
+    // Take the lock a write to tournaments would need, in the opposite order to the import.
+    sqlx::query("LOCK TABLE tournaments IN ROW EXCLUSIVE MODE")
+        .execute(&mut *writer)
+        .await
+        .unwrap();
     writer.commit().await.unwrap();
-    assert!(matches!(task.await.unwrap(), Err(StoreError::ImportStale)));
+    let result = task.await.unwrap();
+    assert!(matches!(result, Err(StoreError::ImportStale)), "{result:?}");
     assert_eq!(
         store
             .find_scoring_rule(rule.id)
@@ -5215,4 +5246,218 @@ async fn import_rechecks_after_a_concurrent_scoring_update() {
             .as_deref(),
         Some("original")
     );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn google_identities_are_unique_and_never_the_last_method_removed() {
+    use api_public::store::{GOOGLE, OAuthPurpose, OAuthState, SecurityStore, Unlink};
+    let store = store().await;
+    let sub = unique("sub");
+    let email = format!("{}@gmail.com", unique("g"));
+    let user = store
+        .create_oauth_user(&unique("g"), &email, "hash", GOOGLE, &sub)
+        .await
+        .unwrap();
+    assert!(user.email_verified_at.is_some());
+    assert_eq!(
+        store
+            .find_user_by_identity(GOOGLE, &sub)
+            .await
+            .unwrap()
+            .unwrap()
+            .id,
+        user.id
+    );
+    // Même identité, ou même adresse : refusé, rien n'est créé.
+    assert!(matches!(
+        store
+            .create_oauth_user(
+                &unique("g"),
+                &format!("{}@x.fr", unique("o")),
+                "h",
+                GOOGLE,
+                &sub
+            )
+            .await,
+        Err(StoreError::IdentityTaken)
+    ));
+    assert!(matches!(
+        store
+            .create_oauth_user(&unique("g"), &email, "h", GOOGLE, &unique("sub"))
+            .await,
+        Err(StoreError::EmailTaken)
+    ));
+    let other = store.create_user(&unique("o"), None, "h").await.unwrap();
+    assert!(matches!(
+        store.link_identity(other.id, GOOGLE, &sub, None).await,
+        Err(StoreError::IdentityTaken)
+    ));
+
+    let status = store.security_status(user.id).await.unwrap();
+    assert!(!status.password_set && status.google_linked && !status.totp_enabled);
+    assert_eq!(
+        store.unlink_identity(user.id, GOOGLE).await.unwrap(),
+        Unlink::LastMethod
+    );
+    store
+        .update_user(
+            user.id,
+            UserUpdate {
+                password_hash: Some("choisi".into()),
+                ..UserUpdate::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(store.security_status(user.id).await.unwrap().password_set);
+    let ttl = Duration::from_secs(60);
+    let refresh = unique("r");
+    store
+        .insert_refresh_token(user.id, &refresh, ttl)
+        .await
+        .unwrap();
+    assert_eq!(
+        store.unlink_identity(user.id, GOOGLE).await.unwrap(),
+        Unlink::Unlinked
+    );
+    assert_eq!(
+        store.unlink_identity(user.id, GOOGLE).await.unwrap(),
+        Unlink::NotLinked
+    );
+    assert!(
+        !store
+            .rotate_refresh_token(user.id, &refresh, &unique("n"), ttl)
+            .await
+            .unwrap()
+    );
+
+    // `state` OAuth à usage unique, même en parallèle.
+    let state_hash = format!("{:0>64}", unique("s").replace('-', ""));
+    let saved = OAuthState {
+        purpose: OAuthPurpose::Link,
+        user_id: Some(user.id),
+        code_verifier: "v".into(),
+        nonce: "n".into(),
+    };
+    store
+        .save_oauth_state(&state_hash, &saved, ttl)
+        .await
+        .unwrap();
+    let (a, b) = tokio::join!(
+        store.take_oauth_state(&state_hash),
+        store.take_oauth_state(&state_hash)
+    );
+    let taken: Vec<_> = [a.unwrap(), b.unwrap()].into_iter().flatten().collect();
+    assert_eq!(taken, vec![saved]);
+    let expired = format!("{:0>64}", unique("e").replace('-', ""));
+    store
+        .save_oauth_state(&expired, &taken[0], Duration::ZERO)
+        .await
+        .unwrap();
+    assert!(store.take_oauth_state(&expired).await.unwrap().is_none());
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn totp_steps_recovery_codes_and_challenges_are_single_use() {
+    use api_public::store::SecurityStore;
+    let store = store().await;
+    let user = store.create_user(&unique("t"), None, "h").await.unwrap();
+    let id = user.id;
+    let hash = |s: &str| format!("{:0>64}", s);
+
+    assert!(
+        !store.enable_totp(id, b"chiffre-1", 10, &[]).await.unwrap(),
+        "rien en attente"
+    );
+    assert!(store.stage_totp(id, b"chiffre-1").await.unwrap());
+    assert!(
+        store.stage_totp(id, b"chiffre-2").await.unwrap(),
+        "remplacé"
+    );
+    let record = store.find_totp(id).await.unwrap().unwrap();
+    assert_eq!(record.ciphertext, b"chiffre-2");
+    assert!(!record.enabled);
+    let codes = vec![hash(&format!("a{id}")), hash(&format!("b{id}"))];
+    // Le code a confirmé « chiffre-1 », remplacé depuis par un nouvel enrôlement : refus.
+    assert!(
+        !store
+            .enable_totp(id, b"chiffre-1", 100, &codes)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .enable_totp(id, b"chiffre-2", 100, &codes)
+            .await
+            .unwrap()
+    );
+    assert!(!store.stage_totp(id, b"x").await.unwrap(), "déjà active");
+    let status = store.security_status(id).await.unwrap();
+    assert!(status.totp_enabled);
+    assert_eq!(status.recovery_codes_remaining, 2);
+
+    // Pas déjà consommé, ou antérieur : rejeu refusé.
+    assert!(!store.use_totp_step(id, 100).await.unwrap());
+    assert!(!store.use_totp_step(id, 99).await.unwrap());
+    let (a, b) = tokio::join!(store.use_totp_step(id, 101), store.use_totp_step(id, 101));
+    assert!(a.unwrap() ^ b.unwrap(), "un seul usage simultané");
+
+    let (a, b) = tokio::join!(
+        store.consume_recovery_code(id, &codes[0]),
+        store.consume_recovery_code(id, &codes[0])
+    );
+    assert!(a.unwrap() ^ b.unwrap());
+    let fresh = vec![hash(&format!("c{id}"))];
+    assert!(store.replace_recovery_codes(id, &fresh).await.unwrap());
+    assert!(!store.consume_recovery_code(id, &codes[1]).await.unwrap());
+    assert_eq!(
+        store
+            .security_status(id)
+            .await
+            .unwrap()
+            .recovery_codes_remaining,
+        1
+    );
+
+    let challenge = hash(&format!("m{id}"));
+    store
+        .create_mfa_challenge(id, &challenge, Duration::from_secs(60))
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(
+            store.attempt_mfa_challenge(&challenge, 2).await.unwrap(),
+            Some(id)
+        );
+    }
+    assert_eq!(
+        store.attempt_mfa_challenge(&challenge, 2).await.unwrap(),
+        None
+    );
+    assert!(store.consume_mfa_challenge(&challenge).await.unwrap());
+    assert!(!store.consume_mfa_challenge(&challenge).await.unwrap());
+
+    let key = hash(&format!("k{id}"));
+    for _ in 0..3 {
+        assert!(
+            store
+                .allow_attempt(&key, 3, Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
+    }
+    assert!(
+        !store
+            .allow_attempt(&key, 3, Duration::from_secs(60))
+            .await
+            .unwrap()
+    );
+
+    assert!(store.disable_totp(id).await.unwrap());
+    assert!(!store.disable_totp(id).await.unwrap());
+    let status = store.security_status(id).await.unwrap();
+    assert!(!status.totp_enabled);
+    assert_eq!(status.recovery_codes_remaining, 0);
 }

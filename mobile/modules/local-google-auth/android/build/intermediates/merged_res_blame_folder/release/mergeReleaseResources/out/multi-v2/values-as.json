@@ -1,0 +1,82 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.epickem.localauth.local-google-auth-mergeReleaseResources-13:/values-as/values-as.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\Bapti\\.gradle\\caches\\9.4.1\\transforms\\b237cdf7cf16f14ab2d96977d471c1f6\\transformed\\browser-1.10.0\\res\\values-as\\values-as.xml",
+                    "from": {
+                        "startLines": "2,3,4,5",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "55,163,269,377",
+                        "endColumns": "107,105,107,105",
+                        "endOffsets": "158,264,372,478"
+                    },
+                    "to": {
+                        "startLines": "9,10,11,12",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "805,913,1019,1127",
+                        "endColumns": "107,105,107,105",
+                        "endOffsets": "908,1014,1122,1228"
+                    }
+                },
+                {
+                    "source": "C:\\Users\\Bapti\\.gradle\\caches\\9.4.1\\transforms\\f8a1ac546e9c2dcd01b3f89ec28eadb6\\transformed\\core-1.13.0\\res\\values-as\\values-as.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,156,259,367,472,576,676,805",
+                        "endColumns": "100,102,107,104,103,99,128,100",
+                        "endOffsets": "151,254,362,467,571,671,800,901"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,13",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,156,259,367,472,576,676,1233",
+                        "endColumns": "100,102,107,104,103,99,128,100",
+                        "endOffsets": "151,254,362,467,571,671,800,1329"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "com.epickem.localauth.local-google-auth-release-15:/values-as/values-as.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\Bapti\\.gradle\\caches\\9.4.1\\transforms\\b237cdf7cf16f14ab2d96977d471c1f6\\transformed\\browser-1.10.0\\res\\values-as\\values-as.xml",
+                    "from": {
+                        "startLines": "2,3,4,5",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "55,163,269,377",
+                        "endColumns": "107,105,107,105",
+                        "endOffsets": "158,264,372,478"
+                    },
+                    "to": {
+                        "startLines": "9,10,11,12",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "805,913,1019,1127",
+                        "endColumns": "107,105,107,105",
+                        "endOffsets": "908,1014,1122,1228"
+                    }
+                },
+                {
+                    "source": "C:\\Users\\Bapti\\.gradle\\caches\\9.4.1\\transforms\\f8a1ac546e9c2dcd01b3f89ec28eadb6\\transformed\\core-1.13.0\\res\\values-as\\values-as.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,156,259,367,472,576,676,805",
+                        "endColumns": "100,102,107,104,103,99,128,100",
+                        "endOffsets": "151,254,362,467,571,671,800,901"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,13",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,156,259,367,472,576,676,1233",
+                        "endColumns": "100,102,107,104,103,99,128,100",
+                        "endOffsets": "151,254,362,467,571,671,800,1329"
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -66,6 +66,15 @@ server {
         try_files /index.html =404;
     }
 
+    location = /auth/google/callback {
+        access_log off;
+        default_type text/html;
+        add_header Cache-Control no-store always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+        try_files /google-oauth-callback.html =404;
+    }
+
     # Liens reçus par e-mail (<PUBLIC_URL>/reset-password?token=…, /verify-email?token=…) et
     # demande de lien : fallback SPA, sans journal d'accès (l'URL contient le jeton), sans
     # Referer vers d'autres sites, sans cache.

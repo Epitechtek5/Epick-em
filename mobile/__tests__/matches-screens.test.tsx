@@ -25,6 +25,9 @@ jest.mock('@/features/matches/context', () => ({
 jest.mock('@/features/games/use-game-resource', () => ({
   useGameResource: jest.fn(),
 }));
+jest.mock('@/components/matches/MatchPredictionPanel', () => ({
+  MatchPredictionPanel: () => null,
+}));
 jest.mock('@/features/auth/session', () => ({ useAuth: jest.fn() }));
 jest.mock('react-native-gesture-handler', () => {
   const { View } = jest.requireActual('react-native');
@@ -128,6 +131,9 @@ function auth(role: 'admin' | 'user') {
     user: { id: tournamentId, username: 'alice', role },
     token: 'token',
     initializing: false,
+    secondFactorRequired: false,
+    verifySecondFactor: jest.fn(),
+    completeGoogle: jest.fn(),
     signIn: jest.fn(),
     logout: jest.fn(),
     refreshUser: jest.fn(),

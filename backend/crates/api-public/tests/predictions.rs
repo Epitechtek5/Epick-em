@@ -284,6 +284,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
         json!({ "ranking": [ids[0], ids[0]] }),
         json!({ "ranking": [Uuid::new_v4()] }),
         json!({ "ranking": [ids[0]], "winner_id": ids[0] }),
+        json!({ "ranking": [ids[0]], "score": { "winner_games": 2, "loser_games": 0 } }),
     ] {
         let (status, error) = put(&app, &prediction, fan, body.clone()).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}: {error}");
@@ -451,7 +452,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
         view.as_array()
             .unwrap()
             .iter()
-            .all(|q| q["locked"] == false)
+            .all(|q| q["locked"] == false && q["correct_participant_ids"].is_null())
     );
 
     // Le match a lieu : player0 gagne, player1 deuxième, player2 troisième.
@@ -524,6 +525,12 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
             .clone()
     };
     assert_eq!(outcome(winner_q), "correct");
+    assert!(
+        view.as_array()
+            .unwrap()
+            .iter()
+            .all(|v| v["correct_participant_ids"].is_null())
+    );
     assert_eq!(outcome(qualifiers_q), "correct");
     assert_eq!(outcome(scorer_q), "pending");
 
@@ -541,6 +548,14 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
         .unwrap();
     assert_eq!(reports.len(), 1);
     assert!(reports[0].as_ref().unwrap().settled);
+    let (_, resolved_questions) = get(&app, &pickem, fan).await;
+    let winner_view = resolved_questions
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == winner_q.as_str())
+        .unwrap();
+    assert_eq!(winner_view["correct_participant_ids"], json!([ids[0]]));
     // Finished tournaments remain eligible for corrected results.
     assert_eq!(
         resolve_pending(a.store.as_ref() as &dyn AuthStore, 10)

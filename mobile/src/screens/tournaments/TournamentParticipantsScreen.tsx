@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, RefreshControl, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -44,6 +45,7 @@ const PAGE_SIZE = 20;
 
 export default function TournamentParticipantsScreen() {
   const { t, i18n } = useTranslation();
+  const source = useTournamentSource();
   const { token, user } = useAuth();
   const { tournamentId, participantId } = useLocalSearchParams<{
     tournamentId: string;
@@ -76,6 +78,7 @@ export default function TournamentParticipantsScreen() {
         : allParticipants.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
       const names = await Promise.all(
         participants.map(async (participant) => {
+          if (participant.display_name) return participant.display_name;
           if (!participant.user_id) return null;
           try {
             return (await getUser(accessToken, participant.user_id)).username;
@@ -247,7 +250,7 @@ export default function TournamentParticipantsScreen() {
     );
   }
 
-  if (!data || error)
+  if (!data || (!source && error))
     return (
       <ScreenState
         loading={loading}
@@ -258,11 +261,12 @@ export default function TournamentParticipantsScreen() {
     );
   const { tournament, participants, teams, names } = data;
   const canManage =
-    user?.role === 'admin' ||
-    data.roles?.owner_id === user?.id ||
-    data.roles?.roles.some(
-      (role) => role.user_id === user?.id && role.role === 'admin',
-    );
+    !source &&
+    (user?.role === 'admin' ||
+      data.roles?.owner_id === user?.id ||
+      data.roles?.roles.some(
+        (role) => role.user_id === user?.id && role.role === 'admin',
+      ));
   const teamById = new Map(
     [...teams, ...data.referencedTeams].map((team) => [team.id, team]),
   );
@@ -295,6 +299,7 @@ export default function TournamentParticipantsScreen() {
   ).length;
   const full = activeCount >= tournament.max_participants;
   const registerable =
+    !source &&
     tournament.status === 'registration' &&
     registrationOpen &&
     registrationActive &&
@@ -515,9 +520,10 @@ export default function TournamentParticipantsScreen() {
           ? teamById.get(item.tournament_team_id)
           : null;
         const actor =
-          canManage ||
-          item.user_id === user?.id ||
-          (item.user_id === null && team?.owner_id === user?.id);
+          !source &&
+          (canManage ||
+            item.user_id === user?.id ||
+            (item.user_id === null && team?.owner_id === user?.id));
         return (
           <Card className="p-4">
             <CardContent className="gap-4 px-0">

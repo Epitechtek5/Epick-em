@@ -14,6 +14,7 @@ module.exports = ({ config }) => ({
   ...config,
   extra: {
     ...config.extra,
+    buildProfile: profile,
     eas: {
       ...config.extra?.eas,
       ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID
@@ -44,6 +45,7 @@ module.exports = ({ config }) => ({
             ...[
               '/reset-password',
               '/verify-email',
+              '/auth/google/callback',
               '/invite/',
               '/invitations/',
             ].map((path) => ({
@@ -67,6 +69,7 @@ module.exports = ({ config }) => ({
   plugins: [
     ...(config.plugins || []),
     'expo-secure-store',
+    'expo-web-browser',
     'expo-localization',
     'expo-notifications',
     '@react-native-community/datetimepicker',
