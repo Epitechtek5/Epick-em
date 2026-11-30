@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton'
 import { ResendVerification } from '@/components/auth/ResendVerification'
 import { ErrorSummary } from '@/components/form/ErrorSummary'
 import { TextField } from '@/components/form/TextField'
@@ -47,6 +48,7 @@ const SIGN_OUT_MESSAGES: Record<SignOutReason, MessageKey> = {
   expired: 'auth.login.sessionExpired',
   accountDeleted: 'auth.login.accountDeleted',
   passwordChanged: 'auth.login.passwordChanged',
+  securityChanged: 'auth.login.securityChanged',
 }
 
 export default function LoginPage() {
@@ -54,6 +56,7 @@ export default function LoginPage() {
   useDocumentTitle(t('auth.login.title'))
   const { login } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const state = (location.state ?? {}) as LoginLocationState
   // Déconnexion subie (session expirée, compte supprimé…) : motif expliqué.
   const signOutReason = getSignOutReason()
@@ -85,7 +88,9 @@ export default function LoginPage() {
     form.clear()
     try {
       // Succès : GuestRoute redirige vers la page visée (ou l'accueil).
-      await login(values)
+      const outcome = await login(values)
+      // Le défi est en mémoire : la session ne s'ouvre qu'après le second facteur.
+      if (outcome === 'second_factor') navigate('/second-factor', { replace: true, state: { from: state.from } })
     } catch (error) {
       if (error instanceof ApiError && error.status === 403 && getErrorCode(error.body) === 'email_unverified') {
         setUnverifiedEmail(values.email)
@@ -190,6 +195,7 @@ export default function LoginPage() {
           <Button type="submit" disabled={submitting}>
             {submitting ? t('auth.login.submitting') : t('auth.login.submit')}
           </Button>
+          <GoogleSignInButton from={state.from} disabled={submitting} />
           <p className="text-center text-sm text-muted-foreground">
             {t('auth.login.noAccount')}{' '}
             <Link to="/register" state={{ from: state.from }} className={linkClass}>

@@ -12,6 +12,7 @@ import GameDetailsPage from '@/pages/GameDetailsPage'
 import GameEditorPage from '@/pages/GameEditorPage'
 import GameTransferPage from '@/pages/GameTransferPage'
 import GamesPage from '@/pages/GamesPage'
+import GoogleCallbackPage from '@/pages/GoogleCallbackPage'
 import HomePage from '@/pages/HomePage'
 import LoginPage from '@/pages/LoginPage'
 import InvitationPage from '@/pages/InvitationPage'
@@ -24,6 +25,7 @@ import PublicTournamentPage from '@/pages/PublicTournamentPage'
 import PublicTournamentsPage from '@/pages/PublicTournamentsPage'
 import RegisterPage from '@/pages/RegisterPage'
 import ResetPasswordPage from '@/pages/ResetPasswordPage'
+import SecondFactorPage from '@/pages/SecondFactorPage'
 import StatEditorPage from '@/pages/StatEditorPage'
 import StatTransferPage from '@/pages/StatTransferPage'
 import StatsPage from '@/pages/StatsPage'
@@ -53,6 +55,8 @@ export default function App() {
         {/* Liens reçus par e-mail : accessibles connecté ou non (pas de GuestRoute). */}
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        {/* Retour de Google : connexion (visiteur) ou liaison (connecté). */}
+        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
         <Route path="/invite/:token" element={<InvitationPage />} />
         <Route path="/invitations/:id" element={<InvitationPage />} />
         {/* Pages publiques : lecture seule, sans connexion ; le serveur masque les tournois sur invitation. */}
@@ -60,6 +64,7 @@ export default function App() {
         <Route path="/public/tournaments/:id" element={<PublicTournamentPage />} />
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/second-factor" element={<SecondFactorPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/enroll-email" element={<EnrollEmailPage />} />
