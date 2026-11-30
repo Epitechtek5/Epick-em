@@ -18,12 +18,27 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /logout` | JWT valide | `{ refresh_token }` | `204` |
 | `POST /forgot-password` | aucune | `{ email }` | `204` (toujours, voir ci-dessous) |
 | `POST /reset-password` | aucune | `{ token, password }` | `204` |
+| `POST /login/2fa` | aucune | `{ mfa_token, code }` (TOTP ou code de récupération) | `200` jetons |
+| `POST /auth/google/authorize` | aucune | `?client` (`mobile` par défaut, ou `web`) | `200` `{ authorization_url, state }` |
+| `POST /auth/google/callback` | aucune | `{ code, state }` | `200` jetons ou défi de second facteur |
+| `GET /account/security` | JWT valide | — | `200` `{ password_set, google_linked, two_factor_enabled, recovery_codes_remaining, google_available, two_factor_available }` |
+| `POST /account/google/authorize` | JWT valide | — | `200` `{ authorization_url, state }` |
+| `POST /account/google/link` | JWT valide | `{ code, state, second_factor? }` | `204` |
+| `POST /account/google/unlink` | JWT valide | `{ code? }` (second facteur) | `204` |
+| `POST /2fa/setup` | JWT valide | — | `200` `{ secret, otpauth_uri }` |
+| `POST /2fa/enable` | JWT valide | `{ code }` | `200` `{ recovery_codes }` |
+| `POST /2fa/disable` | JWT valide | `{ code }` | `204` |
+| `POST /2fa/recovery-codes` | JWT valide | `{ code }` | `200` `{ recovery_codes }` ; les anciens codes ne valent plus rien et les jetons de rafraîchissement du compte sont révoqués |
 | `GET /users` | JWT valide | `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, username, role }]` |
 | `GET /user/{id}` | JWT valide | — | `200` `{ id, username, role }` |
-| `GET /me` | JWT valide | — | `200` `{ id, username, role, email }` (compte courant uniquement) |
-| `PATCH /user/{id}/update` | JWT valide, **administrateur** | `{ username?, password?, role?, email? }` | `200` `{ id, username, role }` |
+| `GET /me/settings` | JWT valide | — | `200` `{ language, theme, notifications }` (voir [notifications](notifications.md)) |
+| `PATCH /me/settings` | JWT valide | `{ language?, theme?, notifications? }` | `200` réglages complets |
+| `POST /me/push-tokens` | JWT valide | `{ token, platform }` | `201` `{ id, platform }` |
+| `DELETE /me/push-tokens` | JWT valide | `{ token }` | `204` |
+| `GET /me` | JWT valide | — | `200` `{ id, username, role, email, picture_url }` (compte courant uniquement) |
+| `PATCH /user/{id}/update` | JWT valide, **administrateur** | `{ username?, password?, role?, email?, picture_url? }` | `200` `{ id, username, role }` |
 | `DELETE /user/{id}/delete` | JWT valide, **administrateur** | — | `204` |
-| `PATCH /me/update` | JWT valide | `{ username?, password?, email? }` (`role` refusé) | `200` `{ id, username, role, email }` |
+| `PATCH /me/update` | JWT valide | `{ username?, password?, email?, picture_url? }` (`role` refusé ; `picture_url` vide = effacer) | `200` `{ id, username, role, email }` |
 | `DELETE /me/delete` | JWT valide | — | `204` |
 | `GET /games` | JWT valide | `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, name, description, images }]`, par ordre alphabétique |
 | `GET /games/{id}` | JWT valide | — | `200` `{ id, name, description, images }` |
@@ -52,7 +67,7 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `PATCH /teams/{id}` | JWT valide, **propriétaire** | `{ name?, tag?, picture_url? }` (chaîne vide : efface `tag` / `picture_url`) | `200` l'équipe |
 | `DELETE /teams/{id}` | JWT valide, **propriétaire** | — | `204` ; supprime les membres, garde les équipes de tournoi copiées |
 | `GET /teams/{id}/members` | JWT valide | — | `200` `[{ user_id, role, joined_at, left_at }]`, anciens membres compris |
-| `POST /teams/{id}/members` | JWT valide, **propriétaire** | `{ user_id, role }` (`member` ou `substitute`) | `201` le membre ; `409` s'il est déjà membre actif |
+| `POST /teams/{id}/members` | JWT valide, **administrateur** | `{ user_id, role }` (`member` ou `substitute`) | `201` le membre ; `409` s'il est déjà membre actif |
 | `PATCH /teams/{id}/members/{user_id}` | JWT valide, **propriétaire** | `{ role }` (`member` ou `substitute`) | `200` le membre |
 | `DELETE /teams/{id}/members/{user_id}` | JWT valide, **propriétaire** | — | `204` ; la ligne est gardée avec `left_at` |
 | `GET /tournaments/{tournament_id}/teams` | JWT valide | `?limit`, `?offset` | `200` `[{ id, tournament_id, team_id, name, tag, picture_url, owner_id, created_at }]` |
@@ -61,11 +76,13 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `PATCH /tournament-teams/{id}` | JWT valide, **propriétaire** | `{ name?, tag?, picture_url? }` | `200` l'équipe de tournoi |
 | `DELETE /tournament-teams/{id}` | JWT valide, **propriétaire** | — | `204` |
 | `GET /tournament-teams/{id}/members` | JWT valide | — | `200` `[{ user_id, role }]` |
-| `POST /tournament-teams/{id}/members` | JWT valide, **propriétaire** | `{ user_id, role }` (`member` ou `substitute`) | `201` le membre ; `409` s'il est déjà dans une équipe du tournoi |
+| `POST /tournament-teams/{id}/members` | JWT valide, **administrateur** | `{ user_id, role }` (`member` ou `substitute`) | `201` le membre ; `409` s'il est déjà dans une équipe du tournoi |
 | `PATCH /tournament-teams/{id}/members/{user_id}` | JWT valide, **propriétaire** | `{ role }` | `200` le membre |
 | `DELETE /tournament-teams/{id}/members/{user_id}` | JWT valide, **propriétaire** | — | `204` |
 | `GET /tournaments/export` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` | `200` fichier en pièce jointe |
 | `POST /tournaments/import` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` `{ created, updated }` |
+| `POST /tournaments/import/preview` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` aperçu (rien n'est écrit) : `valid`, `preview_id`, `expires_in`, `requires_confirmation`, `tournaments[]` (`changes`, `downstream`), `warnings`, `errors` |
+| `POST /tournaments/import/apply` | JWT valide, **administrateur** | `{ preview_id, confirm_destructive? }` | `200` `{ created, updated }` ; `409` `import_preview_stale` ou `import_confirmation_required` ; `410` `import_preview_expired` |
 | `GET /tournaments` | JWT valide | `?game_id`, `?status`, `?limit`, `?offset` | `200` `[Tournament]`, par date de début |
 | `GET /tournaments/{id}` | JWT valide | — | `200` le tournoi |
 | `POST /tournaments` | JWT valide, **administrateur** | `{ game_id, name, description?, start_date, end_date, registration_open_at?, registration_close_at?, participant_type, team_size?, max_participants, team_scoring_mode?, team_scoring_n? }` | `201` le tournoi, au statut `draft` |
@@ -76,12 +93,12 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /tournaments/{id}/scoring-rules` | JWT valide, **administrateur** | `{ stat_id, mode, coefficient? }` (`linear`) ou `{ stat_id, mode, points_table }` (`table`) | `201` la règle ; `400` si la statistique n'est pas liée au jeu ; `409` si elle a déjà une règle ou si le barème est verrouillé |
 | `PATCH /tournaments/{id}/scoring-rules/{rule_id}` | JWT valide, **administrateur** | `{ mode, coefficient? }` ou `{ mode, points_table }` | `200` la règle ; `409` si le barème est verrouillé |
 | `DELETE /tournaments/{id}/scoring-rules/{rule_id}` | JWT valide, **administrateur** | — | `204` ; `409` si le barème est verrouillé |
-| `GET /tournaments/{id}/participants` | JWT valide | `?limit`, `?offset` | `200` `[{ id, tournament_id, user_id, tournament_team_id, status, registered_at }]` |
+| `GET /tournaments/{id}/participants` | JWT valide | `?limit`, `?offset` | `200` `[{ id, tournament_id, user_id, tournament_team_id, status, registered_at, external_id, display_name }]` (`external_id` et `display_name` : inscrit importé d'une source externe, sans compte) |
 | `POST /tournaments/{id}/participants` | JWT valide | `{ user_id?, tournament_team_id? }` | `201` l'inscription ; `409` si les inscriptions sont fermées, si le participant est déjà inscrit ou si le tournoi est complet |
 | `PATCH /tournaments/{id}/participants/{participant_id}` | JWT valide, **administrateur**, ou l'inscrit pour `withdrawn` | `{ status }` | `200` l'inscription |
 | `DELETE /tournaments/{id}/participants/{participant_id}` | JWT valide, l'inscrit, le propriétaire de son équipe ou un **administrateur** | — | `204` ; `409` une fois le tournoi `ongoing` |
 | `POST /tournaments/{id}/participants/{participant_id}/check-in` | JWT valide, l'inscrit, le propriétaire de son équipe ou un **administrateur** | — | `200` l'inscription au statut `checked_in` |
-| `GET /tournaments/{id}/ranking` | JWT valide | — | `200` `[{ rank, participant_id, user_id, tournament_team_id, points }]` |
+| `GET /tournaments/{id}/ranking` | JWT valide | — | `200` `[{ rank, participant_id, user_id, display_name, tournament_team_id, points }]` (inscrit importé : `user_id` nul, nommé par `display_name`) |
 | `GET /tournaments/{id}/team-ranking` | JWT valide | — | `200` `[{ rank, tournament_team_id, name, points }]` |
 | `GET /tournaments/{id}/steps` | JWT valide | — | `200` `[{ id, tournament_id, position, format, match_type, group_count, group_size, matches_per_group, advance_per_group, tiebreak, rules, status, created_at, updated_at }]` par position |
 | `GET /tournaments/{id}/steps/{step_id}` | JWT valide | — | `200` l'étape |
@@ -106,6 +123,38 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `PUT .../matches/{match_id}/games/{number}/results` | JWT valide, **administrateur** | `{ attributes?, results: [{ participant_id, stats, rank?, result? }] }` | `200` la partie avec les points calculés ; `400` si une statistique, une option ou un attribut est invalide ; `409` si la partie ou le match est terminé |
 | `POST .../matches/{match_id}/games/{number}/finish` | JWT valide, **administrateur** | — | `200` `{ game, match, series_finished, step_closed }` : la partie qui décide la série termine le match (manches gagnées `games_won` comptées sur les parties, vainqueur et perdant placés dans les matchs suivants comme pour un match saisi directement) ; `400` si les résultats sont incomplets ; `409` si la partie ou le match est terminé |
 | `DELETE .../matches/{match_id}/games/{number}` | JWT valide, **administrateur** | — | `204` ; `409` si la partie est terminée |
+| `POST /invitations` | JWT valide ; propriétaire de l'équipe ou de l'équipe de tournoi, **administrateur** pour un tournoi | `{ type, resource_id, recipient_id?, role?, max_uses?, expires_in_hours? }` | `201` l'invitation ; sans `recipient_id`, c'est un lien et `token` et `link` ne sont renvoyés qu'ici ; `409` si une invitation est déjà en attente, si l'invité est déjà membre ou inscrit ou si la ressource est verrouillée |
+| `GET /invitations` | JWT valide | `?direction` (`incoming` par défaut ou `outgoing`), `?status`, `?type`, `?limit`, `?offset` | `200` `{ items: [Invitation], total, limit, offset }`, les plus récentes d'abord |
+| `GET /invitations/{id}` | JWT valide, invitant, invité ou **administrateur** | — | `200` l'invitation ; `404` pour tout autre compte |
+| `GET /invitations/{id}/events` | idem | — | `200` `[{ kind, actor_id, created_at }]` : historique `created`, `accepted`, `declined`, `revoked`, `expired` |
+| `POST /invitations/{id}/accept` | JWT valide, **invité** | — | `200` l'invitation `accepted`, adhésion ou inscription créée dans la même transaction ; `409` si elle n'est plus en attente, si la ressource est indisponible, si le compte est déjà membre ou inscrit, si le tournoi est complet ; `410` si elle a expiré |
+| `POST /invitations/{id}/decline` | JWT valide, **invité** | — | `200` l'invitation `declined` |
+| `POST /invitations/{id}/revoke` | JWT valide, **invitant** ou **administrateur** | — | `200` l'invitation `revoked` ; son lien cesse de fonctionner |
+| `GET /invitation-links/{token}` | JWT valide | — | `200` `{ type, resource_name, inviter_username, role, expires_at }` ; `404` uniforme pour un lien inconnu, expiré, révoqué ou épuisé |
+| `POST /invitation-links/{token}/accept` | JWT valide | — | `200` `{ invitation_id, type, resource_id, role }` ; `404` comme ci-dessus ; `409` comme `accept` |
+
+| `GET /connectors` | JWT valide, **administrateur** | — | `200` `[{ id, display_name, capabilities }]` : sources configurées (start.gg si `STARTGG_TOKEN`, fichiers JSON si `EXTERNAL_JSON_DIR`) |
+| `GET /connectors/{provider}/tournaments` | JWT valide, **administrateur** | `?q=` (2 à 100 caractères) | `200` `[{ provider, external_id, slug, name, url, starts_at, ends_at }]` ; `404` source inconnue ; `503` source indisponible |
+| `POST /connectors/resolve` | JWT valide, **administrateur** | `{ url }` | `200` `{ tournament, events: [{ external_id, name, game, url, starts_at, state, entrant_count }], already_imported }` ; `400` URL non reconnue ; `404` tournoi introuvable chez la source ; `503` |
+| `POST /external-tournaments` | JWT valide, **administrateur** | `{ url, event_ids, game_id, name? }` ; `?background=true` facultatif | Par défaut : `201` avec le premier instantané, ou annulation complète en cas d'échec. En arrière-plan : `202` avec une source durable et l'identifiant du tournoi local, sans attendre l'instantané ; relire `/tournaments/{id}/source?details=true` jusqu'à `last_success_at` (`stale` signale un échec, gardé pour reprise automatique ou manuelle). `400` entrée invalide ; `409` source ou nom en double ; `503` source indisponible à la validation. |
+| `GET /external-tournaments` | JWT valide, **administrateur** | — | `200` état de synchronisation de chaque tournoi externe (sans instantané) |
+| `GET /external-tournaments/{id}` | JWT valide, **administrateur** | — | `200` `{ id, provider, external_id, name, url, tournament_id, event_ids, state, capabilities, last_attempt_at, last_success_at, next_sync_at, last_error, consecutive_failures, stale, snapshot }` |
+| `POST /external-tournaments/{id}/sync` | JWT valide, **administrateur** | — | `200` l'état après synchronisation (`stale: true` et `last_error` si la source a échoué : l'instantané précédent reste servi) ; `409` `sync_in_progress` |
+| `DELETE /external-tournaments/{id}` | JWT valide, **administrateur** | — | `204` : la source, ses événements et le tournoi local |
+| `GET /tournaments/{id}/source` | JWT valide | `?details=true` (optional) | `200` `{ id, provider, provider_name, url, last_success_at, stale, capabilities, snapshot }`; `snapshot` contains provider-neutral competition data only when details are requested, otherwise null. Administrative synchronization diagnostics are not exposed. `404` for a local tournament. |
+| `GET /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `200` mon pronostic et `locked` ; `404` si je n'en ai pas ou si le match n'est pas de ce tournoi |
+| `PUT /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | `{ winner_id }` (duel) ou `{ ranking }` (FFA, inscrits du match dans l'ordre pronostiqué) | `200` le pronostic (issue `pending`) ; `400` si le choix ne convient pas au match ; `409` `prediction_locked` |
+| `DELETE /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `204` ; `404` sans pronostic ; `409` `prediction_locked` |
+| `GET /tournaments/{id}/matches/{match_id}/predictions` | JWT valide | — | `200` `{ locked, count, distribution, predictions }` : avant le verrouillage, le nombre seulement |
+| `GET /predictions` | JWT valide | `?tournament_id` | `200` mes pronostics, du plus récent au plus ancien |
+| `GET /tournaments/{id}/leaderboard` | JWT valide | `?limit` (1 à 100, 50), `?offset` | `200` `[{ rank, user_id, username, points, correct, resolved }]` : spectateurs du tournoi par points |
+| `GET /leaderboard` | JWT valide | `?limit`, `?offset` | `200` classement général, tous tournois confondus |
+| `GET /tournaments/{id}/pickem` | JWT valide | — | `200` `[{ …question, locked, expected, my_answer }]` |
+| `GET /tournaments/{id}/pickem/templates` | JWT valide, **administrateur** | — | `200` `[{ kind, default_points, available, reason, steps }]` : modèles résolubles avec les données du tournoi |
+| `POST /tournaments/{id}/pickem/questions` | JWT valide, **administrateur** | `{ kind, params?, points?, opens_at?, locks_at? }` | `201` la question ; `400` modèle indisponible, `params` ou `locks_at` invalides |
+| `PATCH /tournaments/{id}/pickem/questions/{question_id}` | JWT valide, **administrateur** | `{ points?, locks_at? }` | `200` ; `409` `pickem_locked` |
+| `DELETE /tournaments/{id}/pickem/questions/{question_id}` | JWT valide, **administrateur** | — | `204` la question et ses réponses ; `409` `pickem_locked` |
+| `PUT /tournaments/{id}/pickem/questions/{question_id}/answer` | JWT valide | `{ participant_id }` ou `{ participant_ids }` (`step_qualifiers`) | `200` ma réponse (issue `pending`) ; `400` si les inscrits ne conviennent pas ; `409` `pickem_locked` |
 | toute autre route | JWT valide | — | — |
 
 L'authentification se fait par `Authorization: Bearer <access_token>`.
@@ -121,7 +170,25 @@ L'authentification se fait par `Authorization: Bearer <access_token>`.
 }
 ```
 
-Le jeton d'accès est un JWT HS256 dont les claims sont `sub` (id du compte), `username`, `role` (`user`, `admin` ou `watcher`), `iat` et `exp`.
+Le jeton d'accès est un JWT HS256 dont les claims sont `sub` (id du compte), `username`, `role` (`user`, `admin` ou `watcher`), `iat`, `exp` et `auth_time` (instant de la dernière authentification complète, conservé par `/refresh`).
+
+Si la double authentification est active, `/login` et `/auth/google/callback` répondent à la place :
+
+```json
+{ "mfa_required": true, "mfa_token": "<64 caractères hexadécimaux>", "expires_in": 300 }
+```
+
+et les jetons s'obtiennent avec `POST /login/2fa`.
+
+### Connexion Google et double authentification
+
+Décisions : [ADR-011](adr/011-connexion-google-et-double-authentification.md).
+
+- **Google :** le front appelle `/auth/google/authorize`, redirige vers `authorization_url`, puis renvoie `code` et `state` reçus sur `GOOGLE_REDIRECT_URI` à `/auth/google/callback`. Le `state` est valable 10 minutes et une seule fois. Une identité Google inconnue crée un compte (adresse vérifiée par Google, nom d'utilisateur déduit de l'adresse, mot de passe aléatoire inutilisable : `/forgot-password` permet d'en choisir un). Si l'adresse appartient déjà à un compte, la réponse est `409 account_exists` : rien n'est fusionné, l'utilisateur se connecte puis lie Google avec `/account/google/authorize` et `/account/google/link`.
+- **Changements de sécurité :** une session valide suffit, sans limite d'ancienneté. Avec la double authentification, lier, délier, désactiver ou régénérer les codes exige aussi un second facteur valide (`second_factor` ou `code`).
+- **Déliaison :** refusée (`409 last_login_method`) si le compte n'a pas de mot de passe choisi ; révoque les jetons de rafraîchissement.
+- **TOTP :** `/2fa/setup` renvoie un secret (base32) et une URI `otpauth://` à afficher en QR code ; la double authentification n'est active qu'après `/2fa/enable` avec un code valide, qui renvoie dix codes de récupération (affichés une seule fois, usage unique). `/2fa/disable` révoque les jetons de rafraîchissement.
+- **Limites :** défi de 5 minutes et 5 essais ; 10 codes par compte par quart d'heure ; 30 demandes Google par client et par étape (autorisation, retour, et pour la liaison d'un compte autorisation et liaison, aussi limitées par compte) par quart d'heure (`429 too_many_attempts`). Le client est l'adresse de la connexion, sauf derrière un proxy de confiance (`TRUSTED_PROXIES`, adresses ou réseaux CIDR) : c'est alors la première adresse non fiable de `X-Forwarded-For` en partant de la droite ; un code TOTP ne sert qu'une fois.
 
 ### Règles
 
@@ -209,8 +276,8 @@ Un match appartient toujours à une étape, donc à un tournoi : il n'existe pas
 Les matchs (`match` et `match_participant`, `stats` JSON compris) s'exportent et s'importent dans le tableau `matches` de leur étape, donc dans le fichier des tournois (`GET /tournaments/export`, `POST /tournaments/import`, JSON ou CSV), avec le même format dans les deux sens. Le niveau des étapes traite `matches` comme une valeur opaque et délègue à `match_io`.
 
 - **Match :** `{ group, round, number, bracket, best_of, next, next_slot, loser_next, loser_next_slot, scheduled_at, started_at, ended_at, status, participants: [{ user | team, stats, points, rank, result, slot, games_won }], games: [{ status, attributes, started_at, ended_at, participants: [...] }] }`, toutes les clés étant facultatives (`status` vaut `scheduled`, `best_of` vaut 1, `stats` vaut `{}`). `group` est le rang du groupe dans l'étape, `next` et `loser_next` le rang (à partir de 0) du match du vainqueur et du perdant dans le tableau `matches` de la même étape, `slot` l'emplacement (1 ou 2) dans le match, et un participant désigne un inscrit comme dans les étapes : `user` ou `team`.
-- **Validation :** avant toute écriture, les règles de l'API s'appliquent. L'étape n'est pas `pending` ; le groupe existe ; les participants sont distincts et du groupe du match ; `bracket` seulement en `double_elim` et `next` seulement en élimination, vers un autre match et sans boucle ; `round` de 1 à 1000, `number` à partir de 1, `best_of` valant 1, 3 ou 5, les emplacements 1 ou 2 ; un match `finished` d'un seul participant qui gagne est un bye ; une série terminée a ses parties, ou les `games_won` de chaque participant ; horodatages RFC 3339 en UTC, `ended_at` après `started_at`, un match `scheduled` sans début ni fin et un match `ongoing` sans fin ; un `duel` compte au plus 2 participants et exactement 2 s'il est `ongoing` ou `finished`, un `ffa` de 2 à `group_size` dans ce cas ; les clés de `stats` sont des statistiques liées au jeu, de valeur numérique ; les rangs vont de 1 au nombre de participants ; un match `finished` donne à chaque participant des statistiques ou un rang, les rangs étant donnés à tous ou à aucun, et un `result` fourni correspond au rang.
-- **Import :** remplace tous les matchs de l'étape, une fois l'étape reconstituée. Les `points` du fichier sont conservés ; absents, ils sont calculés d'après le barème du tournoi. Les `rank` et `result` absents d'un match `finished` sont déduits des points comme à la fin d'un match. Un fichier exporté se réimporte sans perte (hors horodatages de création).
+- **Validation :** avant toute écriture, les règles de l'API s'appliquent. L'étape n'est pas `pending` ; le groupe existe ; les participants sont distincts et du groupe du match ; `bracket` seulement en `double_elim` et `next` seulement en élimination, vers un autre match et sans boucle ; `round` de 1 à 1000, `number` à partir de 1, `best_of` valant 1, 3 ou 5, les emplacements 1 ou 2 ; un match `finished` d'un seul participant qui gagne est un bye ; une série terminée a ses parties, ou les `games_won` de chaque participant ; un match ne peut être `ongoing` ou `finished` avant la fin des matchs qui le précèdent (`next`), un match d'élimination terminé a un seul vainqueur, qui doit figurer dans le match suivant s'il est lancé ou y tenir ; horodatages RFC 3339 en UTC, `ended_at` après `started_at`, un match `scheduled` sans début ni fin et un match `ongoing` sans fin ; un `duel` compte au plus 2 participants et exactement 2 s'il est `ongoing` ou `finished`, un `ffa` de 2 à `group_size` dans ce cas ; les clés de `stats` sont des statistiques liées au jeu, de valeur numérique ; les rangs vont de 1 au nombre de participants ; un match `finished` donne à chaque participant des statistiques ou un rang, les rangs étant donnés à tous ou à aucun, et un `result` fourni correspond au rang.
+- **Import :** remplace tous les matchs de l'étape, une fois l'étape reconstituée. Les résultats sont **traités comme par l'API** (`matches::settle`, `points_of` et le barème de l'étape) et non restaurés : dès qu'un participant a des `stats`, ses `points` sont recalculés d'après le barème du tournoi (ceux du fichier sont ignorés et un avertissement signale l'écart) ; sans `stats`, les `points` du fichier servent de repli. Les parties suivent la même règle ; un match `finished` qui a des parties terminées reçoit, comme à la fin d'une série par l'API, la somme de leurs points et ses parties gagnées (`games_won`), et une série sans rang se classe aux parties gagnées. Les `rank` et `result` absents d'un match `finished` sont déduits, puis le barème de l'étape (`rules.scoring`), s'il existe, remplace les points. En élimination, le vainqueur d'un match terminé est placé une seule fois dans le match suivant (`next`, à l'emplacement `next_slot`) s'il n'y est pas déjà. Des matchs qui ont un historique d'audit ne sont jamais remplacés : la correction de résultat est la voie prévue. Un fichier exporté par l'API se réimporte sans perte (hors horodatages de création).
 - **Parties :** `best_of` (1 s'il est absent) et `games` (dans l'ordre, la n-ième est la partie n° n) sont facultatifs : un fichier antérieur aux parties s'importe tel quel. Validation : au plus `best_of` parties, seule la dernière peut être `ongoing`, pas de partie `ongoing` dans un match `finished` ni de partie dans un match `scheduled`, un match `finished` en BO3/BO5 a ses parties ; les participants d'une partie sont ceux du match, et une partie `finished` les réunit tous ; les parties terminées décident la série d'un match `finished` (majorité des parties ou série complète), pas celle d'un match encore `ongoing`, et le `result` de chaque participant d'un match `finished` est celui que donnent ses parties gagnées ; `stats` suit les options du jeu ; `attributes` ne porte que des statistiques de portée `match`. Un MVP désignant un participant du match s'écrit `{ "user": "<nom>" }` ou `{ "team": <rang> }` (pas d'identifiant, qui ne survit pas à un autre environnement) ; un joueur d'une équipe garde son identifiant et doit être propriétaire ou membre de cette équipe dans `teams`.
 
 ### Import et export des équipes
@@ -230,12 +297,47 @@ Un fichier exporté se réimporte sans perte (hors horodatages de création et d
 - **CSV :** en-tête `game,name,description,start_date,end_date,registration_open_at,registration_close_at,participant_type,team_size,max_participants,team_scoring_mode,team_scoring_n,status,scoring_rules,participants,teams,steps,matches` ; les cinq dernières colonnes contiennent le tableau JSON correspondant.
 - **Inscrits :** `user` désigne un joueur (obligatoire en solo, interdit dans un tournoi par équipes) et `team` le rang, à partir de 0, d'une équipe du tableau `teams` (obligatoire dans un tournoi par équipes, facultatif en solo où le joueur marque pour cette équipe).
 - **Composition :** `teams`, `steps` et `matches` sont des valeurs opaques pour ce niveau : leur validation, leur export et leur import sont délégués à leur propre sous-niveau (`TournamentChild`, branché sur `AppState`). Les équipes de tournoi sont gérées par `tournament_team_io` : `{ name, tag, picture_url, owner, origin, members: [{ username, role }] }`, `origin` étant le nom de l'équipe globale copiée dans le jeu du tournoi. Les étapes sont gérées par `step_io` (voir ci-dessous), et les matchs voyagent avec leur étape : le tableau `matches` du tournoi doit rester vide, un fichier qui en contient est refusé (`steps[].matches`).
-- **Import :** un tournoi dont le jeu et le nom (sans tenir compte de la casse) existent déjà met à jour ce tournoi et **remplace** son barème, ses inscrits, ses équipes, ses étapes et ses matchs, sinon il est créé avec le `status` du fichier (`draft` par défaut). Un tournoi existant `ongoing` ou `finished` est refusé, ses résultats étant verrouillés. Le fichier est validé en entier avant toute écriture (champs comme `POST /tournaments`, statistiques liées au jeu, barème, inscrits, plafond `max_participants`, sous-niveaux) ; un fichier invalide renvoie `400` avec `errors.file` (dix problèmes au plus). Les écritures se font ensuite dans l'ordre (tournois et barèmes en une transaction, puis équipes, étapes, matchs et inscrits de chaque tournoi) : une panne en cours de route peut laisser un tournoi à moitié importé, qu'un nouvel import du même fichier complète.
-- **Étapes :** `steps` est un tableau de `{ position, format, match_type, group_count, group_size, matches_per_group, advance_per_group, tiebreak, rules, status, groups: [{ index, participants: [{ user | team, points, final_rank, status, seed }] }], matches }` ; `rules` (voir *Génération*) vaut ses valeurs par défaut s'il est absent ; seuls `position`, `format`, `match_type`, `group_count`, `group_size` et `advance_per_group` sont obligatoires (`matches_per_group` vaut 1, `tiebreak` est vide, `status` vaut `pending`). Un participant d'étape désigne un inscrit comme le fichier du tournoi : `user` pour un joueur, `team` (rang dans `teams`) pour une équipe inscrite seule ; il doit figurer dans `participants`. Les réglages suivent les règles de `POST /tournaments/{id}/steps`. Une étape `pending` n'a pas de groupes ; une étape `ongoing` ou `finished` en a exactement `group_count`, numérotés de 1, d'au plus `group_size` participants chacun ; une étape `finished` donne à chaque participant un `final_rank` (de 1 à la taille du groupe, sans doublon) et un statut `qualified` pour les `advance_per_group` premiers, `eliminated` pour les autres ; une étape lancée suppose les précédentes `finished` et ses participants qualifiés à la précédente. `matches` est opaque pour ce niveau, qui délègue sa validation, son export et son import à `StepMatches` (voir *Import et export des matchs*). L'import remplace toutes les étapes du tournoi et reconstitue une étape lancée comme l'API (création, lancement, points, clôture), après l'écriture des inscrits.
+- **Import :** un tournoi dont le jeu et le nom (sans tenir compte de la casse) existent déjà met à jour ce tournoi et **remplace** son barème, ses inscrits, ses équipes, ses étapes et ses matchs, sinon il est créé avec le `status` du fichier (`draft` par défaut). Un tournoi existant `ongoing` ou `finished` est refusé, ses résultats étant verrouillés. Le fichier est validé en entier avant toute écriture (champs comme `POST /tournaments`, statistiques liées au jeu, barème, inscrits, plafond `max_participants`, sous-niveaux) ; un fichier invalide renvoie `400` avec `errors.file` (dix problèmes au plus). Le fichier est ensuite **planifié** (`store::ImportPlan` : équipes, inscrits avec leurs réponses d'inscription, étapes et leurs réglages, groupes, matchs, parties, planification, tout ce qui se déduit des résultats étant calculé) puis écrit en **une seule transaction** (`AuthStore::apply_import`, tournois, barèmes, équipes, inscrits, étapes et matchs de tous les tournois du fichier) : en cas d'erreur, rien n'est modifié. Un sous-niveau branché sur `AppState` qui ne sait pas se planifier (`TournamentChild::plan_in` renvoie `None`) retombe sur l'écriture niveau par niveau, sans atomicité entre les niveaux. `POST /tournaments/import` garde son contrat (il remplace sans confirmation) ; l'aperçu et la confirmation sont décrits plus bas.
+- **Étapes :** `steps` est un tableau de `{ position, format, match_type, group_count, group_size, matches_per_group, advance_per_group, tiebreak, rules, status, groups: [{ index, participants: [{ user | team, seed, points, final_rank, status }] }], matches }` ; `rules` (voir *Génération*) vaut ses valeurs par défaut s'il est absent ; seuls `position`, `format`, `match_type`, `group_count`, `group_size` et `advance_per_group` sont obligatoires (`matches_per_group` vaut 1, `tiebreak` est vide, `status` vaut `pending`). Un participant d'étape désigne un inscrit comme le fichier du tournoi : `user` pour un joueur, `team` (rang dans `teams`) pour une équipe inscrite seule ; il doit figurer dans `participants`. Les réglages suivent les règles de `POST /tournaments/{id}/steps`. Une étape `pending` n'a pas de groupes ; une étape `ongoing` ou `finished` en a exactement `group_count`, numérotés de 1, d'au plus `group_size` participants chacun ; une étape `finished` donne à chaque participant un `final_rank` (de 1 à la taille du groupe, sans doublon) et un statut `qualified` pour les `advance_per_group` premiers, `eliminated` pour les autres ; une étape lancée suppose les précédentes `finished` et ses participants qualifiés à la précédente. `matches` est opaque pour ce niveau, qui délègue sa validation, son export et son import à `StepMatches` (voir *Import et export des matchs*). L'import remplace toutes les étapes du tournoi. **Têtes de série :** `seed` (facultatif, absent des fichiers exportés quand l'étape n'est pas semée) place un participant dans l'étape ; tous les participants de l'étape en ont une, de 1 à leur nombre sans doublon, ou aucun ; elle est stockée dans `step_participant.seed` (index unique par étape) et exportée. Le groupe d'un participant est son placement. Quand l'étape a au moins un match `finished`, les totaux de points, le classement final (`final_rank`) et les qualifications (`qualified` / `eliminated`) sont **recalculés** d'après ces matchs avec les règles de la clôture par l'API, et un avertissement signale les écarts avec le fichier ; sans match terminé, les valeurs du fichier sont conservées. Le classement suit le moteur de l'API (`standing::rank_group` : points, critères de départage `tiebreak`, ordre du tableau en élimination, puis inscription la plus ancienne).
+
+#### Aperçu et confirmation
+
+`POST /tournaments/import/preview` lit, valide et planifie le fichier **sans rien écrire** et renvoie, par tournoi, les changements (`tournament` créé ou mis à jour avec les champs modifiés, puis `scoring_rules`, `participants`, `teams`, `steps` et `matches` : `create`, `replace` ou `delete`, avec les effectifs avant et après), les conséquences en aval (résultats existants écrasés, étapes lancées remplacées, résultats traités, têtes de série, classements recalculés), les `warnings` et les `errors` de validation (un fichier invalide donne `valid: false` et pas de `preview_id`). Un fichier valide reçoit un `preview_id` valable dix minutes, gardé dans le cache avec le fichier, son auteur et une empreinte (fichier, ce qu'il désigne dans la base, état des tournois qu'il remplace). `POST /tournaments/import/apply` refait l'analyse et refuse l'aperçu **inconnu, expiré, déjà appliqué ou d'un autre administrateur** (`410`), **périmé** si l'empreinte a changé (`409`, `import_preview_stale`, l'aperçu est alors consommé), et l'import **destructif** (il remplace un barème, des inscrits, équipes, étapes ou matchs existants, `requires_confirmation`) sans `confirm_destructive: true` (`409`, `import_confirmation_required`, l'aperçu reste valable). L'aperçu est à usage unique : il est lu et retiré du cache en une seule opération atomique, si bien que de deux confirmations concurrentes une seule l'applique (il est remis en cache, intact, quand la confirmation destructive manque) ; le plan étant recalculé en entier depuis le fichier, une confirmation répétée ne peut ni dupliquer d'opérations ni cumuler des points. Dans la transaction d'écriture, le statut du tournoi (`ongoing` ou `finished` : refus) et l'empreinte de tout son contenu sont revérifiés sous verrou : une modification concurrente depuis l'aperçu donne `409` `import_preview_stale` sans rien écrire. Un tournoi dont des matchs ont un historique d'audit (signalements, décisions, corrections) est refusé à la confirmation (`400`, `errors.file`), sans rien écrire. L'aperçu ne couvre que les tournois (les imports de jeux, statistiques et équipes gardent leur contrat).
+
+### Invitations
+
+Un moteur unique invite à une équipe globale (`team`), une équipe de tournoi (`tournament_team`) ou un tournoi solo (`tournament`), un compte précis ou, par lien, n'importe quel compte connecté. Table `invitations` (migration `0017`), historique dans `invitation_events`.
+
+- **Cycle de vie :** `pending` → `accepted`, `declined`, `revoked` ou `expired`, vérifié côté serveur. Une invitation à un compte n'a qu'une réponse. Un lien reste `pending` jusqu'à `max_uses` acceptations (1 par défaut, 1000 au plus) ; passée l'échéance, la première lecture, réponse ou purge périodique (toutes les 5 minutes) l'enregistre `expired`. Une seule invitation `pending` existe par invité et ressource (index unique partiel).
+- **Droits :** le propriétaire invite dans son équipe (administrateur compris : il n'a pas de droit particulier sur elle), seul un administrateur invite à un tournoi (solo, `draft` ou `registration`). Le rôle attribué est `member` (par défaut) ou `substitute`, jamais `owner`. Seul l'invité répond ; seuls l'invitant et les administrateurs révoquent ; une invitation étrangère est un `404`, sans fuite.
+- **Liens :** jeton aléatoire de 256 bits, montré à la création seulement ; seule son empreinte SHA-256 est stockée. `GET /invitation-links/{token}` ne révèle que le type, le nom de la ressource, le nom de l'invitant, le rôle et l'échéance.
+- **Acceptation :** dans une seule transaction qui verrouille l'invitation (et le tournoi pour sa capacité), elle revalide le statut, l'échéance, les droits actuels de l'invitant, l'existence et l'état de la ressource (équipe de tournoi : `draft` ou `registration` ; tournoi : `registration` et fenêtre d'inscription), les doublons, puis crée l'adhésion (`team_member`, `tournament_team_member`) ou l'inscription (`tournament_participant`). Une invitation à un tournoi respecte `registration_policy`, `waiting_list_enabled` et `max_participants`. Deux acceptations simultanées d'un lien à usage unique n'admettent qu'un compte.
+- **Durées :** `INVITATION_DEFAULT_TTL_HOURS` (168) et `INVITATION_MAX_TTL_HOURS` (720) ; `expires_in_hours` les respecte.
+- **Notifications :** chaque événement (création, acceptation, refus, révocation, expiration) est publié, après validation de la transaction et en tâche de fond, vers l'`InvitationNotifier` de l'`AppState`. Au démarrage, l'adaptateur `EngineInvitationNotifier` le relie au moteur de notifications (e-mail Resend et push, selon les préférences). Son échec est journalisé et n'affecte jamais l'invitation.
+- **Ajout direct :** `POST /teams/{id}/members` et `POST /tournament-teams/{id}/members` sont réservées aux administrateurs. Les propriétaires ordinaires passent par une invitation, afin que le destinataire puisse accepter ou refuser.
 
 ### Cache des exports
 
-Les quatre exports (`/games`, `/stats`, `/teams` et `/tournaments`, en JSON et en CSV) sont gardés **une heure** dans le cache (Redis en production), un fichier par ressource et par format (`export:<ressource>:<json|csv>`) : l'export suivant est servi sans relire la base. Toute requête qui écrit (ni `GET`, `HEAD` ni `OPTIONS`) et qui ne finit pas en erreur du client (`4xx`) vide **tous** les exports : création, modification, suppression, import, changement de statut, résultat de match… Un export dépend de plusieurs tables et une suppression emporte ses dépendances (supprimer un jeu supprime ses équipes), alors invalider ressource par ressource laisserait des fichiers périmés. Les routes `/register`, `/login`, `/refresh` et `/logout` ne vident rien. Le cache n'est qu'une optimisation : s'il est indisponible, l'export est calculé depuis la base. Un export commencé juste avant une écriture peut remettre en cache un fichier périmé jusqu'à la prochaine écriture ou l'expiration de l'heure.
+Les quatre exports (`/games`, `/stats`, `/teams` et `/tournaments`, en JSON et en CSV) sont gardés **une heure** dans le cache (Redis en production), un fichier par ressource et par format (`export:<ressource>:<json|csv>`) : l'export suivant est servi sans relire la base. Toute requête qui écrit (ni `GET`, `HEAD` ni `OPTIONS`) et qui ne finit pas en erreur du client (`4xx`) vide **tous** les exports : création, modification, suppression, import, changement de statut, résultat de match… Un export dépend de plusieurs tables et une suppression emporte ses dépendances (supprimer un jeu supprime ses équipes), alors invalider ressource par ressource laisserait des fichiers périmés. Les routes `/register`, `/login`, `/login/2fa`, `/refresh`, `/logout`, `/auth/*`, `/account/*` et `/2fa/*` ne vident rien. Le cache n'est qu'une optimisation : s'il est indisponible, l'export est calculé depuis la base. Un export commencé juste avant une écriture peut remettre en cache un fichier périmé jusqu'à la prochaine écriture ou l'expiration de l'heure.
+
+### Tournois externes
+
+Un administrateur importe un tournoi d'une source externe (start.gg, voir ADR-003 et `docs/connecteurs.md`) : `POST /connectors/resolve` reconnaît l'URL et liste les épreuves, puis `POST /external-tournaments` crée un tournoi local (`draft`, solo, dates et capacité reprises de la source, lien vers l'original dans la description) lié à la source, et prend un premier instantané. Le même tournoi externe n'est importé qu'une fois. Seuls les hôtes des sources configurées sont acceptés et l'URL fournie n'est jamais appelée : la requête part vers l'API fixe de la source.
+
+- **Lecture seule :** toute écriture sur un tournoi importé (`/tournaments/{id}/…`, ses équipes `/tournament-teams/{id}/…`, l'import de fichier qui le viserait) renvoie `409 externally_managed` ; il se supprime avec `DELETE /external-tournaments/{id}`.
+- **Synchronisation :** api-internal resynchronise les sources dues (toutes les 2 min pendant le tournoi, 30 min avant, 6 h après), en incrémental quand la source le permet. Si la source ne répond pas, le dernier instantané reste servi avec `stale: true`, l'erreur et la prochaine tentative (backoff de 1 min doublé jusqu'à 1 h) ; la reprise est automatique.
+- **Changements de résultats :** chaque match terminé, corrigé ou rouvert chez la source est enregistré dans la boîte d'envoi (Redis), en même temps que l'instantané, pour les recalculs en aval.
+- **Stockage :** les données de la source n'atteignent jamais la base. PostgreSQL garde la ligne du tournoi et son lien vers la source (`external_sources`) ; l'instantané, l'état de synchronisation et le tournoi importé (inscrits, étapes, matchs, résultats) vivent dans Redis, et les routes du tournoi les y lisent (détails dans `docs/connecteurs.md`).
+
+### Pronostics et Pick'em
+
+Données des spectateurs, en base, y compris pour un tournoi importé : `protect_external` les laisse passer et elles ne vident pas le cache des exports. Guide des modèles de question : `docs/pickem.md`.
+
+- **Pronostic :** un par compte et par match. Un duel se pronostique avec `winner_id`, un FFA avec `ranking` (au moins un inscrit, sans doublon, tous du match), une fois les participants du match connus.
+- **Verrouillage :** par l'horloge du serveur seule (ADR-002) : le match n'est plus `scheduled`, a commencé (`started_at`), son heure prévue (`scheduled_at`) est passée, ou le tournoi est terminé ou annulé. Les pronostics des autres ne sont visibles qu'après.
+- **Pick'em :** un administrateur ajoute des questions tirées d'un modèle (`tournament_winner`, `top_scorer`, `step_qualifiers`) ; seuls les modèles résolubles avec les données du tournoi sont acceptés (`top_scorer` exige un barème, donc un tournoi local). Chaque question ferme à `locks_at` (par défaut le début du tournoi, qui doit être dans le futur) ; `opens_at` vaut par défaut l'heure du serveur. Une question ne se modifie ou ne se supprime qu'avant `opens_at` ; les réponses sont admises dans `[opens_at, locks_at)`.
+- **Résolution :** api-internal recalcule toutes les `RESOLVE_INTERVAL_SECS` (30 s) l'issue (`pending`, `correct`, `partial`, `incorrect`, `void`) et les points de chaque pronostic et de chaque réponse **à partir de l'état** des matchs, des étapes et du classement, et n'écrit que ce qui change : rejouer ne compte rien deux fois, et une correction de résultat, locale ou venue de start.gg, est reprise au passage suivant. Un match annulé ou disparu rend son pronostic `void`. Un tournoi local terminé et entièrement résolu est réglé et n'est plus relu ; un tournoi importé ne l'est jamais.
+- **Barème :** duel juste 10 ; FFA 5 par inscrit au rang exact et 2 à un rang près ; une question rapporte ses `points` (30 par défaut pour `tournament_winner`, 20 sinon), partagés entre les qualifiés attendus pour `step_qualifiers`. En cas d'égalité, toutes les réponses ex æquo sont justes.
 
 ### Erreurs
 
@@ -264,7 +366,27 @@ Format `{ "error", "message", "errors"? }` :
 | `409` | `tournament_locked` | tournoi en cours ou terminé : barème, capacité, suppression ou équipes verrouillés |
 | `409` | `step_position_taken` | une étape occupe déjà cette position dans le tournoi |
 | `409` | `registration_closed` | tournoi hors `registration` ou hors de la fenêtre d'inscription |
+| `409` | `invitation_already_pending` | invitation déjà en attente pour cet invité et cette ressource |
+| `409` | `invitation_not_pending` | invitation déjà acceptée, refusée ou révoquée |
+| `409` | `invitation_unavailable` | ressource de l'invitation disparue ou fermée |
+| `410` | `invitation_expired` | invitation expirée |
 | `409` | `invalid_status_transition` | changement de statut impossible depuis le statut actuel |
+| `400` | `invalid_oauth_state` | `state` Google inconnu, expiré, déjà utilisé ou d'un autre usage |
+| `401` | `invalid_second_factor` | code TOTP ou de récupération refusé (ou absent alors que la double authentification est active) |
+| `403` | `provider_email_unverified` | le compte Google n'a pas d'adresse vérifiée |
+| `409` | `account_exists` | l'adresse du compte Google appartient déjà à un compte : se connecter puis lier Google |
+| `409` | `identity_taken` | compte Google déjà lié à un compte, ou compte déjà lié à Google |
+| `409` | `last_login_method` | délier Google retirerait la dernière méthode de connexion |
+| `409` | `two_factor_enabled` / `two_factor_not_enabled` / `two_factor_not_pending` | état de la double authentification incompatible |
+| `429` | `too_many_attempts` | trop de demandes Google ou de codes |
+| `502` | `provider_unavailable` | Google injoignable ou échange du code refusé |
+| `503` | `not_configured` | connexion Google ou double authentification non configurée |
+| `409` | `prediction_locked` | le match a commencé, est terminé ou annulé : son pronostic ne change plus |
+| `409` | `pickem_locked` | la question de Pick'em est fermée (`locks_at` passé ou tournoi terminé) |
+| `409` | `externally_managed` | tournoi importé d'une source externe : il se modifie chez la source |
+| `409` | `already_imported` | ce tournoi externe est déjà importé |
+| `409` | `sync_in_progress` | une synchronisation de ce tournoi externe est déjà en cours |
+| `503` | `external_unavailable` | la source externe ne répond pas, refuse la requête ou limite le débit (détail journalisé) |
 | `500` | `internal` | erreur serveur (détail journalisé, jamais renvoyé) |
 
 ## Configuration
@@ -276,6 +398,14 @@ Format `{ "error", "message", "errors"? }` :
 | `REFRESH_TOKEN_TTL_SECS` | `2592000` | durée du jeton de rafraîchissement |
 | `RESEND_API_KEY` | — (facultative) | clé d'API [Resend](https://resend.com) ; sans elle, aucun e-mail n'est envoyé (un avertissement est journalisé au démarrage) |
 | `MAIL_FROM` | `Epick'em <onboarding@resend.dev>` | expéditeur, sur un domaine vérifié chez Resend en production |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | — (facultatives, toutes ou aucune) | connexion Google ; l'URL de retour (HTTPS, ou HTTP vers `localhost`) est la page du front enregistrée dans la console Google |
+| `GOOGLE_WEB_REDIRECT_URI` | `GOOGLE_REDIRECT_URI` | URL de retour des demandes `?client=web` (`/auth/google/authorize` et `/account/google/authorize`), `<origine du front>/auth/google/web-callback` ; requise dès que l'application mobile est associée au domaine, car elle intercepte `/auth/google/callback` (App Link) |
+| `TOTP_ENCRYPTION_KEY` | — (facultative) | 64 caractères hexadécimaux (`openssl rand -hex 32`) chiffrant les secrets TOTP ; sans elle, la double authentification est indisponible. Secret critique : la perdre bloque les comptes protégés |
+| `INVITATION_DEFAULT_TTL_HOURS` | `168` | validité par défaut d'une invitation |
+| `INVITATION_MAX_TTL_HOURS` | `720` | validité maximale demandable |
+
+| `STARTGG_TOKEN` | — (facultative) | jeton d'API start.gg ; sans lui, la source start.gg n'est pas proposée. Lu aussi par api-internal |
+| `EXTERNAL_JSON_DIR` | — (facultative) | répertoire de la source de démonstration « fichiers JSON » (`jsonfile://<nom>`) |
 | `PUBLIC_URL` | `http://localhost:3000` | origine publique du site, sans chemin ; la route `/reset-password` est fixe (page web, ou app mobile via les liens universels) |
 
 ## Rôles
@@ -287,3 +417,29 @@ UPDATE users SET role = 'admin' WHERE lower(username) = lower('<nom>');
 ```
 
 Le changement apparaît dans le jeton d'accès au prochain `/refresh` ou `/login`. Les routes réservées aux administrateurs ne se fient pas au claim `role` (qui peut dater de `ACCESS_TOKEN_TTL_SECS`) : elles relisent le rôle courant en base (hors cache), si bien qu'un administrateur rétrogradé ou supprimé perd ses droits immédiatement. Le framework est actix-web ([ADR-010](adr/010-api-publique-actix-web.md)).
+
+Concurrence des imports : PostgreSQL pose des verrous SHARE ROW EXCLUSIVE sur les tables importées (parties et suivis de match compris) avant de vérifier l'empreinte complète de l'aperçu. Ces courtes transactions d'administration se suivent une à une et bloquent les écritures simultanées (lignes enfants comprises), pas les lectures. La même empreinte fait partie de celle de l'aperçu.
+
+### Détails de l'aperçu d'import (mobile)
+
+L'aperçu d'un tournoi expose aussi `tournaments[].steps` (facultatif), tiré du plan d'import atomique. Chaque étape a `position`, `status`, `groups` (`index` à partir de 1, participants avec `name`, `seed`, `points` calculés, `rank` final et `status`) et `matches` (`index`, `status`, destination `next` du vainqueur, participants avec `name`, `points`, `rank` et `result`). Les valeurs sans placement ni résultat prévu restent `null`. Le champ est absent si un adaptateur ne sait pas produire de plan atomique. Cet ajout en lecture seule ne change ni la confirmation, ni l'appartenance, l'échéance, l'empreinte ou l'application atomique de l'aperçu. Les clients affichent ces valeurs sans les reconstruire depuis le fichier.
+
+### Aperçu de la génération des matchs
+
+`GET /tournaments/{id}/steps/{step_id}/generation-preview`, réservé à la gestion du tournoi, ne change rien. Il renvoie `matches` (matchs prévus par le serveur, progression et exempts compris) et `revision`. L'étape doit être en cours et sans match. On confirme avec `POST .../generate` et `{ "revision": "..." }` ; une révision périmée renvoie 409 sans rien créer. Les anciens clients peuvent encore générer sans révision. La création reste protégée contre les doublons.
+
+### Déclarations, planning et corrections de match
+
+Chemin de base, authentifié : `/tournaments/{id}/steps/{step_id}/matches/{match_id}`.
+
+- `GET /workflow` : planning, présence, déclarations, confirmations indépendantes, litiges, historique privé, identités affichables et droits de l'appelant.
+- `POST /workflow` avec `{ operation_id, revision, action }` : planning, convocations, retards, présence, déclarations, confirmations, litiges et décisions. La même opération répétée renvoie son résultat enregistré ; réutiliser son identifiant pour un autre contenu est refusé. Une révision périmée renvoie 409.
+- `POST /tournaments/{id}/steps/{step_id}/rounds/{round}/schedule` : durée, lieu, poste et heure par défaut d'une ronde, appliqués en une fois aux matchs programmés, en gardant les réglages individuels.
+- `PUT /evidence/{evidence_id}` : contenu brut PNG, JPEG ou PDF (5 Mio au plus) ; `GET` sur le même chemin pour télécharger, selon les droits sur le match. Un fichier non joint reste privé (son auteur et l'organisation). Les fichiers sont servis en pièce jointe, `private/no-store` et `nosniff`.
+- `POST /correction-preview` : un résultat complet et un motif obligatoire donnent une révision de la compétition et les matchs affectés en aval. `POST /corrections` ajoute `operation_id`, cette révision et `reset_downstream`. Les matchs affectés doivent être explicitement acceptés. La correction passe par les moteurs habituels (fin, classement, qualification) dans une projection isolée, puis compare et applique l'état en une fois. Les matchs remplacés sont archivés ; anciens résultats et décisions restent dans l'historique. Une déclaration périmée ne fait plus autorité après une réinitialisation.
+
+Une déclaration n'écrase jamais le score officiel. Un joueur solo ou le propriétaire d'une équipe déclare ses propres matchs ; un même compte ne confirme pas les deux côtés. Un duel exige les deux participants, une mêlée tous, sauf décision de l'organisation. Des déclarations contradictoires bloquent la fin directe du match et la clôture manuelle de l'étape. Toute décision administrative est motivée. Un match terminé peut être contesté ; son résultat officiel ne change que par une correction.
+
+Les exports contiennent les métadonnées `schedule` (facultatives) ; les anciens fichiers restent valides. Déclarations, identités d'audit et preuves privées ne s'importent pas. Les notifications suivent le catalogue localisé et les préférences ; la livraison réelle exige la configuration des fournisseurs.
+
+Un forfait administratif archive les parties entamées dans l'historique avant de remplacer la série ; le store vérifie qu'elles n'ont pas changé. Un import peut copier des résultats exportés, pas remplacer un match qui a un historique : on passe par une correction. Chaque entrée d'impact porte la position de l'étape, le groupe, la ronde, le numéro et le tableau du match.

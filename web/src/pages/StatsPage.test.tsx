@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 
 import { makeJwt } from '@/test/jwt'
 import { jsonResponse, mockFetch, renderApp, routeFetch, signInAs, STAT_A, STAT_B } from '@/test/render'
+import { chooseLanguage } from '@/test/language'
 
 describe('StatsPage', () => {
   it('affiche les statistiques du serveur : nom, clé et type', async () => {
@@ -31,11 +32,11 @@ describe('StatsPage', () => {
     renderApp('/stats')
     await screen.findByText('Aucune statistique trouvée.')
 
-    await user.selectOptions(screen.getByLabelText('Langue'), 'en')
+    await chooseLanguage(user, 'en')
 
     expect(await screen.findByText('No statistics found.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Statistics' })).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Language'), 'fr')
+    await chooseLanguage(user, 'fr')
   })
 
   it('est en lecture seule pour user et watcher', async () => {
@@ -46,7 +47,7 @@ describe('StatsPage', () => {
       await screen.findByText('Éliminations')
       expect(screen.queryByRole('link', { name: 'Créer une statistique' })).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Importer / Exporter' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Modifier Éliminations' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Modifier la statistique Éliminations' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Supprimer Éliminations' })).not.toBeInTheDocument()
       view.unmount()
     }
@@ -58,7 +59,7 @@ describe('StatsPage', () => {
     renderApp('/stats')
     expect(await screen.findByRole('link', { name: 'Créer une statistique' })).toHaveAttribute('href', '/stats/new')
     expect(screen.getByRole('link', { name: 'Importer / Exporter' })).toHaveAttribute('href', '/stats/transfer')
-    expect(screen.getByRole('link', { name: 'Modifier Éliminations' })).toHaveAttribute('href', `/stats/${STAT_A.id}/edit`)
+    expect(screen.getByRole('link', { name: 'Modifier la statistique Éliminations' })).toHaveAttribute('href', `/stats/${STAT_A.id}/edit`)
   })
 
   it('affiche l\'état vide', async () => {

@@ -1,0 +1,2325 @@
+{
+ "date": "2026-11-30T20:21:14.015Z",
+ "browser": "Chromium 153.0.8010.12",
+ "tags": [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22aa"
+ ],
+ "screens": [
+  {
+   "screen": "connexion",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [],
+   "passes": 24
+  },
+  {
+   "screen": "inscription",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [],
+   "passes": 24
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [],
+   "passes": 23
+  },
+  {
+   "screen": "tournois-publics",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "accessibilite",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 19
+  },
+  {
+   "screen": "accueil",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 22
+  },
+  {
+   "screen": "compte",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".bg-destructive\\/10",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 33
+  },
+  {
+   "screen": "jeux",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "statistiques",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6,
+     "examples": [
+      {
+       "target": "button[aria-label=\"Supprimer Damage\"]",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 9.6pt (12.8px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 7,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "equipes",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 29
+  },
+  {
+   "screen": "invitations",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "tournois",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 10
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "creation-tournoi",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": "#tournament-type-solo-desc",
+       "detail": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f8f3fe, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 30
+  },
+  {
+   "screen": "import-tournois",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 24
+  },
+  {
+   "screen": "tournoi-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".border-t > .bg-destructive\\/10.text-destructive.hover\\:bg-destructive\\/20",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "tournoi-public",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 4,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "etape-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "tableau-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 4,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 26
+  },
+  {
+   "screen": "match-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "tournoi-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".border-t > .bg-destructive\\/10.text-destructive.hover\\:bg-destructive\\/20",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "tableau-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 10
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "match-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "article > .flex-wrap.gap-2.flex > .bg-destructive\\/10.text-destructive.hover\\:bg-destructive\\/20",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 30
+  },
+  {
+   "screen": "tournoi-poules",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 15,
+     "examples": [
+      {
+       "target": ".gap-5 > .flex-wrap.gap-2.flex > .bg-destructive\\/10.text-destructive[data-size=\"default\"]",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 9,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 10
+    }
+   ],
+   "passes": 37
+  },
+  {
+   "screen": "etape-poules",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".bg-destructive\\/10",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "tournoi-suisse",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 9,
+     "examples": [
+      {
+       "target": ".border-t > .bg-destructive\\/10.text-destructive[data-size=\"default\"]",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 9,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-suisse",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4,
+     "examples": [
+      {
+       "target": ".opacity-80 > .gap-x-3.gap-y-1 > span:nth-child(1)",
+       "detail": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "match-suisse",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "article > .flex-wrap.gap-2.flex > .bg-destructive\\/10.text-destructive.hover\\:bg-destructive\\/20",
+       "detail": "Element has insufficient color contrast of 4 (foreground color: #e7000b, background color: #fde6e7, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 29
+  },
+  {
+   "screen": "connexion",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3,
+     "examples": [
+      {
+       "target": ".justify-self-start",
+       "detail": "Element has insufficient color contrast of 1.95 (foreground color: #5d0ec0, background color: #171717, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [],
+   "passes": 24
+  },
+  {
+   "screen": "inscription",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".text-primary",
+       "detail": "Element has insufficient color contrast of 1.79 (foreground color: #5d0ec0, background color: #1f1f1f, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [],
+   "passes": 24
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".text-center",
+       "detail": "Element has insufficient color contrast of 1.79 (foreground color: #5d0ec0, background color: #1f1f1f, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [],
+   "passes": 23
+  },
+  {
+   "screen": "tournois-publics",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 16
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "accessibilite",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 19
+  },
+  {
+   "screen": "accueil",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 22
+  },
+  {
+   "screen": "compte",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".size-8",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 33
+  },
+  {
+   "screen": "jeux",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "statistiques",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 7,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "equipes",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 29
+  },
+  {
+   "screen": "invitations",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "tournois",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "a[title=\"Tournois\"] > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 19
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "creation-tournoi",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "a[title=\"Tournois\"] > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 30
+  },
+  {
+   "screen": "import-tournois",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 24
+  },
+  {
+   "screen": "tournoi-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "a[title=\"Tournois\"] > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "tournoi-public",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 4,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 8
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "etape-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "tableau-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 4,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 26
+  },
+  {
+   "screen": "match-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "tournoi-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "a[title=\"Tournois\"] > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "tableau-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 5,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 11
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "match-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 30
+  },
+  {
+   "screen": "tournoi-poules",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "a[title=\"Tournois\"] > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 9,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 37
+  },
+  {
+   "screen": "etape-poules",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "tournoi-suisse",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": "a[title=\"Tournois\"] > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 9,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-suisse",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "match-suisse",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 2,
+     "examples": [
+      {
+       "target": ".bg-accent > .lg\\:not-sr-only.sr-only",
+       "detail": "Element has insufficient color contrast of 1.64 (foreground color: #5d0ec0, background color: #262626, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+     ]
+    },
+    {
+     "rule": "label-content-name-mismatch",
+     "impact": "serious",
+     "count": 1,
+     "examples": [
+      {
+       "target": ".h-9",
+       "detail": "Text inside the element is not included in the accessible name"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 29
+  }
+ ],
+ "keyboard": [
+  {
+   "screen": "connexion",
+   "stops": 11,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "inscription",
+   "stops": 11,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "stops": 7,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tournois-publics",
+   "stops": 20,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "accessibilite",
+   "stops": 5,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "accueil",
+   "stops": 16,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "compte",
+   "stops": 39,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "jeux",
+   "stops": 22,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "statistiques",
+   "stops": 27,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "equipes",
+   "stops": 20,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "invitations",
+   "stops": 17,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tournois",
+   "stops": 18,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "creation-tournoi",
+   "stops": 14,
+   "trap": true,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "import-tournois",
+   "stops": 16,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tournoi-elimination",
+   "stops": 34,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tournoi-public",
+   "stops": 15,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "etape-elimination",
+   "stops": 25,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tableau-elimination",
+   "stops": 25,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "match-elimination",
+   "stops": 22,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tournoi-double",
+   "stops": 34,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "etape-double",
+   "stops": 26,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tableau-double",
+   "stops": 26,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "match-double",
+   "stops": 35,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tournoi-poules",
+   "stops": 27,
+   "trap": true,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "etape-poules",
+   "stops": 19,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "tournoi-suisse",
+   "stops": 42,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "etape-suisse",
+   "stops": 25,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  },
+  {
+   "screen": "match-suisse",
+   "stops": 33,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": [
+    "Aller au contenu principal"
+   ]
+  }
+ ],
+ "dialogs": [
+  {
+   "trigger": "Dupliquer",
+   "trapped": true,
+   "closedByEscape": true,
+   "focusReturned": false
+  },
+  {
+   "trigger": "Annuler le tournoi",
+   "trapped": true,
+   "closedByEscape": true,
+   "focusReturned": false
+  }
+ ],
+ "reflow": [
+  {
+   "screen": "connexion",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "inscription",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournois-publics",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "accessibilite",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "accueil",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "compte",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "jeux",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "statistiques",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "equipes",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "invitations",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournois",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "creation-tournoi",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "import-tournois",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-elimination",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-public",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-elimination",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tableau-elimination",
+   "scrollWidth": 338,
+   "ok": false
+  },
+  {
+   "screen": "match-elimination",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-double",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-double",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tableau-double",
+   "scrollWidth": 338,
+   "ok": false
+  },
+  {
+   "screen": "match-double",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-poules",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-poules",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-suisse",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-suisse",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "match-suisse",
+   "scrollWidth": 320,
+   "ok": true
+  }
+ ],
+ "skipLink": "contenu",
+ "routeFocus": "contenu"
+}

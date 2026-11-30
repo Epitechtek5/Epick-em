@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 
 import { useI18n } from '@/i18n/context'
 import { AppHeader } from './AppHeader'
@@ -24,7 +24,7 @@ export function AppShell() {
     <div className="flex min-h-svh flex-col">
       <a
         href="#contenu"
-        className="sr-only rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10"
+        className="sr-only rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30"
         onClick={(event) => {
           event.preventDefault()
           mainRef.current?.focus()
@@ -41,6 +41,11 @@ export function AppShell() {
       >
         <Outlet />
       </main>
+      <footer aria-label={t('accessibility.footer')} className="border-t px-6 py-4 text-center text-sm">
+        <Link to="/accessibility" className="text-primary underline underline-offset-4">
+          {t('accessibility.link')}
+        </Link>
+      </footer>
     </div>
   )
 }

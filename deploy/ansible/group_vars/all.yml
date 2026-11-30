@@ -28,3 +28,23 @@ epickem_environments:
 
 # Déploiement manuel facultatif du chart (le CD le fait normalement).
 epickem_deploy_tag: ""
+
+# Noms ou adresses supplémentaires du certificat de l'API Kubernetes (l'hôte de l'inventaire y est
+# toujours). Utile si le kubeconfig du CD vise une IP publique alors que l'inventaire utilise un nom.
+k3s_tls_sans: []
+
+# Compte d'administration créé au premier passage (clés SSH copiées de celles de l'utilisateur de
+# connexion, typiquement `root` sur une instance Scaleway neuve). Vide : aucun compte créé.
+# Une fois créé, relancer le playbook avec `ansible_user=<ce compte>` : root n'a alors plus accès.
+admin_user: deploy
+
+# Composants k3s désactivés pour économiser la RAM (le chart n'utilise pas d'HPA).
+k3s_disabled_components: [metrics-server]
+
+# Fichier d'échange : filet de sécurité sur un petit serveur (2 Go de RAM). 0 = aucun.
+swap_size_mb: 2048
+swappiness: 10
+
+# Clé publique SSH réservée au CD : ne peut qu'ouvrir un tunnel vers l'API Kubernetes locale
+# (127.0.0.1:6443), jamais un terminal. Évite d'exposer 6443 sur Internet. Vide : pas de clé CD.
+ci_ssh_public_key: ""

@@ -16,21 +16,25 @@ import { MatchesSection } from '@/components/matches/MatchesSection'
 import { StateMessage } from '@/components/games/StateMessage'
 import { StepStatusBadge } from '@/components/steps/StepBadges'
 import { StepGroups } from '@/components/steps/StepGroups'
+import { StepGeneration } from '@/components/steps/StepGeneration'
 import { StepLifecycle } from '@/components/steps/StepLifecycle'
+import { StepRulesSummary } from '@/components/steps/StepRulesSummary'
 import { TournamentStatusBadge } from '@/components/tournaments/TournamentStatusBadge'
 import { Chip, FactTile, PageHero } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
 import { readNotice } from '@/features/games/notice'
 import { deleteStep, listSteps } from '@/features/steps/api'
 import { stepErrorKey } from '@/features/steps/errors'
-import { formatDescKey, formatLabelKey, matchTypeDescKey, matchTypeLabelKey } from '@/features/steps/labels'
+import { formatDescKey, formatLabelKey, matchTypeDescKey, matchTypeLabelKey, tiebreakLabel } from '@/features/steps/labels'
 import type { Step } from '@/features/steps/types'
-import { capacityOf, qualifiedOf, stepsEditable } from '@/features/steps/validation'
+import { capacityOf, isSupportedCriterion, qualifiedOf, stepsEditable } from '@/features/steps/validation'
 import { isUuid } from '@/features/teams/validation'
 import { getTournament } from '@/features/tournaments/api'
 import { useAsyncResource } from '@/hooks/use-async-resource'
 import { useDocumentTitle } from '@/hooks/use-document-title'
+import { useTournamentAccess } from '@/hooks/use-tournament-access'
 import { useI18n, type MessageKey } from '@/i18n/context'
 import { ApiError } from '@/lib/api/http'
 import { useAuth } from '@/lib/auth/auth-context'
@@ -40,7 +44,8 @@ import { useAuth } from '@/lib/auth/auth-context'
 export default function StepDetailsPage() {
   const { tournamentId = '', stepId = '' } = useParams()
   const { t } = useI18n()
-  const { isAdmin, refreshRole } = useAuth()
+  const { refreshRole } = useAuth()
+  const { source } = useTournamentSource()
   const navigate = useNavigate()
   const notice = readNotice(useLocation().state)
   const valid = isUuid(tournamentId) && isUuid(stepId)
@@ -60,6 +65,8 @@ export default function StepDetailsPage() {
   const [local, setLocal] = useState<{ base: typeof loaded; steps: Step[] } | null>(null)
   const steps = local && local.base === loaded ? local.steps : (loaded?.steps ?? [])
   const tournament = loaded?.tournament ?? null
+  // Organisateurs du tournoi (droits fournis par le serveur).
+  const isAdmin = useTournamentAccess(tournament).access.can_manage
   const step = steps.find((candidate) => candidate.id === stepId) ?? null
   const [version, setVersion] = useState(0)
   const [deleting, setDeleting] = useState(false)
@@ -156,39 +163,50 @@ export default function StepDetailsPage() {
                 <span className="block">{t(matchTypeLabelKey(step.match_type))}</span>
                 <span className="block font-normal text-muted-foreground">{t(matchTypeDescKey(step.match_type))}</span>
               </FactTile>
-              <FactTile icon={GridViewIcon} label={t('steps.sections.groups')}>
-                <span className="block">
-                  {t('steps.summary', { groups: step.group_count, size: step.group_size, advance: step.advance_per_group })}
-                </span>
-                <span className="block font-normal text-muted-foreground">
-                  {t('steps.matchesPerGroup')} : {step.matches_per_group}
-                </span>
-              </FactTile>
-              <FactTile icon={RankingIcon} label={t('steps.chain.title')}>
-                {t('steps.flow', { capacity: capacityOf(step), qualified: qualifiedOf(step) })}
-              </FactTile>
+              {/* Tournoi importé : capacité, départages et règles locales n'ont pas de sens. */}
+              {source ? null : (
+                <>
+                  <FactTile icon={GridViewIcon} label={t('steps.sections.groups')}>
+                    <span className="block">
+                      {t('steps.summary', { groups: step.group_count, size: step.group_size, advance: step.advance_per_group })}
+                    </span>
+                    <span className="block font-normal text-muted-foreground">
+                      {t('steps.matchesPerGroup')}{t('common.colon')} {step.matches_per_group}
+                    </span>
+                  </FactTile>
+                  <FactTile icon={RankingIcon} label={t('steps.chain.title')}>
+                    {t('steps.flow', { capacity: capacityOf(step), qualified: qualifiedOf(step) })}
+                  </FactTile>
+                </>
+              )}
             </dl>
 
-            <div className="grid gap-2 rounded-xl bg-card p-4 shadow-sm ring-1 ring-foreground/10">
-              <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('steps.tiebreak')}</h3>
-              {step.tiebreak.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('steps.tiebreakEmpty')}</p>
-              ) : (
-                <ol aria-label={t('steps.tiebreakList')} className="flex flex-wrap gap-2">
-                  {step.tiebreak.map((key, index) => (
-                    <li key={key}>
-                      <Chip>
-                        <span className="font-mono font-bold" aria-hidden="true">
-                          {index + 1}.
-                        </span>
-                        <span className="sr-only">{t('steps.tiebreakPriority', { n: index + 1 })} : </span>
-                        <code className="font-mono">{key}</code>
-                      </Chip>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
+            {source ? null : (
+              <>
+                <div className="grid gap-2 rounded-xl bg-card p-4 shadow-sm ring-1 ring-foreground/10">
+                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('steps.tiebreak')}</h3>
+                  {step.tiebreak.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('steps.tiebreakEmpty')}</p>
+                  ) : (
+                    <ol aria-label={t('steps.tiebreakList')} className="flex flex-wrap gap-2">
+                      {step.tiebreak.map((key, index) => (
+                        <li key={key}>
+                          <Chip>
+                            <span className="font-mono font-bold" aria-hidden="true">
+                              {index + 1}.
+                            </span>
+                            <span className="sr-only">{t('steps.tiebreakPriority', { n: index + 1 })}{t('common.colon')} </span>
+                            {isSupportedCriterion(key) ? tiebreakLabel(t, key) : <code className="font-mono">{key}</code>}
+                          </Chip>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+
+                <StepRulesSummary step={step} />
+              </>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={reload}>
@@ -221,7 +239,12 @@ export default function StepDetailsPage() {
             {deleteError ? <StateMessage kind="error">{t(deleteError)}</StateMessage> : null}
           </article>
 
-          <StepLifecycle key={step.id} tournament={tournament} step={step} steps={steps} canManage={isAdmin} onChanged={applyChanges} />
+          {source ? null : (
+            <StepLifecycle key={step.id} tournament={tournament} step={step} steps={steps} canManage={isAdmin} onChanged={applyChanges} />
+          )}
+          {isAdmin && step.status === 'ongoing' ? (
+            <StepGeneration tournament={tournament} step={step} version={version} onGenerated={() => setVersion((v) => v + 1)} />
+          ) : null}
           <StepGroups tournament={tournament} step={step} version={version} />
           <MatchesSection tournament={tournament} step={step} version={version} canManage={isAdmin} />
         </>

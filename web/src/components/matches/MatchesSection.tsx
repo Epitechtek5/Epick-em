@@ -8,6 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
+import { useTournamentSource } from '@/features/external/source-context'
 import { listMatches } from '@/features/matches/api'
 import { matchErrorKey } from '@/features/matches/errors'
 import { matchStatusLabelKey } from '@/features/matches/labels'
@@ -38,6 +39,7 @@ export function MatchesSection({
   canManage: boolean
 }) {
   const { t } = useI18n()
+  const { source } = useTournamentSource()
   const [groupId, setGroupId] = useState('')
   const [status, setStatus] = useState<MatchStatus | ''>('')
   const filtered = groupId !== '' || status !== ''
@@ -87,7 +89,7 @@ export function MatchesSection({
       id="step-matches-title"
       icon={SwordIcon}
       title={t('matches.title')}
-      subtitle={t('matches.hint')}
+      subtitle={t(source ? 'external.competition.matchesHint' : 'matches.hint')}
       actions={
         <>
           <Button variant="outline" size="sm" onClick={refresh}>
@@ -109,11 +111,13 @@ export function MatchesSection({
         </>
       }
     >
-      <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-        <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
-        {t('matches.noGeneration')}
-      </p>
-      {!writable ? (
+      {source ? null : (
+        <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+          <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
+          {t('matches.noGeneration')}
+        </p>
+      )}
+      {source ? null : !writable ? (
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-500/30 ring-inset dark:bg-amber-500/15 dark:text-amber-50">
           <Icon icon={LockedIcon} size={18} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" />
           {t(step.status === 'pending' ? 'matches.lockedPending' : 'matches.lockedFinished')}

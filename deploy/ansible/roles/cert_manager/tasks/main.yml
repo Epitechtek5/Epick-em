@@ -1,4 +1,13 @@
+- name: cert-manager installé
+  ansible.builtin.command: helm list -n cert-manager -o json
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: cert_manager_installed
+  changed_when: false
+
+# Seulement si la version épinglée n'est pas déjà celle de la release (idempotence).
 - name: cert-manager {{ cert_manager_version }}
+  when: cert_manager_version not in cert_manager_installed.stdout
   ansible.builtin.command: >
     helm upgrade --install cert-manager cert-manager
     --repo https://charts.jetstack.io --version {{ cert_manager_version }}
@@ -6,7 +15,7 @@
   environment:
     KUBECONFIG: /etc/rancher/k3s/k3s.yaml
   register: cert_manager
-  changed_when: "'STATUS: deployed' in cert_manager.stdout"
+  changed_when: true
 
 - name: Émetteur Let's Encrypt (ClusterIssuer `letsencrypt`, défi HTTP-01 via Traefik)
   ansible.builtin.shell: |

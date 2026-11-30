@@ -46,6 +46,16 @@ describe('apiRequest', () => {
     expect(refreshCalls).toHaveLength(1)
   })
 
+  it('un code de second facteur refusé ne renouvelle pas la session et n’est pas rejoué', async () => {
+    tokenStore.set({ accessToken: 'jwt', refreshToken: 'refresh-1' })
+    const fetchMock = mockFetch(jsonResponse(401, { error: 'invalid_second_factor' }))
+
+    await expect(apiRequest('/2fa/disable', { method: 'POST' })).rejects.toMatchObject({ status: 401 })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(tokenStore.get()).toEqual({ accessToken: 'jwt', refreshToken: 'refresh-1' })
+  })
+
   it('ferme la session si le renouvellement est refusé', async () => {
     tokenStore.set({ accessToken: 'jwt', refreshToken: 'refresh-1' })
     mockFetch(jsonResponse(401, {}), jsonResponse(401, {}))

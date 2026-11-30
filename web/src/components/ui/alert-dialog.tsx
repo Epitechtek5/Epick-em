@@ -13,6 +13,10 @@ function AlertDialogContent({
   children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  // Dialogues ouverts sans `AlertDialogTrigger` : le focus revient à l'élément d'origine, ou au
+  // contenu principal s'il a disparu ou n'est plus focalisable (élément supprimé).
+  const opener = React.useRef<Element | null>(null)
+
   return (
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Overlay
@@ -25,6 +29,15 @@ function AlertDialogContent({
           "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
           className
         )}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          const target = opener.current
+          if (target instanceof HTMLElement && target.isConnected && target !== document.body) target.focus()
+          if (document.activeElement === document.body) document.querySelector<HTMLElement>("main")?.focus()
+        }}
         {...props}
       >
         {children}

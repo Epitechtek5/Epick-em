@@ -16,10 +16,14 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.491 0.27 292.581);
   --primary-foreground: oklch(0.969 0.016 293.756);
+  /* Textes et contours : contrastes WCAG AA mesurés (docs/accessibilite/audit.md). */
+  --primary-text: var(--primary);
+  --destructive-text: oklch(0.505 0.213 27.518);
+  --focus-ring: oklch(0.432 0.232 292.759);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -50,6 +54,9 @@
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.432 0.232 292.759);
   --primary-foreground: oklch(0.969 0.016 293.756);
+  --primary-text: oklch(0.811 0.111 293.571);
+  --destructive-text: var(--destructive);
+  --focus-ring: oklch(0.811 0.111 293.571);
   --secondary: oklch(0.274 0.006 286.033);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -84,6 +91,9 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  /* Couleur de texte seulement (`text-primary`, `text-destructive`). */
+  --text-color-primary: var(--primary-text);
+  --text-color-destructive: var(--destructive-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -128,4 +138,18 @@
   html {
     @apply font-sans;
   }
+  /* Listes déroulantes natives : certains navigateurs (Chrome sous Windows) dessinent la
+     liste avec le fond du <select> ; un fond transparent la laisse blanche sous un texte
+     clair en mode sombre. Les options prennent donc explicitement les couleurs du thème. */
+  select option,
+  select optgroup {
+    @apply bg-popover text-popover-foreground;
+  }
+}
+
+/* Focus clavier : contour net (≥ 3:1) sur tous les fonds. Hors couche pour l'emporter sur
+   `outline-none` ; `<main>` ne reçoit le focus que par programme. */
+:focus-visible:not(main) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
