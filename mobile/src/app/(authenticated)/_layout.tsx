@@ -34,6 +34,18 @@ export default function AuthenticatedLayout() {
         ),
       }}
     >
+      <Stack.Screen
+        name="tournaments/external-import"
+        options={{ title: t('external.import') }}
+      />
+      <Stack.Screen
+        name="tournaments/external-imports"
+        options={{ title: t('external.imports') }}
+      />
+      <Stack.Screen
+        name="tournaments/[tournamentId]/external"
+        options={{ title: t('external.competition') }}
+      />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
         name="invitations/index"

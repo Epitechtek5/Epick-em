@@ -47,6 +47,7 @@ fn token(exp_in: i64) -> String {
         role: Role::User,
         iat: now as u64,
         exp: (now + exp_in).max(0) as u64,
+        auth_time: now as u64,
     };
     jsonwebtoken::encode(
         &jsonwebtoken::Header::default(),

@@ -41,6 +41,7 @@ const URL: &str = "https://fake.test/t/winter-cup";
 struct FakeSource {
     down: AtomicBool,
     finished: AtomicBool,
+    paused: AtomicBool,
 }
 
 fn reference() -> ExternalTournamentRef {
@@ -200,6 +201,9 @@ impl TournamentConnector for FakeSource {
         tournament: &ExternalTournamentRef,
         event_ids: &[String],
     ) -> Result<ExternalTournament, ConnectorError> {
+        while self.paused.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         self.check()?;
         Ok(ExternalTournament {
             reference: tournament.clone(),
@@ -270,6 +274,7 @@ async fn build<F: std::future::Future<Output = ()>>(
     let source = Arc::new(FakeSource {
         down: AtomicBool::new(false),
         finished: AtomicBool::new(false),
+        paused: AtomicBool::new(false),
     });
     let events = Arc::new(infra::MemoryBus::new());
     let sync = SyncService::new(
@@ -401,6 +406,98 @@ async fn sources_and_resolution_are_reserved_to_admins() {
 }
 
 #[actix_web::test]
+async fn background_import_returns_before_fetching_and_publishes_results_later() {
+    let (app, s) = setup().await;
+    s.source.paused.store(true, Ordering::SeqCst);
+    let body = json!({ "url": URL, "event_ids": ["main"], "game_id": s.game });
+    let (status, queued) = tokio::time::timeout(
+        Duration::from_secs(1),
+        post(
+            &app,
+            "/external-tournaments?background=true",
+            &s.admin,
+            body.clone(),
+        ),
+    )
+    .await
+    .expect("Import must not wait for the provider snapshot");
+    assert_eq!(status, StatusCode::ACCEPTED, "{queued}");
+    assert!(queued.get("snapshot").is_none());
+    assert!(queued["last_success_at"].is_null());
+    let id = queued["tournament_id"].as_str().unwrap();
+    let path = format!("/tournaments/{id}/source?details=true");
+    let (_, pending) = get(&app, &path, &s.player).await;
+    assert!(pending["snapshot"].is_null());
+    let (status, _) = post(
+        &app,
+        "/external-tournaments?background=true",
+        &s.admin,
+        body,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    s.source.paused.store(false, Ordering::SeqCst);
+    tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            let (_, ready) = get(&app, &path, &s.player).await;
+            if !ready["snapshot"].is_null() {
+                assert!(!ready["last_success_at"].is_null());
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("Background import must eventually publish the snapshot");
+}
+
+#[actix_web::test]
+async fn background_import_keeps_failed_sources_for_retry() {
+    let (app, s) = setup().await;
+    s.source.paused.store(true, Ordering::SeqCst);
+    let (status, queued) = post(
+        &app,
+        "/external-tournaments?background=true",
+        &s.admin,
+        json!({ "url": URL, "event_ids": ["main"], "game_id": s.game }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    s.source.down.store(true, Ordering::SeqCst);
+    s.source.paused.store(false, Ordering::SeqCst);
+    let path = format!(
+        "/tournaments/{}/source?details=true",
+        queued["tournament_id"].as_str().unwrap()
+    );
+    tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            let (status, failed) = get(&app, &path, &s.player).await;
+            assert_eq!(status, StatusCode::OK);
+            if failed["stale"] == true {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap();
+    s.source.down.store(false, Ordering::SeqCst);
+    let (status, recovered) = post(
+        &app,
+        &format!(
+            "/external-tournaments/{}/sync",
+            queued["id"].as_str().unwrap()
+        ),
+        &s.admin,
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(recovered["stale"], false);
+    assert!(!recovered["snapshot"].is_null());
+}
+
+#[actix_web::test]
 async fn import_creates_a_read_only_tournament_once() {
     let (app, s) = setup().await;
     let source = import(&app, &s).await;
@@ -482,6 +579,19 @@ async fn import_creates_a_read_only_tournament_once() {
     assert_eq!(origin["provider_name"], "Fake");
     assert_eq!(origin["url"], URL);
     assert_eq!(origin["stale"], false);
+    assert_eq!(origin["id"], source["id"]);
+    assert!(origin["snapshot"].is_null());
+    let (status, details) = get(
+        &app,
+        &format!("/tournaments/{tournament}/source?details=true"),
+        &s.player,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(details["snapshot"], source["snapshot"]);
+    assert_eq!(details["capabilities"], source["capabilities"]);
+    assert!(details.get("last_error").is_none());
+    assert!(details.get("next_sync_at").is_none());
 }
 
 #[actix_web::test]
@@ -574,6 +684,14 @@ async fn a_source_outage_keeps_the_last_snapshot_and_recovers() {
     )
     .await;
     assert_eq!(origin["stale"], true);
+    let (_, cached) = get(
+        &app,
+        &format!("/tournaments/{tournament}/source?details=true"),
+        &s.player,
+    )
+    .await;
+    assert_eq!(cached["snapshot"], source["snapshot"]);
+    assert_eq!(cached["last_success_at"], source["last_success_at"]);
 
     // Résolution impossible pendant la panne : 503 sans détail technique.
     let (status, body) = post(&app, "/connectors/resolve", &s.admin, json!({ "url": URL })).await;
@@ -677,14 +795,25 @@ async fn import_sync_and_delete_on_postgres() {
 
     let (status, source) = post(
         &app,
-        "/external-tournaments",
+        "/external-tournaments?background=true",
         &s.admin,
         json!({ "url": URL, "event_ids": ["main"], "game_id": s.game, "name": format!("Winter Cup {root}") }),
     )
     .await;
-    assert_eq!(status, StatusCode::CREATED, "{source}");
+    assert_eq!(status, StatusCode::ACCEPTED, "{source}");
     let id = source["id"].as_str().unwrap().to_string();
     let tournament = source["tournament_id"].as_str().unwrap().to_string();
+    let source = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let (_, ready) = get(&app, &format!("/external-tournaments/{id}"), &s.admin).await;
+            if !ready["last_success_at"].is_null() {
+                break ready;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("Durable background import should publish its first snapshot");
     assert_eq!(source["snapshot"]["events"][0]["external_id"], "main");
     // Inscrits importés, tableau et résultats reportés et mis à jour sur place, servis depuis
     // Redis : la base n'en contient rien.

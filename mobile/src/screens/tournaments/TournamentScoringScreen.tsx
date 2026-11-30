@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import {
   Alert,
@@ -31,6 +32,7 @@ import { useTournamentAccess } from '@/features/tournaments/use-tournament-acces
 
 export default function TournamentScoringScreen() {
   const { t } = useTranslation();
+  const source = useTournamentSource();
   const { token } = useAuth();
   const { tournamentId } = useLocalSearchParams<{ tournamentId: string }>();
   const { canManage } = useTournamentAccess(tournamentId);
@@ -121,7 +123,7 @@ export default function TournamentScoringScreen() {
     );
   }
 
-  if (loading || error || !data)
+  if (!data || (!source && (loading || error)))
     return (
       <ScreenState
         loading={loading}
@@ -151,6 +153,9 @@ export default function TournamentScoringScreen() {
         contentContainerClassName="gap-4 px-5 py-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
       >
+        {error && source ? (
+          <FormMessage>{`${t(error)} · ${t('external.cached')}`}</FormMessage>
+        ) : null}
         {message ? <FormMessage>{t(message)}</FormMessage> : null}
         <Text variant="muted">{t('tournaments.scoringHint')}</Text>
         {data.rules.length ? (

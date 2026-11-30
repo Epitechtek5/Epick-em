@@ -1,3 +1,4 @@
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { useTranslation } from '@/i18n';
@@ -29,6 +30,7 @@ function bracketParticipants(
   context: Pick<MatchContext, 'matches' | 'names'> &
     Partial<Pick<MatchContext, 'groups'>>,
   t: ReturnType<typeof useTranslation>['t'],
+  external: boolean,
 ): BracketParticipant[] {
   const participants: BracketParticipant[] = [...match.participants]
     .sort(
@@ -55,9 +57,14 @@ function bracketParticipants(
         name:
           context.names[participant.participant_id] ??
           t('steps.unknownParticipant'),
-        score: hasScore
-          ? String(participant.games_won ?? participant.points)
-          : '—',
+        score: external
+          ? 'score' in participant.stats &&
+            typeof participant.stats.score === 'number'
+            ? String(participant.stats.score)
+            : '—'
+          : hasScore
+            ? String(participant.games_won ?? participant.points)
+            : '—',
         winner,
         placeholder: false,
       };
@@ -124,8 +131,9 @@ export function BracketMatchCard({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
+  const source = useTournamentSource();
   const number = matchNumber(context.matches, match.id);
-  const participants = bracketParticipants(match, context, t);
+  const participants = bracketParticipants(match, context, t, Boolean(source));
   const reset =
     match.bracket === 'grand_final' &&
     context.matches.some(

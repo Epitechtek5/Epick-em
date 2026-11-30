@@ -18,6 +18,17 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /logout` | JWT valide | `{ refresh_token }` | `204` |
 | `POST /forgot-password` | aucune | `{ email }` | `204` (toujours, voir ci-dessous) |
 | `POST /reset-password` | aucune | `{ token, password }` | `204` |
+| `POST /login/2fa` | aucune | `{ mfa_token, code }` (TOTP ou code de récupération) | `200` jetons |
+| `POST /auth/google/authorize` | aucune | — | `200` `{ authorization_url, state }` |
+| `POST /auth/google/callback` | aucune | `{ code, state }` | `200` jetons ou défi de second facteur |
+| `GET /account/security` | JWT valide | — | `200` `{ password_set, google_linked, two_factor_enabled, recovery_codes_remaining, google_available, two_factor_available }` |
+| `POST /account/google/authorize` | JWT valide | — | `200` `{ authorization_url, state }` |
+| `POST /account/google/link` | JWT valide | `{ code, state, second_factor? }` | `204` |
+| `POST /account/google/unlink` | JWT valide | `{ code? }` (second facteur) | `204` |
+| `POST /2fa/setup` | JWT valide | — | `200` `{ secret, otpauth_uri }` |
+| `POST /2fa/enable` | JWT valide | `{ code }` | `200` `{ recovery_codes }` |
+| `POST /2fa/disable` | JWT valide | `{ code }` | `204` |
+| `POST /2fa/recovery-codes` | JWT valide | `{ code }` | `200` `{ recovery_codes }` ; les anciens codes ne valent plus rien et les jetons de rafraîchissement du compte sont révoqués |
 | `GET /users` | JWT valide | `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, username, role }]` |
 | `GET /user/{id}` | JWT valide | — | `200` `{ id, username, role }` |
 | `GET /me/settings` | JWT valide | — | `200` `{ language, theme, notifications }` (voir [notifications](notifications.md)) |
@@ -125,12 +136,12 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `GET /connectors` | JWT valide, **administrateur** | — | `200` `[{ id, display_name, capabilities }]` : sources configurées (start.gg si `STARTGG_TOKEN`, fichiers JSON si `EXTERNAL_JSON_DIR`) |
 | `GET /connectors/{provider}/tournaments` | JWT valide, **administrateur** | `?q=` (2 à 100 caractères) | `200` `[{ provider, external_id, slug, name, url, starts_at, ends_at }]` ; `404` source inconnue ; `503` source indisponible |
 | `POST /connectors/resolve` | JWT valide, **administrateur** | `{ url }` | `200` `{ tournament, events: [{ external_id, name, game, url, starts_at, state, entrant_count }], already_imported }` ; `400` URL non reconnue ; `404` tournoi introuvable chez la source ; `503` |
-| `POST /external-tournaments` | JWT valide, **administrateur** | `{ url, event_ids, game_id, name? }` | `201` le tournoi externe et son premier instantané ; `400` URL, épreuves ou jeu invalides ; `409` `already_imported` ou `tournament_name_taken` ; `503` (rien n'est créé) |
+| `POST /external-tournaments` | Valid JWT, **administrator** | `{ url, event_ids, game_id, name? }`; optional `?background=true` | Default: `201` with the first snapshot, or rollback on failure. Background mode: `202` with a durable source and local tournament ID, without waiting for the snapshot. Read `/tournaments/{id}/source?details=true` until `last_success_at` is set; `stale` reports failures, retained for automatic/manual retry. `400` invalid input; `409` duplicate source/name; `503` provider unavailable during validation. |
 | `GET /external-tournaments` | JWT valide, **administrateur** | — | `200` état de synchronisation de chaque tournoi externe (sans instantané) |
 | `GET /external-tournaments/{id}` | JWT valide, **administrateur** | — | `200` `{ id, provider, external_id, name, url, tournament_id, event_ids, state, capabilities, last_attempt_at, last_success_at, next_sync_at, last_error, consecutive_failures, stale, snapshot }` |
 | `POST /external-tournaments/{id}/sync` | JWT valide, **administrateur** | — | `200` l'état après synchronisation (`stale: true` et `last_error` si la source a échoué : l'instantané précédent reste servi) ; `409` `sync_in_progress` |
 | `DELETE /external-tournaments/{id}` | JWT valide, **administrateur** | — | `204` : la source, ses événements et le tournoi local |
-| `GET /tournaments/{id}/source` | JWT valide | — | `200` `{ provider, provider_name, url, last_success_at, stale }` : attribution à afficher avec les données ; `404` si le tournoi est local |
+| `GET /tournaments/{id}/source` | Valid JWT | `?details=true` (optional) | `200` `{ id, provider, provider_name, url, last_success_at, stale, capabilities, snapshot }`; `snapshot` contains provider-neutral competition data only when details are requested, otherwise null. Administrative synchronization diagnostics are not exposed. `404` for a local tournament. |
 | `GET /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `200` mon pronostic et `locked` ; `404` si je n'en ai pas ou si le match n'est pas de ce tournoi |
 | `PUT /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | `{ winner_id }` (duel) ou `{ ranking }` (FFA, inscrits du match dans l'ordre pronostiqué) | `200` le pronostic (issue `pending`) ; `400` si le choix ne convient pas au match ; `409` `prediction_locked` |
 | `DELETE /tournaments/{id}/matches/{match_id}/prediction` | JWT valide | — | `204` ; `404` sans pronostic ; `409` `prediction_locked` |
@@ -159,7 +170,25 @@ L'authentification se fait par `Authorization: Bearer <access_token>`.
 }
 ```
 
-Le jeton d'accès est un JWT HS256 dont les claims sont `sub` (id du compte), `username`, `role` (`user`, `admin` ou `watcher`), `iat` et `exp`.
+Le jeton d'accès est un JWT HS256 dont les claims sont `sub` (id du compte), `username`, `role` (`user`, `admin` ou `watcher`), `iat`, `exp` et `auth_time` (instant de la dernière authentification complète, conservé par `/refresh`).
+
+Si la double authentification est active, `/login` et `/auth/google/callback` répondent à la place :
+
+```json
+{ "mfa_required": true, "mfa_token": "<64 caractères hexadécimaux>", "expires_in": 300 }
+```
+
+et les jetons s'obtiennent avec `POST /login/2fa`.
+
+### Connexion Google et double authentification
+
+Décisions : [ADR-011](adr/011-connexion-google-et-double-authentification.md).
+
+- **Google :** le front appelle `/auth/google/authorize`, redirige vers `authorization_url`, puis renvoie `code` et `state` reçus sur `GOOGLE_REDIRECT_URI` à `/auth/google/callback`. Le `state` est valable 10 minutes et une seule fois. Une identité Google inconnue crée un compte (adresse vérifiée par Google, nom d'utilisateur déduit de l'adresse, mot de passe aléatoire inutilisable : `/forgot-password` permet d'en choisir un). Si l'adresse appartient déjà à un compte, la réponse est `409 account_exists` : rien n'est fusionné, l'utilisateur se connecte puis lie Google avec `/account/google/authorize` et `/account/google/link`.
+- **Security changes:** a valid authenticated session is required, without an additional authentication-age limit. When 2FA is enabled, linking, unlinking, disabling or regenerating codes also requires a valid second factor (`second_factor` or `code`).
+- **Déliaison :** refusée (`409 last_login_method`) si le compte n'a pas de mot de passe choisi ; révoque les jetons de rafraîchissement.
+- **TOTP :** `/2fa/setup` renvoie un secret (base32) et une URI `otpauth://` à afficher en QR code ; la double authentification n'est active qu'après `/2fa/enable` avec un code valide, qui renvoie dix codes de récupération (affichés une seule fois, usage unique). `/2fa/disable` révoque les jetons de rafraîchissement.
+- **Limites :** défi de 5 minutes et 5 essais ; 10 codes par compte par quart d'heure ; 30 demandes Google par client et par étape (autorisation, retour, et pour la liaison d'un compte autorisation et liaison, aussi limitées par compte) par quart d'heure (`429 too_many_attempts`). Le client est l'adresse de la connexion, sauf derrière un proxy de confiance (`TRUSTED_PROXIES`, adresses ou réseaux CIDR) : c'est alors la première adresse non fiable de `X-Forwarded-For` en partant de la droite ; un code TOTP ne sert qu'une fois.
 
 ### Règles
 
@@ -289,7 +318,26 @@ Un moteur unique invite à une équipe globale (`team`), une équipe de tournoi 
 
 ### Cache des exports
 
-Les quatre exports (`/games`, `/stats`, `/teams` et `/tournaments`, en JSON et en CSV) sont gardés **une heure** dans le cache (Redis en production), un fichier par ressource et par format (`export:<ressource>:<json|csv>`) : l'export suivant est servi sans relire la base. Toute requête qui écrit (ni `GET`, `HEAD` ni `OPTIONS`) et qui ne finit pas en erreur du client (`4xx`) vide **tous** les exports : création, modification, suppression, import, changement de statut, résultat de match… Un export dépend de plusieurs tables et une suppression emporte ses dépendances (supprimer un jeu supprime ses équipes), alors invalider ressource par ressource laisserait des fichiers périmés. Les routes `/register`, `/login`, `/refresh` et `/logout` ne vident rien. Le cache n'est qu'une optimisation : s'il est indisponible, l'export est calculé depuis la base. Un export commencé juste avant une écriture peut remettre en cache un fichier périmé jusqu'à la prochaine écriture ou l'expiration de l'heure.
+Les quatre exports (`/games`, `/stats`, `/teams` et `/tournaments`, en JSON et en CSV) sont gardés **une heure** dans le cache (Redis en production), un fichier par ressource et par format (`export:<ressource>:<json|csv>`) : l'export suivant est servi sans relire la base. Toute requête qui écrit (ni `GET`, `HEAD` ni `OPTIONS`) et qui ne finit pas en erreur du client (`4xx`) vide **tous** les exports : création, modification, suppression, import, changement de statut, résultat de match… Un export dépend de plusieurs tables et une suppression emporte ses dépendances (supprimer un jeu supprime ses équipes), alors invalider ressource par ressource laisserait des fichiers périmés. Les routes `/register`, `/login`, `/login/2fa`, `/refresh`, `/logout`, `/auth/*`, `/account/*` et `/2fa/*` ne vident rien. Le cache n'est qu'une optimisation : s'il est indisponible, l'export est calculé depuis la base. Un export commencé juste avant une écriture peut remettre en cache un fichier périmé jusqu'à la prochaine écriture ou l'expiration de l'heure.
+
+### Tournois externes
+
+Un administrateur importe un tournoi d'une source externe (start.gg, voir ADR-003 et `docs/connecteurs.md`) : `POST /connectors/resolve` reconnaît l'URL et liste les épreuves, puis `POST /external-tournaments` crée un tournoi local (`draft`, solo, dates et capacité reprises de la source, lien vers l'original dans la description) lié à la source, et prend un premier instantané. Le même tournoi externe n'est importé qu'une fois. Seuls les hôtes des sources configurées sont acceptés et l'URL fournie n'est jamais appelée : la requête part vers l'API fixe de la source.
+
+- **Lecture seule :** toute écriture sur un tournoi importé (`/tournaments/{id}/…`, ses équipes `/tournament-teams/{id}/…`, l'import de fichier qui le viserait) renvoie `409 externally_managed` ; il se supprime avec `DELETE /external-tournaments/{id}`.
+- **Synchronisation :** api-internal resynchronise les sources dues (toutes les 2 min pendant le tournoi, 30 min avant, 6 h après), en incrémental quand la source le permet. Si la source ne répond pas, le dernier instantané reste servi avec `stale: true`, l'erreur et la prochaine tentative (backoff de 1 min doublé jusqu'à 1 h) ; la reprise est automatique.
+- **Changements de résultats :** chaque match terminé, corrigé ou rouvert chez la source est enregistré dans la boîte d'envoi (Redis), en même temps que l'instantané, pour les recalculs en aval.
+- **Stockage :** les données de la source n'atteignent jamais la base. PostgreSQL garde la ligne du tournoi et son lien vers la source (`external_sources`) ; l'instantané, l'état de synchronisation et le tournoi importé (inscrits, étapes, matchs, résultats) vivent dans Redis, et les routes du tournoi les y lisent (détails dans `docs/connecteurs.md`).
+
+### Pronostics et Pick'em
+
+Données des spectateurs, en base, y compris pour un tournoi importé : `protect_external` les laisse passer et elles ne vident pas le cache des exports. Guide des modèles de question : `docs/pickem.md`.
+
+- **Pronostic :** un par compte et par match. Un duel se pronostique avec `winner_id`, un FFA avec `ranking` (au moins un inscrit, sans doublon, tous du match), une fois les participants du match connus.
+- **Verrouillage :** par l'horloge du serveur seule (ADR-002) : le match n'est plus `scheduled`, a commencé (`started_at`), son heure prévue (`scheduled_at`) est passée, ou le tournoi est terminé ou annulé. Les pronostics des autres ne sont visibles qu'après.
+- **Pick'em :** un administrateur ajoute des questions tirées d'un modèle (`tournament_winner`, `top_scorer`, `step_qualifiers`) ; seuls les modèles résolubles avec les données du tournoi sont acceptés (`top_scorer` exige un barème, donc un tournoi local). Chaque question ferme à `locks_at` (par défaut le début du tournoi, qui doit être dans le futur) ; `opens_at` defaults to server time. Editing or deleting is permitted only before `opens_at`; answers are accepted during `[opens_at, locks_at)`.
+- **Résolution :** api-internal recalcule toutes les `RESOLVE_INTERVAL_SECS` (30 s) l'issue (`pending`, `correct`, `partial`, `incorrect`, `void`) et les points de chaque pronostic et de chaque réponse **à partir de l'état** des matchs, des étapes et du classement, et n'écrit que ce qui change : rejouer ne compte rien deux fois, et une correction de résultat, locale ou venue de start.gg, est reprise au passage suivant. Un match annulé ou disparu rend son pronostic `void`. Un tournoi local terminé et entièrement résolu est réglé et n'est plus relu ; un tournoi importé ne l'est jamais.
+- **Barème :** duel juste 10 ; FFA 5 par inscrit au rang exact et 2 à un rang près ; une question rapporte ses `points` (30 par défaut pour `tournament_winner`, 20 sinon), partagés entre les qualifiés attendus pour `step_qualifiers`. En cas d'égalité, toutes les réponses ex æquo sont justes.
 
 ### Tournois externes
 
@@ -342,6 +390,16 @@ Format `{ "error", "message", "errors"? }` :
 | `409` | `invitation_unavailable` | ressource de l'invitation disparue ou fermée |
 | `410` | `invitation_expired` | invitation expirée |
 | `409` | `invalid_status_transition` | changement de statut impossible depuis le statut actuel |
+| `400` | `invalid_oauth_state` | `state` Google inconnu, expiré, déjà utilisé ou d'un autre usage |
+| `401` | `invalid_second_factor` | code TOTP ou de récupération refusé (ou absent alors que la double authentification est active) |
+| `403` | `provider_email_unverified` | le compte Google n'a pas d'adresse vérifiée |
+| `409` | `account_exists` | l'adresse du compte Google appartient déjà à un compte : se connecter puis lier Google |
+| `409` | `identity_taken` | compte Google déjà lié à un compte, ou compte déjà lié à Google |
+| `409` | `last_login_method` | délier Google retirerait la dernière méthode de connexion |
+| `409` | `two_factor_enabled` / `two_factor_not_enabled` / `two_factor_not_pending` | état de la double authentification incompatible |
+| `429` | `too_many_attempts` | trop de demandes Google ou de codes |
+| `502` | `provider_unavailable` | Google injoignable ou échange du code refusé |
+| `503` | `not_configured` | connexion Google ou double authentification non configurée |
 | `409` | `prediction_locked` | le match a commencé, est terminé ou annulé : son pronostic ne change plus |
 | `409` | `pickem_locked` | la question de Pick'em est fermée (`locks_at` passé ou tournoi terminé) |
 | `409` | `externally_managed` | tournoi importé d'une source externe : il se modifie chez la source |
@@ -359,6 +417,8 @@ Format `{ "error", "message", "errors"? }` :
 | `REFRESH_TOKEN_TTL_SECS` | `2592000` | durée du jeton de rafraîchissement |
 | `RESEND_API_KEY` | — (facultative) | clé d'API [Resend](https://resend.com) ; sans elle, aucun e-mail n'est envoyé (un avertissement est journalisé au démarrage) |
 | `MAIL_FROM` | `Epick'em <onboarding@resend.dev>` | expéditeur, sur un domaine vérifié chez Resend en production |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | — (facultatives, toutes ou aucune) | connexion Google ; l'URL de retour (HTTPS, ou HTTP vers `localhost`) est la page du front enregistrée dans la console Google |
+| `TOTP_ENCRYPTION_KEY` | — (facultative) | 64 caractères hexadécimaux (`openssl rand -hex 32`) chiffrant les secrets TOTP ; sans elle, la double authentification est indisponible. Secret critique : la perdre bloque les comptes protégés |
 | `INVITATION_DEFAULT_TTL_HOURS` | `168` | validité par défaut d'une invitation |
 | `INVITATION_MAX_TTL_HOURS` | `720` | validité maximale demandable |
 
