@@ -1,5 +1,6 @@
 import { refreshSession, endSession } from '@/lib/auth/session'
 import { tokenStore } from '@/lib/auth/token-store'
+import { getErrorCode } from './errors'
 import { ApiError, httpRequest, type HttpOptions } from './http'
 
 export { ApiError, NetworkError } from './http'
@@ -14,11 +15,20 @@ export interface RequestOptions extends Omit<HttpOptions, 'accessToken'> {
   retryOnUnauthorized?: boolean
 }
 
+function isSessionRefused(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    getErrorCode(error.body) !== 'invalid_second_factor'
+  )
+}
+
 // Requête authentifiée avec renouvellement automatique de la session :
 // sur 401, le jeton est renouvelé (une seule fois à la fois, même si plusieurs
 // requêtes échouent ensemble) puis la requête est rejouée une fois. Si le
 // renouvellement est refusé ou si le rejeu échoue encore en 401, la session locale
-// est fermée et l'interface revient à la connexion.
+// est fermée et l'interface revient à la connexion. Un code de second facteur refusé est aussi
+// un 401 (`invalid_second_factor`), mais la session reste valable : rien n'est renouvelé ni rejoué.
 export async function apiRequest<T = unknown>(
   path: string,
   options: RequestOptions = {},
@@ -35,8 +45,7 @@ export async function apiRequest<T = unknown>(
       accessToken === undefined &&
       retryOnUnauthorized !== false &&
       used !== null &&
-      error instanceof ApiError &&
-      error.status === 401
+      isSessionRefused(error)
     if (!recoverable) throw error
 
     // Une autre requête a pu renouveler la session entre-temps : on réutilise sa rotation.
@@ -50,7 +59,7 @@ export async function apiRequest<T = unknown>(
         accessToken: tokenStore.get()?.accessToken,
       })
     } catch (retryError) {
-      if (retryError instanceof ApiError && retryError.status === 401) endSession()
+      if (isSessionRefused(retryError)) endSession('expired')
       throw retryError
     }
   }

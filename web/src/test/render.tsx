@@ -4,20 +4,30 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 
 import App from '@/App'
+import type { SecurityStatus } from '@/features/security/api'
 import type { Team, TournamentTeam } from '@/features/teams/types'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { AuthProvider } from '@/lib/auth/AuthProvider'
+import { SettingsProvider } from '@/features/settings/SettingsProvider'
 import type { Role } from '@/lib/auth/jwt'
 import { tokenStore } from '@/lib/auth/token-store'
 import { makeJwt } from './jwt'
 
-export function renderApp(route = '/') {
+// `settings` monte SettingsProvider comme main.tsx : les réglages du compte sont alors
+// chargés à l'ouverture de session (GET /me/settings et GET /me). Désactivé par défaut pour
+// que les tests qui simulent une suite précise de réponses n'aient pas à les prévoir.
+export function renderApp(route = '/', options: { settings?: boolean } = {}) {
+  const app = options.settings ? (
+    <SettingsProvider>
+      <App />
+    </SettingsProvider>
+  ) : (
+    <App />
+  )
   return render(
     <I18nProvider>
       <MemoryRouter initialEntries={[route]}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <AuthProvider>{app}</AuthProvider>
       </MemoryRouter>
     </I18nProvider>,
   )
@@ -63,6 +73,16 @@ export function signInAs(role: Role = 'user', username = 'alice') {
   tokenStore.set({ accessToken: makeJwt(role, username), refreshToken: 'refresh-1' })
 }
 
+// Compte par mot de passe, sans Google ni double authentification (GET /account/security).
+export const SECURITY: SecurityStatus = {
+  password_set: true,
+  google_linked: false,
+  two_factor_enabled: false,
+  recovery_codes_remaining: 0,
+  google_available: true,
+  two_factor_available: true,
+}
+
 export const GAME_A = {
   id: '11111111-1111-4111-8111-111111111111',
   name: 'Alpha Quest',
@@ -92,12 +112,14 @@ export const STAT_A = {
   name: 'Éliminations',
   key: 'kills',
   type: 'flat' as const,
+  scope: 'participant' as const,
 }
 export const STAT_B = {
   id: '66666666-6666-4666-8666-666666666666',
   name: 'Précision',
   key: 'accuracy',
   type: 'percent' as const,
+  scope: 'participant' as const,
 }
 
 // Comptes : ME correspond au `sub` du faux JWT (makeJwt).
@@ -136,6 +158,11 @@ export const TT_MINE: TournamentTeam = {
   picture_url: null,
   owner_id: ME.id,
   created_at: '2026-01-01T00:00:00Z',
+}
+
+// Réponse GET /invitations?… : aucune invitation (serveurs simulés des fiches équipe/tournoi).
+export function noInvitations(path: string): Response | null {
+  return path.startsWith('/invitations?') ? jsonResponse(200, { items: [], total: 0, limit: 100, offset: 0 }) : null
 }
 
 // Réponse GET /user/{id} à partir des comptes connus.
