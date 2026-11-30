@@ -29,13 +29,24 @@ fn api_routes(cfg: &mut ServiceConfig) {
         .configure(crate::password_reset::routes)
         .configure(crate::verification::routes)
         .configure(crate::users::routes)
+        .configure(crate::settings::routes)
         .configure(crate::games::routes)
         .configure(crate::stats::routes)
         .configure(crate::teams::routes)
         .configure(crate::tournament_teams::routes)
+        .configure(crate::public_api::routes)
         .configure(crate::tournaments::routes)
+        .configure(crate::tournament_roles::routes)
+        .configure(crate::tournament_templates::routes)
         .configure(crate::steps::routes)
+        .configure(crate::generation::routes)
         .configure(crate::matches::routes)
+        .configure(crate::match_games::routes)
+        .configure(crate::match_workflows::routes)
+        .configure(crate::match_corrections::routes)
+        .configure(crate::match_scheduling::routes)
+        .configure(crate::match_evidence::routes)
+        .configure(crate::invitations::routes)
         .configure(crate::external::routes)
         .configure(crate::predictions::routes)
         .configure(crate::pickem::routes);
@@ -65,6 +76,7 @@ pub fn app(
 > {
     let (app, spec) = App::new()
         .app_data(web::Data::new(state))
+        .app_data(web::PayloadConfig::new(5 * 1024 * 1024))
         // Corps JSON, identifiant ou paramètres invalides : même format d'erreur que les handlers.
         .app_data(web::JsonConfig::default().error_handler(|err, _| ApiError::from(err).into()))
         .app_data(web::PathConfig::default().error_handler(|_, _| ApiError::NotFound.into()))
@@ -76,8 +88,7 @@ pub fn app(
         .openapi(ApiDoc::openapi())
         .configure(api_routes)
         .split_for_parts();
-    // Exécutés dans l'ordre inverse : authentification, invalidation du cache, lecture seule,
-    // publication des changements.
+    // Exécutés dans l'ordre inverse : authentification, invalidation du cache, lecture seule.
     app.route(crate::ws::WS_PATH, web::get().to(crate::ws::connect))
         .wrap(from_fn(publish_changes))
         .wrap(from_fn(protect_external))

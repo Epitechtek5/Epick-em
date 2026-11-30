@@ -121,6 +121,20 @@ struct AnswerRequest {
     participant_ids: Option<Vec<Uuid>>,
 }
 
+async fn locked_for(
+    state: &AppState,
+    question: &Question,
+    tournament: &Tournament,
+    now: &str,
+) -> Result<bool, ApiError> {
+    Ok(locked(question, tournament, now)
+        || state
+            .store
+            .tournament_pickem_locked(tournament.id)
+            .await
+            .map_err(ApiError::internal)?)
+}
+
 fn locked(question: &Question, tournament: &Tournament, now: &str) -> bool {
     question.locks_at.as_str() <= now
         || matches!(
@@ -280,7 +294,8 @@ async fn get_pickem(
     let mut views = Vec::with_capacity(questions.len());
     for question in questions {
         views.push(QuestionView {
-            locked: question.opens_at > now || locked(&question, &tournament, &now),
+            locked: question.opens_at > now
+                || locked_for(&state, &question, &tournament, &now).await?,
             expected: expected_of(&state, &question).await?,
             my_answer: answers.remove(&question.id),
             question,
@@ -438,7 +453,7 @@ async fn update_question(
     let tournament = find_tournament(&state, tournament_id).await?;
     let question = find_question(&state, tournament_id, question_id).await?;
     let now = now_rfc3339();
-    if question.opens_at <= now || locked(&question, &tournament, &now) {
+    if question.opens_at <= now || locked_for(&state, &question, &tournament, &now).await? {
         return Err(ApiError::PickemLocked);
     }
     let request = body.into_inner();
@@ -498,7 +513,9 @@ async fn delete_question(
     let (tournament_id, question_id) = path.into_inner();
     let tournament = find_tournament(&state, tournament_id).await?;
     let question = find_question(&state, tournament_id, question_id).await?;
-    if question.opens_at <= now_rfc3339() || locked(&question, &tournament, &now_rfc3339()) {
+    if question.opens_at <= now_rfc3339()
+        || locked_for(&state, &question, &tournament, &now_rfc3339()).await?
+    {
         return Err(ApiError::PickemLocked);
     }
     state
@@ -539,7 +556,9 @@ async fn answer_question(
     let (tournament_id, question_id) = path.into_inner();
     let tournament = find_tournament(&state, tournament_id).await?;
     let question = find_question(&state, tournament_id, question_id).await?;
-    if question.opens_at > now_rfc3339() || locked(&question, &tournament, &now_rfc3339()) {
+    if question.opens_at > now_rfc3339()
+        || locked_for(&state, &question, &tournament, &now_rfc3339()).await?
+    {
         return Err(ApiError::PickemLocked);
     }
     let request = body.into_inner();

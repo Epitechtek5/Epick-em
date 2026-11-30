@@ -12,7 +12,7 @@ leur attribue des points, additionnés dans les classements. Routes et règles :
 | Tables `prediction`, `pickem_question`, `pickem_answer`, `pickem_resolution` | `db/changelog/0019-predictions-pickem.yaml` |
 | Persistance | `api-public/src/store/pickem*.rs` (trait `PickemStore`, en mémoire et PostgreSQL) |
 | Routes | `api-public/src/predictions.rs`, `api-public/src/pickem.rs` |
-| Résolution | `api-public/src/resolution.rs`, lancée par api-internal à chaque changement d'un tournoi (bus Redis, `docs/temps-reel.md`) et à intervalle régulier (`RESOLVE_INTERVAL_SECS`) |
+| Résolution | `api-public/src/resolution.rs`, lancée par api-internal (`RESOLVE_INTERVAL_SECS`) |
 
 Les pronostics sont des données d'Epick'em : ils sont en base même pour un tournoi importé,
 dont les matchs et les inscrits vivent dans Redis (`docs/connecteurs.md`). `match_id` et les
@@ -52,10 +52,11 @@ an explicit event. The worker revisits all tournaments with predictions or quest
 
 ## Limites actuelles
 
-- Les clients sont prévenus par WebSocket (`leaderboard.updated`, `predictions.updated`,
-  `docs/temps-reel.md`) mais relisent eux-mêmes pronostics et classements.
-- Pas de score exact pronostiqué : les matchs n'ont pas de score de manches dans ce modèle (les
-  manches arrivent avec #185).
+- Les messages [temps réel](temps-reel.md) signalent aux clients quand relire les pronostics
+  et les classements. Le recalcul périodique (30 s par défaut) prend le relais si un
+  événement métier n'a pas pu être publié.
+- Le barème des pronostics porte sur le vainqueur ou les rangs, même pour les matchs joués
+  en plusieurs manches.
 - Le classement général additionne tous les tournois, sans saison ni groupe privé.
 
 ## Write guards and live updates
@@ -64,4 +65,4 @@ Migration `0020-pickem-write-guards.yaml` serializes local prediction writes wit
 
 Questions accept an optional `opens_at` (default: server time). Answers are accepted only during `[opens_at, locks_at)`. Points and closing time may be edited, and a question deleted, only before `opens_at`, even if nobody has answered yet. Existing questions retain their original creation time as opening time. PostgreSQL enforces the opening/closing checks at write time; resolution can still update outcomes after closing.
 
-api-internal publishes `predictions.updated` when lock states change and `leaderboard.updated` on tournament and global topics when outcomes or points change. A fresh worker sends one conservative lock invalidation. Pure clock transitions are detected at the next periodic pass (`RESOLVE_INTERVAL_SECS`, default 30 seconds), even with no result change. The bus schema and transport are shared with the WebSocket PR; messages contain no spectator choices.
+api-internal publishes `predictions.updated` when lock states change and `pickem.resolved` when a prediction or answer outcome or score changes. It publishes `leaderboard.updated` on tournament and global topics. A fresh worker sends one initial lock invalidation. Clock-only transitions are detected on a periodic pass (`RESOLVE_INTERVAL_SECS`, default 30 seconds). Messages contain only identifiers.

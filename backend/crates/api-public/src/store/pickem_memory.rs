@@ -209,39 +209,41 @@ impl PickemStore for MemoryStore {
     }
 
     async fn upsert_answer(&self, input: AnswerInput) -> Result<Answer, StoreError> {
-        let mut state = self.pickem.state();
-        let now = now_rfc3339();
-        if !state
-            .questions
-            .iter()
-            .any(|q| q.id == input.question_id && q.opens_at <= now && now < q.locks_at)
-        {
-            return Err(StoreError::PickemLocked);
-        }
-        if let Some(found) = state
-            .answers
-            .iter_mut()
-            .find(|a| a.user_id == input.user_id && a.question_id == input.question_id)
-        {
-            found.answer = input.answer;
-            found.outcome = PickOutcome::Pending;
-            found.points = 0.0;
-            found.updated_at = now;
-            return Ok(found.clone());
-        }
-        let answer = Answer {
-            id: Uuid::new_v4(),
-            question_id: input.question_id,
-            tournament_id: input.tournament_id,
-            user_id: input.user_id,
-            answer: input.answer,
-            outcome: PickOutcome::Pending,
-            points: 0.0,
-            created_at: now.clone(),
-            updated_at: now,
-        };
-        state.answers.push(answer.clone());
-        Ok(answer)
+        self.with_pickem_gate(input.tournament_id, || {
+            let mut state = self.pickem.state();
+            let now = now_rfc3339();
+            if !state
+                .questions
+                .iter()
+                .any(|q| q.id == input.question_id && q.opens_at <= now && now < q.locks_at)
+            {
+                return Err(StoreError::PickemLocked);
+            }
+            if let Some(found) = state
+                .answers
+                .iter_mut()
+                .find(|a| a.user_id == input.user_id && a.question_id == input.question_id)
+            {
+                found.answer = input.answer;
+                found.outcome = PickOutcome::Pending;
+                found.points = 0.0;
+                found.updated_at = now;
+                return Ok(found.clone());
+            }
+            let answer = Answer {
+                id: Uuid::new_v4(),
+                question_id: input.question_id,
+                tournament_id: input.tournament_id,
+                user_id: input.user_id,
+                answer: input.answer,
+                outcome: PickOutcome::Pending,
+                points: 0.0,
+                created_at: now.clone(),
+                updated_at: now,
+            };
+            state.answers.push(answer.clone());
+            Ok(answer)
+        })
     }
 
     async fn list_user_answers(
@@ -279,34 +281,8 @@ impl PickemStore for MemoryStore {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
-    ) -> Result<u64, StoreError> {
-        let mut state = self.pickem.state();
-        let now = now_rfc3339();
-        let mut changed = 0;
-        for resolved in predictions {
-            if let Some(p) = state.predictions.iter_mut().find(|p| p.id == resolved.id)
-                && (p.outcome != resolved.outcome || p.points != resolved.points)
-            {
-                p.outcome = resolved.outcome;
-                p.points = resolved.points;
-                p.updated_at = now.clone();
-                changed += 1;
-            }
-        }
-        for resolved in answers {
-            if let Some(a) = state.answers.iter_mut().find(|a| a.id == resolved.id)
-                && (a.outcome != resolved.outcome || a.points != resolved.points)
-            {
-                a.outcome = resolved.outcome;
-                a.points = resolved.points;
-                a.updated_at = now.clone();
-                changed += 1;
-            }
-        }
-        state.resolution_clock += 1;
-        let clock = state.resolution_clock;
-        state.resolutions.insert(tournament_id, (clock, settled));
-        Ok(changed)
+    ) -> Result<(), StoreError> {
+        self.save_resolution_now(tournament_id, predictions, answers, settled)
     }
 
     async fn tournaments_to_resolve(&self, limit: i64) -> Result<Vec<Uuid>, StoreError> {
@@ -384,5 +360,40 @@ impl PickemStore for MemoryStore {
             .skip(usize::try_from(offset).unwrap_or(0))
             .take(usize::try_from(limit).unwrap_or(0))
             .collect())
+    }
+}
+
+impl super::MemoryStore {
+    pub(super) fn save_resolution_now(
+        &self,
+        tournament_id: Uuid,
+        predictions: Vec<Resolved>,
+        answers: Vec<Resolved>,
+        settled: bool,
+    ) -> Result<(), StoreError> {
+        let mut state = self.pickem.state();
+        let now = now_rfc3339();
+        for resolved in predictions {
+            if let Some(p) = state.predictions.iter_mut().find(|p| p.id == resolved.id)
+                && (p.outcome != resolved.outcome || p.points != resolved.points)
+            {
+                p.outcome = resolved.outcome;
+                p.points = resolved.points;
+                p.updated_at = now.clone();
+            }
+        }
+        for resolved in answers {
+            if let Some(a) = state.answers.iter_mut().find(|a| a.id == resolved.id)
+                && (a.outcome != resolved.outcome || a.points != resolved.points)
+            {
+                a.outcome = resolved.outcome;
+                a.points = resolved.points;
+                a.updated_at = now.clone();
+            }
+        }
+        state.resolution_clock += 1;
+        let clock = state.resolution_clock;
+        state.resolutions.insert(tournament_id, (clock, settled));
+        Ok(())
     }
 }

@@ -226,9 +226,8 @@ impl TournamentConnector for FakeSource {
 }
 
 struct Setup {
-    source: Arc<FakeSource>,
-    /// Bus en mémoire branché sur la synchronisation et sur l'API.
     events: Arc<infra::MemoryBus>,
+    source: Arc<FakeSource>,
     admin: String,
     player: String,
     game: String,
@@ -273,14 +272,14 @@ async fn build<F: std::future::Future<Output = ()>>(
         finished: AtomicBool::new(false),
     });
     let events = Arc::new(infra::MemoryBus::new());
-    let live = Arc::new(infra::MemoryLive::new());
     let sync = SyncService::new(
         ConnectorRegistry::new().register(source.clone()),
         sync_store,
         SyncPolicy::default(),
     )
     .with_projector(Arc::new(
-        StoreProjector::new(store.clone()).with_bus(events.clone(), live.clone()),
+        StoreProjector::new(store.clone())
+            .with_bus(events.clone(), Arc::new(infra::MemoryLive::new())),
     ));
     let config = AuthConfig {
         jwt_secret: common::SECRET.into(),
@@ -290,8 +289,7 @@ async fn build<F: std::future::Future<Output = ()>>(
     let state = common::with_test_mailer(
         AppState::new(store, config)
             .unwrap()
-            .with_sync(Arc::new(sync))
-            .with_bus(events.clone(), live),
+            .with_sync(Arc::new(sync)),
     );
     let app = test::init_service(app(state)).await;
     logged_in_as(&app, root, "secret123").await;
@@ -312,8 +310,8 @@ async fn build<F: std::future::Future<Output = ()>>(
     (
         app,
         Setup {
-            source,
             events,
+            source,
             admin,
             player,
             game,
@@ -1073,8 +1071,6 @@ async fn check_predictions_in_db(
     );
 }
 
-/// Un instantané qui change le tournoi importé est publié comme un changement local, pour que
-/// les pronostics soient résolus ; une synchronisation sans changement ne publie rien.
 #[actix_web::test]
 async fn synchronisations_publish_only_real_changes() {
     use domain::events::{ChangeCause, EventKind};

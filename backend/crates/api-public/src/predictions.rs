@@ -158,6 +158,19 @@ pub(crate) async fn tournament_match(
 }
 
 /// Le pronostic du match est-il verrouillé ? Seule l'horloge du serveur compte.
+async fn locked(
+    state: &AppState,
+    found: &Match,
+    tournament: &Tournament,
+) -> Result<bool, ApiError> {
+    Ok(is_locked(found, tournament, &now_rfc3339())
+        || state
+            .store
+            .match_prediction_locked(found.id)
+            .await
+            .map_err(ApiError::internal)?)
+}
+
 pub(crate) fn is_locked(found: &Match, tournament: &Tournament, now: &str) -> bool {
     use crate::store::TournamentStatus::{Cancelled, Finished};
     found.status != MatchStatus::Scheduled
@@ -250,7 +263,7 @@ async fn get_prediction(
         .ok_or(ApiError::NotFound)?;
     Ok(HttpResponse::Ok().json(PredictionView {
         prediction,
-        locked: is_locked(&found, &tournament, &now_rfc3339()),
+        locked: locked(&state, &found, &tournament).await?,
     }))
 }
 
@@ -283,7 +296,7 @@ async fn put_prediction(
     let (tournament_id, match_id) = path.into_inner();
     let tournament = find_tournament(&state, tournament_id).await?;
     let (found, step, participants) = tournament_match(&state, tournament_id, match_id).await?;
-    if is_locked(&found, &tournament, &now_rfc3339()) {
+    if locked(&state, &found, &tournament).await? {
         return Err(ApiError::PredictionLocked);
     }
     let (winner_id, ranking) = validate(body.into_inner(), &step, &participants)?;
@@ -331,7 +344,7 @@ async fn delete_prediction(
     let (tournament_id, match_id) = path.into_inner();
     let tournament = find_tournament(&state, tournament_id).await?;
     let (found, _, _) = tournament_match(&state, tournament_id, match_id).await?;
-    if is_locked(&found, &tournament, &now_rfc3339()) {
+    if locked(&state, &found, &tournament).await? {
         return Err(ApiError::PredictionLocked);
     }
     let deleted = state
@@ -378,7 +391,7 @@ async fn match_predictions(
         .list_match_predictions(match_id)
         .await
         .map_err(write_error)?;
-    let locked = is_locked(&found, &tournament, &now_rfc3339());
+    let locked = locked(&state, &found, &tournament).await?;
     let count = all.len();
     if !locked {
         return Ok(HttpResponse::Ok().json(MatchPredictions {

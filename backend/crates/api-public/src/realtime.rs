@@ -52,6 +52,7 @@ enum Change {
     Tournament {
         tournament_id: Uuid,
         match_id: Option<Uuid>,
+        corrected: bool,
     },
     /// Tournoi supprimé.
     Deleted(Uuid),
@@ -89,6 +90,11 @@ fn change_of(method: &Method, path: &str) -> Option<Change> {
     Some(Change::Tournament {
         tournament_id,
         match_id,
+        corrected: *method == Method::POST
+            && matches!(
+                segments.as_slice(),
+                ["tournaments", _, "steps", _, "matches", _, "corrections"]
+            ),
     })
 }
 
@@ -191,12 +197,19 @@ pub async fn publish_changes(
     if !response.status().is_success() {
         return Ok(response);
     }
-    let (events, live) = (state.events.as_ref(), state.live.as_ref());
+    let (events, live) = (state.event_bus.as_ref(), state.live.as_ref());
     match change {
         Change::Tournament {
             tournament_id,
             match_id,
-        } => tournament_changed(events, live, tournament_id, match_id, ChangeCause::Api).await,
+            corrected,
+        } => {
+            if corrected {
+                score_corrected(events, live, tournament_id, match_id, ChangeCause::Api).await;
+            } else {
+                tournament_changed(events, live, tournament_id, match_id, ChangeCause::Api).await;
+            }
+        }
         Change::Deleted(tournament_id) => {
             publish(
                 events,
@@ -333,7 +346,8 @@ mod tests {
             change_of(&Method::PATCH, &format!("/tournaments/{t}")),
             Some(Change::Tournament {
                 tournament_id: t,
-                match_id: None
+                match_id: None,
+                corrected: false,
             })
         );
         assert_eq!(
@@ -347,7 +361,19 @@ mod tests {
             ),
             Some(Change::Tournament {
                 tournament_id: t,
-                match_id: Some(m)
+                match_id: Some(m),
+                corrected: false,
+            })
+        );
+        assert_eq!(
+            change_of(
+                &Method::POST,
+                &format!("/tournaments/{t}/steps/{s}/matches/{m}/corrections")
+            ),
+            Some(Change::Tournament {
+                tournament_id: t,
+                match_id: Some(m),
+                corrected: true,
             })
         );
         assert_eq!(

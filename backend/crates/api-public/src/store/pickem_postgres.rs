@@ -368,51 +368,11 @@ impl PickemStore for PgStore {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
-    ) -> Result<u64, StoreError> {
-        fn columns(rows: &[Resolved]) -> (Vec<Uuid>, Vec<String>, Vec<f64>) {
-            (
-                rows.iter().map(|r| r.id).collect(),
-                rows.iter()
-                    .map(|r| r.outcome.as_str().to_string())
-                    .collect(),
-                rows.iter().map(|r| r.points).collect(),
-            )
-        }
+    ) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
-        let mut changed = 0;
-        for (table, rows) in [("prediction", &predictions), ("pickem_answer", &answers)] {
-            if rows.is_empty() {
-                continue;
-            }
-            let (ids, outcomes, points) = columns(rows);
-            // Seules les lignes dont l'issue change sont réécrites : une résolution rejouée ne
-            // touche rien.
-            changed += sqlx::query(&format!(
-                "UPDATE {table} AS t SET outcome = u.outcome, points = u.points, \
-                 updated_at = now() \
-                 FROM unnest($1::uuid[], $2::text[], $3::float8[]) AS u(id, outcome, points) \
-                 WHERE t.id = u.id AND t.tournament_id = $4 \
-                 AND (t.outcome <> u.outcome OR t.points <> u.points)"
-            ))
-            .bind(&ids)
-            .bind(&outcomes)
-            .bind(&points)
-            .bind(tournament_id)
-            .execute(&mut *tx)
-            .await?
-            .rows_affected();
-        }
-        sqlx::query(
-            "INSERT INTO pickem_resolution (tournament_id, resolved_at, settled) \
-             VALUES ($1, now(), $2) ON CONFLICT (tournament_id) \
-             DO UPDATE SET resolved_at = now(), settled = EXCLUDED.settled",
-        )
-        .bind(tournament_id)
-        .bind(settled)
-        .execute(&mut *tx)
-        .await?;
+        save_resolution_in(&mut tx, tournament_id, predictions, answers, settled).await?;
         tx.commit().await?;
-        Ok(changed)
+        Ok(())
     }
 
     async fn tournaments_to_resolve(&self, limit: i64) -> Result<Vec<Uuid>, StoreError> {
@@ -469,4 +429,53 @@ impl PickemStore for PgStore {
             )
             .collect())
     }
+}
+
+pub(super) async fn save_resolution_in(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tournament_id: Uuid,
+    predictions: Vec<Resolved>,
+    answers: Vec<Resolved>,
+    settled: bool,
+) -> Result<(), StoreError> {
+    fn columns(rows: &[Resolved]) -> (Vec<Uuid>, Vec<String>, Vec<f64>) {
+        (
+            rows.iter().map(|r| r.id).collect(),
+            rows.iter()
+                .map(|r| r.outcome.as_str().to_string())
+                .collect(),
+            rows.iter().map(|r| r.points).collect(),
+        )
+    }
+    for (table, rows) in [("prediction", &predictions), ("pickem_answer", &answers)] {
+        if rows.is_empty() {
+            continue;
+        }
+        let (ids, outcomes, points) = columns(rows);
+        // Seules les lignes dont l'issue change sont réécrites : une résolution rejouée ne
+        // touche rien.
+        sqlx::query(&format!(
+            "UPDATE {table} AS t SET outcome = u.outcome, points = u.points, \
+                 updated_at = now() \
+                 FROM unnest($1::uuid[], $2::text[], $3::float8[]) AS u(id, outcome, points) \
+                 WHERE t.id = u.id AND t.tournament_id = $4 \
+                 AND (t.outcome <> u.outcome OR t.points <> u.points)"
+        ))
+        .bind(&ids)
+        .bind(&outcomes)
+        .bind(&points)
+        .bind(tournament_id)
+        .execute(&mut **tx)
+        .await?;
+    }
+    sqlx::query(
+        "INSERT INTO pickem_resolution (tournament_id, resolved_at, settled) \
+             VALUES ($1, now(), $2) ON CONFLICT (tournament_id) \
+             DO UPDATE SET resolved_at = now(), settled = EXCLUDED.settled",
+    )
+    .bind(tournament_id)
+    .bind(settled)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }

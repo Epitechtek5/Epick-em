@@ -111,6 +111,7 @@ impl ImportedTournament {
                 tournament_team_id: None,
                 status: p.status,
                 registered_at: since(id, &registered),
+                responses: super::no_responses(),
                 external_id: Some(p.external_id),
                 display_name: Some(p.display_name),
             });
@@ -141,6 +142,7 @@ impl ImportedTournament {
                 matches_per_group: d.matches_per_group,
                 advance_per_group: d.advance_per_group,
                 tiebreak: d.tiebreak,
+                rules: d.rules,
                 status: step.status,
                 created_at: since(step_id, &created),
                 updated_at: now.clone(),
@@ -170,6 +172,7 @@ impl ImportedTournament {
                         participant_id,
                         group_id,
                         points: member.points,
+                        seed: None,
                         final_rank: member.final_rank,
                         status: member.status,
                     });
@@ -185,6 +188,8 @@ impl ImportedTournament {
                         if let Some(&participant_id) = participant_ids.get(&entry.participant) {
                             model.match_participants.push(MatchParticipant {
                                 match_id,
+                                slot: None,
+                                games_won: None,
                                 participant_id,
                                 stats: entry.stats,
                                 points: entry.points,
@@ -201,6 +206,11 @@ impl ImportedTournament {
                         round: projected.round,
                         bracket: projected.bracket,
                         next_match_id: None,
+                        number: None,
+                        next_slot: None,
+                        loser_next_match_id: None,
+                        loser_next_slot: None,
+                        best_of: 1,
                         scheduled_at: None,
                         started_at: projected.started_at,
                         ended_at: projected.ended_at,
@@ -215,72 +225,7 @@ impl ImportedTournament {
             }
         }
         model.steps.sort_by_key(|s| s.position);
-        if let Some(previous) = previous {
-            model.keep_unchanged_timestamps(previous);
-        }
         model
-    }
-
-    /// Une étape ou un match identique à la synchronisation précédente (participants et
-    /// résultats compris) garde son `updated_at` : le modèle ne change que si la source a changé.
-    fn keep_unchanged_timestamps(&mut self, previous: &ImportedTournament) {
-        let match_rows = |model: &ImportedTournament, id: Uuid| -> Vec<MatchParticipant> {
-            model
-                .match_participants
-                .iter()
-                .filter(|p| p.match_id == id)
-                .cloned()
-                .collect()
-        };
-        let step_rows = |model: &ImportedTournament, id: Uuid| {
-            let participants: Vec<StepParticipant> = model
-                .step_participants
-                .iter()
-                .filter(|p| p.step_id == id)
-                .cloned()
-                .collect();
-            let groups: Vec<StepGroup> = model
-                .groups
-                .iter()
-                .filter(|g| g.step_id == id)
-                .cloned()
-                .collect();
-            (participants, groups)
-        };
-        let kept_matches: Vec<(usize, String)> = self
-            .matches
-            .iter()
-            .enumerate()
-            .filter_map(|(index, current)| {
-                let old = previous.matches.iter().find(|o| o.id == current.id)?;
-                let same = Match {
-                    updated_at: old.updated_at.clone(),
-                    ..current.clone()
-                } == *old
-                    && match_rows(self, current.id) == match_rows(previous, current.id);
-                same.then(|| (index, old.updated_at.clone()))
-            })
-            .collect();
-        for (index, updated_at) in kept_matches {
-            self.matches[index].updated_at = updated_at;
-        }
-        let kept_steps: Vec<(usize, String)> = self
-            .steps
-            .iter()
-            .enumerate()
-            .filter_map(|(index, current)| {
-                let old = previous.steps.iter().find(|o| o.id == current.id)?;
-                let same = Step {
-                    updated_at: old.updated_at.clone(),
-                    ..current.clone()
-                } == *old
-                    && step_rows(self, current.id) == step_rows(previous, current.id);
-                same.then(|| (index, old.updated_at.clone()))
-            })
-            .collect();
-        for (index, updated_at) in kept_steps {
-            self.steps[index].updated_at = updated_at;
-        }
     }
 
     pub fn summary(&self) -> ImportedSummary {

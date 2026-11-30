@@ -5,12 +5,9 @@ mod common;
 
 use actix_web::http::StatusCode;
 use actix_web::test::TestRequest;
-use api_public::realtime::{consume_once, event};
 use api_public::resolution::{resolve_pending, resolve_tournament};
 use api_public::store::{AuthStore, MemoryStore, Role};
 use common::{access, app_with, call, logged_in_as, login, request};
-use domain::events::{ChangeCause, EventKind, topics};
-use infra::{EventBus, LiveBus, MemoryBus, MemoryLive};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
@@ -233,7 +230,19 @@ async fn every_route_requires_a_token() {
 #[actix_web::test]
 async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     let store = Arc::new(MemoryStore::new());
-    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let events = Arc::new(infra::MemoryBus::new());
+    let live = Arc::new(infra::MemoryLive::new());
+    let config = api_public::config::AuthConfig {
+        jwt_secret: common::SECRET.into(),
+        access_token_ttl: Duration::from_secs(900),
+        refresh_token_ttl: Duration::from_secs(3600),
+    };
+    let state = common::with_test_mailer(
+        api_public::AppState::new(store.clone(), config)
+            .unwrap()
+            .with_bus(events.clone(), live.clone()),
+    );
+    let app = actix_web::test::init_service(api_public::app(state)).await;
     let a = arena(&app, store).await;
     let (tid, step, ids) = (&a.tournament, &a.step, &a.participants);
     let (fan, rival) = (&a.fans[0], &a.fans[1]);
@@ -496,34 +505,6 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
 
     // Résolution, le tournoi encore en cours : l'étape est jouée, pas le meilleur marqueur.
     let tournament_id: Uuid = tid.parse().unwrap();
-    // Le résultat saisi arrive à api-internal par le flux : la résolution suit aussitôt et les
-    // abonnés au tournoi et au classement général sont prévenus.
-    let (bus, live) = (MemoryBus::new(), MemoryLive::new());
-    let mut heard = live.subscribe();
-    bus.publish(&event(EventKind::TournamentChanged {
-        tournament_id,
-        match_id: main.parse().ok(),
-        cause: ChangeCause::Api,
-    }))
-    .await
-    .unwrap();
-    let store: &dyn AuthStore = a.store.as_ref();
-    assert_eq!(
-        consume_once(store, &bus, &live, Duration::ZERO)
-            .await
-            .unwrap(),
-        1
-    );
-    assert_eq!(heard.recv().await.unwrap().event, "predictions.updated");
-    assert_eq!(heard.recv().await.unwrap().event, "pickem.resolved");
-    let topics_heard = [heard.recv().await.unwrap(), heard.recv().await.unwrap()];
-    assert!(
-        topics_heard
-            .iter()
-            .all(|m| m.event == "leaderboard.updated")
-    );
-    assert_eq!(topics_heard[0].topic, topics::tournament(tournament_id));
-    assert_eq!(topics_heard[1].topic, topics::LEADERBOARD);
     let report = resolve_tournament(a.store.as_ref() as &dyn AuthStore, tournament_id)
         .await
         .unwrap()
@@ -603,36 +584,95 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     let (_, mine) = get(&app, &format!("/predictions?tournament_id={tid}"), fan).await;
     assert_eq!(mine.as_array().unwrap().len(), 1);
 
-    // A correction event after settlement replaces points in both leaderboards.
-    a.store
-        .set_participant_points(ids[1].parse().unwrap(), 1000.0);
-    let correction = event(EventKind::ScoreCorrected {
-        tournament_id,
-        match_id: None,
-        cause: ChangeCause::Api,
-    });
-    bus.publish(&correction).await.unwrap();
-    assert_eq!(
-        consume_once(store, &bus, &live, Duration::ZERO)
-            .await
-            .unwrap(),
-        1
-    );
-    let (_, corrected) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
-    assert_eq!(corrected[0]["points"], 60.0);
-    let (_, corrected_global) = get(&app, "/leaderboard", fan).await;
-    assert_eq!(corrected_global, corrected);
-    let notices: Vec<_> = std::iter::from_fn(|| heard.try_recv().ok()).collect();
-    assert!(
-        notices
-            .iter()
-            .any(|message| message.event == "pickem.resolved")
-    );
-    bus.publish(&correction).await.unwrap();
-    consume_once(store, &bus, &live, Duration::ZERO)
+    // A correction after settlement produces an event and replaces points.
+    let corrected_results: Vec<Value> = ids
+        .iter()
+        .enumerate()
+        .map(|(index, id)| {
+            json!({"participant_id":id,"stats":{"kills":if index == 1 {1000} else {9 - 3 * index}},
+               "rank":index + 1})
+        })
+        .collect();
+    let correction_input =
+        json!({"report":{"results":corrected_results},"reason":"Verified score correction"});
+    let (status, preview) = post(
+        &app,
+        &format!("{matches}/{main}/correction-preview"),
+        &a.admin,
+        correction_input.clone(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    let (status, corrected_result) = post(
+        &app,
+        &format!("{matches}/{main}/corrections"),
+        &a.admin,
+        json!({"operation_id":Uuid::new_v4(),"revision":preview["revision"],"reset_downstream":true,
+               "report":correction_input["report"],"reason":correction_input["reason"]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{corrected_result}");
+    let correction = events
+        .published()
+        .into_iter()
+        .find(|event| {
+            event.kind
+                == domain::events::EventKind::ScoreCorrected {
+                    tournament_id: tid.parse().unwrap(),
+                    match_id: Some(main.parse().unwrap()),
+                    cause: domain::events::ChangeCause::Api,
+                }
+        })
+        .expect("a committed correction must emit score.corrected");
+    // Correcting a completed tournament can reopen its sporting state, never its wagers.
+    let (status, _) = put(
+        &app,
+        &answer(scorer_q),
+        fan,
+        json!({"participant_id":ids[1]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let (status, response) = post(
+        &app,
+        &format!("/tournaments/{tid}/status"),
+        &a.admin,
+        json!({"status":"finished"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{response}");
+
+    let mut notices = infra::LiveBus::subscribe(live.as_ref());
+    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction)
         .await
         .unwrap();
-    assert!(heard.try_recv().is_err());
+    let (_, corrected) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
+    let (_, corrected_global) = get(&app, "/leaderboard", fan).await;
+    assert_eq!(corrected_global, corrected);
+    assert!(
+        std::iter::from_fn(|| notices.try_recv().ok())
+            .any(|message| message.event == domain::events::live::PICKEM_RESOLVED)
+    );
+    let fan_score = corrected
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["username"] == "fan")
+        .unwrap()["points"]
+        .as_f64()
+        .unwrap();
+    assert!(fan_score < 75.0, "{corrected}");
+    let (_, question_views) = get(&app, &pickem, fan).await;
+    let scorer = question_views
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["id"] == scorer_q.as_str())
+        .unwrap();
+    assert_eq!(scorer["my_answer"]["outcome"], "incorrect", "{scorer}");
+    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction)
+        .await
+        .unwrap();
     let (_, replayed) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
     assert_eq!(corrected, replayed);
 

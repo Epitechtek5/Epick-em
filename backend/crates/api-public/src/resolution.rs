@@ -27,7 +27,7 @@ pub struct ResolutionReport {
     pub answers: usize,
     /// All current results are final; later corrections are still recalculated.
     pub settled: bool,
-    pub changed: u64,
+    pub changed: usize,
     /// IDs whose prediction/answer windows are currently closed.
     pub locked: Vec<Uuid>,
 }
@@ -247,17 +247,32 @@ pub async fn resolve_tournament(
         .into_iter()
         .map(|q| (q.id, q))
         .collect();
-    let facts = facts(store, tournament).await?;
+    let imported = store.imports().summary(tournament_id).await.is_some();
+    // Local corrections replace several matches and standings atomically. Resolve
+    // from one coherent snapshot and reject publication if it has since changed.
+    let snapshot = if imported {
+        None
+    } else {
+        Some(store.competition_snapshot(tournament_id).await?)
+    };
+    let revision = snapshot.as_ref().map(|s| s.revision()).transpose()?;
+    let projection = snapshot.map(crate::store::MemoryStore::from_competition);
+    let source: &dyn AuthStore = projection.as_ref().map_or(store, |s| s as &dyn AuthStore);
+    let tournament = source
+        .find_tournament(tournament_id)
+        .await?
+        .unwrap_or(tournament);
+    let facts = facts(source, tournament).await?;
 
     // Matchs et participants de toutes les étapes, lus une fois par étape.
     let mut matches: HashMap<Uuid, Match> = HashMap::new();
     let mut participants: HashMap<Uuid, Vec<MatchParticipant>> = HashMap::new();
     if !predictions.is_empty() {
         for step in &facts.steps {
-            for found in store.list_matches(step.id, None, None).await? {
+            for found in source.list_matches(step.id, None, None).await? {
                 matches.insert(found.id, found);
             }
-            for participant in store.list_step_match_participants(step.id).await? {
+            for participant in source.list_step_match_participants(step.id).await? {
                 participants
                     .entry(participant.match_id)
                     .or_default()
@@ -297,9 +312,20 @@ pub async fn resolve_tournament(
         facts.tournament.status,
         TournamentStatus::Finished | TournamentStatus::Cancelled
     );
-    let imported = store.imports().summary(tournament_id).await.is_some();
     let settled = over && all_final && !imported;
-    let changed = 0;
+    let changed = resolved_predictions
+        .iter()
+        .zip(&predictions)
+        .filter(|(r, p)| r.outcome != p.outcome || r.points != p.points)
+        .count()
+        + resolved_answers
+            .iter()
+            .filter(|r| {
+                answers
+                    .iter()
+                    .any(|a| a.id == r.id && (a.outcome != r.outcome || a.points != r.points))
+            })
+            .count();
     let now = crate::store::now_rfc3339();
     let mut locked: Vec<Uuid> = matches
         .values()
@@ -312,8 +338,17 @@ pub async fn resolve_tournament(
                 .map(|q| q.id),
         )
         .collect();
+    for match_id in matches.keys() {
+        if store.match_prediction_locked(*match_id).await? {
+            locked.push(*match_id);
+        }
+    }
+    if store.tournament_pickem_locked(tournament_id).await? {
+        locked.extend(questions.keys().copied());
+    }
     locked.sort_unstable();
-    let mut report = ResolutionReport {
+    locked.dedup();
+    let report = ResolutionReport {
         tournament_id,
         predictions: resolved_predictions.len(),
         answers: resolved_answers.len(),
@@ -321,14 +356,26 @@ pub async fn resolve_tournament(
         changed,
         locked,
     };
-    report.changed = pickem
-        .save_resolution(
-            tournament_id,
-            resolved_predictions,
-            resolved_answers,
-            settled,
-        )
-        .await?;
+    if let Some(revision) = revision {
+        store
+            .commit_competition_resolution(
+                tournament_id,
+                revision,
+                resolved_predictions,
+                resolved_answers,
+                settled,
+            )
+            .await?;
+    } else {
+        pickem
+            .save_resolution(
+                tournament_id,
+                resolved_predictions,
+                resolved_answers,
+                settled,
+            )
+            .await?;
+    }
     Ok(Some(report))
 }
 
@@ -362,6 +409,11 @@ mod tests {
             round: None,
             bracket: None,
             next_match_id: None,
+            number: None,
+            next_slot: None,
+            loser_next_match_id: None,
+            loser_next_slot: None,
+            best_of: 1,
             scheduled_at: None,
             started_at: None,
             ended_at: None,
@@ -374,6 +426,8 @@ mod tests {
     fn participant(id: Uuid, rank: i32, result: MatchResult) -> MatchParticipant {
         MatchParticipant {
             match_id: Uuid::nil(),
+            slot: None,
+            games_won: None,
             participant_id: id,
             stats: Value::Null,
             points: 0.0,

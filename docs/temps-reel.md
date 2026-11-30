@@ -55,6 +55,8 @@ de l'API REST).
 
 ## WebSocket `GET /ws`
 
+Depuis le web, le proxy expose le même WebSocket sur `/api/ws`.
+
 Le jeton d'accès est envoyé dans le **premier message** (pas d'en-tête possible depuis un
 navigateur, et un jeton dans l'URL finirait dans les journaux).
 
