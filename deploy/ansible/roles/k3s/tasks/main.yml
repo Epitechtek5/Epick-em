@@ -16,6 +16,23 @@
     mode: "0600"
   notify: Redémarrer k3s
 
+# Identifiants de lecture de ghcr.io pour que k3s tire les images du projet quand les packages
+# sont privés (compte + jeton `read:packages`, dans le vault : `vault_ghcr_pull`). Sans eux, le
+# tirage est anonyme (packages publics).
+- name: Identifiants du registre ghcr.io pour k3s
+  when: vault_ghcr_pull is defined
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/registries.yaml
+    content: |
+      configs:
+        ghcr.io:
+          auth:
+            username: {{ vault_ghcr_pull.username | to_json }}
+            password: {{ vault_ghcr_pull.token | to_json }}
+    mode: "0600"
+  no_log: true
+  notify: Redémarrer k3s
+
 - name: Version de k3s installée
   ansible.builtin.command: k3s --version
   register: k3s_installed
