@@ -1,8 +1,34 @@
+import { requireOptionalNativeModule } from 'expo';
+import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 import { apiRequest, authenticatedRequest, ApiError } from '@/lib/api';
 
 const KEY = 'epickem.oauth';
+const CALLBACK_PATH = '/auth/google/callback';
+const LOCAL_CALLBACK = `epickem://${CALLBACK_PATH}`;
+
+type LocalAuthTab = {
+  openAsync: (
+    startUrl: string,
+  ) => Promise<
+    { type: 'success'; url: string } | { type: 'cancel' | 'unsupported' }
+  >;
+};
+
+function allowsLocalGoogleCallback() {
+  return (
+    Platform.OS === 'android' &&
+    Constants.executionEnvironment !== 'storeClient' &&
+    (Constants.expoConfig?.extra?.buildProfile === 'demo-emulator' ||
+      (__DEV__ &&
+        /^http:\/\/10\.0\.2\.2(?=[:/]|$)/.test(
+          process.env.EXPO_PUBLIC_API_URL ?? '',
+        )))
+  );
+}
+
 interface PendingOAuth {
   state: string;
   redirect: string;
@@ -53,9 +79,13 @@ export async function startGoogle(accountId: string | null = null) {
     );
   }
   const callback = new URL(redirect);
+  const local =
+    callback.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(callback.hostname) &&
+    allowsLocalGoogleCallback();
   if (
-    callback.protocol !== 'https:' ||
-    callback.pathname !== '/auth/google/callback' ||
+    (!local && callback.protocol !== 'https:') ||
+    callback.pathname !== CALLBACK_PATH ||
     callback.username ||
     callback.password ||
     callback.search ||
@@ -69,12 +99,31 @@ export async function startGoogle(accountId: string | null = null) {
   }
   await write({
     state: result.state,
-    redirect,
+    redirect: local ? LOCAL_CALLBACK : redirect,
     accountId,
     expiresAt: Date.now() + 600000,
   });
   if (current !== generation) return null;
   try {
+    if (local) {
+      const authTab = requireOptionalNativeModule<LocalAuthTab>(
+        'EpickemLocalGoogleAuth',
+      );
+      callback.hash = `authorize=${encodeURIComponent(result.authorization_url)}`;
+      const response = await authTab?.openAsync(callback.href);
+      if (current !== generation) return null;
+      if (response?.type === 'success') return response.url;
+      if (response?.type === 'cancel') {
+        await cancelGoogle();
+        return null;
+      }
+      // Older browsers return through the app link on the local callback page.
+      const { type } = await WebBrowser.openBrowserAsync(
+        result.authorization_url,
+      );
+      if (type !== 'opened' && current === generation) await cancelGoogle();
+      return null;
+    }
     const response = await WebBrowser.openAuthSessionAsync(
       result.authorization_url,
       redirect,
@@ -108,7 +157,9 @@ export async function consumeGoogle(url: string, accountId: string | null) {
     !Number.isFinite(pending.expiresAt) ||
     pending.expiresAt <= Date.now() ||
     pending.accountId !== accountId ||
-    callback.origin !== expected.origin ||
+    (expected.protocol === 'epickem:' && !allowsLocalGoogleCallback()) ||
+    callback.protocol !== expected.protocol ||
+    callback.host !== expected.host ||
     callback.pathname !== expected.pathname ||
     callback.username ||
     callback.password ||

@@ -99,7 +99,6 @@ export function MatchCard({
       {prediction ? (
         <>
           <Button
-            variant="outline"
             accessibilityState={{ expanded }}
             onPress={() => setExpanded((visible) => !visible)}
           >

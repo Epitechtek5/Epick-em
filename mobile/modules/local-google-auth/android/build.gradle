@@ -1,0 +1,14 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+version = '1.0.0'
+
+android {
+  namespace 'com.epickem.localauth'
+}
+
+dependencies {
+  implementation 'androidx.browser:browser:1.10.0'
+}

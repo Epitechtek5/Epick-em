@@ -14,6 +14,7 @@ module.exports = ({ config }) => ({
   ...config,
   extra: {
     ...config.extra,
+    buildProfile: profile,
     eas: {
       ...config.extra?.eas,
       ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID

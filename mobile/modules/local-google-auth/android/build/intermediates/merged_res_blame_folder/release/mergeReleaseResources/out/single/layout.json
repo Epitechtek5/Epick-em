@@ -1,0 +1,30 @@
+[
+    {
+        "merged": "com.epickem.localauth.local-google-auth-release-15:/layout/browser_actions_context_menu_row.xml",
+        "source": "com.epickem.localauth.local-google-auth-browser-1.10.0-6:/layout/browser_actions_context_menu_row.xml"
+    },
+    {
+        "merged": "com.epickem.localauth.local-google-auth-release-15:/layout/ime_base_split_test_activity.xml",
+        "source": "com.epickem.localauth.local-google-auth-core-1.13.0-11:/layout/ime_base_split_test_activity.xml"
+    },
+    {
+        "merged": "com.epickem.localauth.local-google-auth-release-15:/layout/notification_template_part_chronometer.xml",
+        "source": "com.epickem.localauth.local-google-auth-core-1.13.0-11:/layout/notification_template_part_chronometer.xml"
+    },
+    {
+        "merged": "com.epickem.localauth.local-google-auth-release-15:/layout/custom_dialog.xml",
+        "source": "com.epickem.localauth.local-google-auth-core-1.13.0-11:/layout/custom_dialog.xml"
+    },
+    {
+        "merged": "com.epickem.localauth.local-google-auth-release-15:/layout/ime_secondary_split_test_activity.xml",
+        "source": "com.epickem.localauth.local-google-auth-core-1.13.0-11:/layout/ime_secondary_split_test_activity.xml"
+    },
+    {
+        "merged": "com.epickem.localauth.local-google-auth-release-15:/layout/browser_actions_context_menu_page.xml",
+        "source": "com.epickem.localauth.local-google-auth-browser-1.10.0-6:/layout/browser_actions_context_menu_page.xml"
+    },
+    {
+        "merged": "com.epickem.localauth.local-google-auth-release-15:/layout/notification_template_part_time.xml",
+        "source": "com.epickem.localauth.local-google-auth-core-1.13.0-11:/layout/notification_template_part_time.xml"
+    }
+]

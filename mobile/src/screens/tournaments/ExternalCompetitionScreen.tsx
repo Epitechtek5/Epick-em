@@ -217,7 +217,6 @@ function SourceMatch({
         {match.forfeit ? <Text>{t('external.forfeit')}</Text> : null}
         {route ? (
           <Button
-            variant="outline"
             onPress={() =>
               router.push({
                 pathname:

@@ -80,6 +80,18 @@ Open the installed app manually and set its development server to `localhost:808
 
 For an iOS simulator, use the existing root configuration with `EXPO_PUBLIC_API_URL=http://localhost:8080` when the backend runs on the same Mac. For an Android emulator, use `http://10.0.2.2:8080`. Restart Metro after changing this value. The existing release transport policy requires HTTPS; use an accessible HTTPS backend when testing a Release APK. Do not add another environment file or weaken the transport policy for account credentials.
 
+## Google sign-in on the Android emulator
+
+Use the Compose web service and a Google OAuth client of type **Web application**. Register `http://localhost:3000/auth/google/callback` as an authorized redirect URI for that client. Set the same `GOOGLE_REDIRECT_URI` and both Google client credentials in the root `.env`. If you change the web port, update the URI in both places and use that port in the ADB command.
+
+```sh
+docker compose up -d --build web
+docker compose up -d --no-deps api-public
+adb reverse tcp:3000 tcp:3000
+```
+
+Use the `demo-emulator` APK or an Android Debug build connected to `http://10.0.2.2:8080`. Choose **Continue with Google** and finish in Chrome. A browser supporting Android Auth Tab returns to Epick’em automatically. Older browsers show **Open Epick’em** on the local callback page. The app validates and consumes the pending OAuth state before exchanging the code. Outside local Android emulator builds, Google sign-in uses an HTTPS application link.
+
 ## Language and appearance preferences
 
 Settings provides Account, Appearance, Language, Notifications and Session sections. Theme and language selections apply without restarting, synchronize with the backend, and remain cached under an account-scoped key. The first language comes from the device (`fr` and `es` are supported; other languages use English), while the initial theme follows the system. To change copy, edit the matching keys in all three bundled files under `src/i18n/locales/`; do not add language conditionals to screens or translate backend role values.
