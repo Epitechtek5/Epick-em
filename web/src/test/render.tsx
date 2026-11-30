@@ -96,13 +96,17 @@ export const GAME_B = {
   images: [],
 }
 
-// Serveur simulé : le gestionnaire reçoit chaque requête (url sans le préfixe /api).
+// Serveur simulé : le gestionnaire reçoit chaque requête (url sans le préfixe /api). Les tournois
+// sont locaux (GET /tournaments/{id}/source : 404) sauf avec `sources`, où le gestionnaire répond.
 export function routeFetch(
   handler: (path: string, init: RequestInit & { headers: Record<string, string> }) => Response | Promise<Response>,
+  options: { sources?: boolean } = {},
 ) {
-  const fetchMock = vi.fn(async (url: string, init: RequestInit & { headers: Record<string, string> }) =>
-    handler(url.replace(/^\/api/, ''), init),
-  )
+  const fetchMock = vi.fn(async (url: string, init: RequestInit & { headers: Record<string, string> }) => {
+    const path = url.replace(/^\/api/, '')
+    if (!options.sources && /^\/tournaments\/[^/]+\/source(\?|$)/.test(path)) return jsonResponse(404, { error: 'not_found' })
+    return handler(path, init)
+  })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }

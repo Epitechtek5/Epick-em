@@ -4,10 +4,13 @@ import { AdminRoute } from '@/components/auth/AdminRoute'
 import { GuestRoute } from '@/components/auth/GuestRoute'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { TournamentManagerRoute } from '@/components/auth/TournamentManagerRoute'
+import { SourceWriteGuard, TournamentSourceLayout } from '@/components/external/TournamentSourceLayout'
 import { AppShell } from '@/components/layout/AppShell'
 import { GOOGLE_CALLBACK_PATH, GOOGLE_SHARED_CALLBACK_PATH } from '@/lib/auth/google-flow'
 import AccountPage from '@/pages/AccountPage'
 import EnrollEmailPage from '@/pages/EnrollEmailPage'
+import ExternalImportPage from '@/pages/ExternalImportPage'
+import ExternalImportsPage from '@/pages/ExternalImportsPage'
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
 import GameDetailsPage from '@/pages/GameDetailsPage'
 import GameEditorPage from '@/pages/GameEditorPage'
@@ -86,15 +89,9 @@ export default function App() {
             <Route path="/teams/transfer" element={<TeamTransferPage />} />
             <Route path="/tournaments/new" element={<TournamentEditorPage />} />
             <Route path="/tournaments/transfer" element={<TournamentTransferPage />} />
+            <Route path="/tournaments/external-import" element={<ExternalImportPage />} />
+            <Route path="/tournaments/external-imports" element={<ExternalImportsPage />} />
             <Route path="/tournament-templates" element={<TournamentTemplatesPage />} />
-          </Route>
-          {/* Gestion d'un tournoi : organisateurs du tournoi (droits fournis par le serveur). */}
-          <Route element={<TournamentManagerRoute />}>
-            <Route path="/tournaments/:id/edit" element={<TournamentEditorPage />} />
-            <Route path="/tournaments/:tournamentId/steps/new" element={<StepEditorPage />} />
-            <Route path="/tournaments/:tournamentId/steps/:stepId/edit" element={<StepEditorPage />} />
-            <Route path="/tournaments/:tournamentId/steps/:stepId/matches/new" element={<MatchEditorPage />} />
-            <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId/edit" element={<MatchEditorPage />} />
           </Route>
           <Route path="/games/:id" element={<GameDetailsPage />} />
           <Route path="/stats" element={<StatsPage />} />
@@ -105,15 +102,29 @@ export default function App() {
           <Route path="/teams/:id/edit" element={<TeamEditorPage />} />
           {/* Tournois : consultation et inscription ouvertes à tout compte connecté. */}
           <Route path="/tournaments" element={<TournamentsPage />} />
-          <Route path="/tournaments/:id" element={<TournamentDetailsPage />} />
-          {/* Équipes de tournoi : l'UUID du tournoi vient de l'URL. */}
-          <Route path="/tournaments/:tournamentId/steps/:stepId" element={<StepDetailsPage />} />
-          <Route path="/tournaments/:tournamentId/steps/:stepId/bracket" element={<StepBracketPage />} />
-          <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId" element={<MatchDetailsPage />} />
-          <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId/games/:number" element={<MatchGamePage />} />
-          <Route path="/tournaments/:tournamentId/teams" element={<TournamentTeamsPage />} />
-          <Route path="/tournaments/:tournamentId/teams/new" element={<TournamentTeamEditorPage />} />
-          <Route path="/tournaments/:tournamentId/teams/copy" element={<TournamentTeamCopyPage />} />
+          {/* Pages d'un tournoi, local ou importé d'une source externe (bandeau, lecture seule). */}
+          <Route element={<TournamentSourceLayout />}>
+            <Route path="/tournaments/:id" element={<TournamentDetailsPage />} />
+            {/* Équipes de tournoi : l'UUID du tournoi vient de l'URL. */}
+            <Route path="/tournaments/:tournamentId/steps/:stepId" element={<StepDetailsPage />} />
+            <Route path="/tournaments/:tournamentId/steps/:stepId/bracket" element={<StepBracketPage />} />
+            <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId" element={<MatchDetailsPage />} />
+            <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId/games/:number" element={<MatchGamePage />} />
+            <Route path="/tournaments/:tournamentId/teams" element={<TournamentTeamsPage />} />
+            {/* Écrans d'écriture : fermés quand la source gère le tournoi. */}
+            <Route element={<SourceWriteGuard />}>
+              <Route path="/tournaments/:tournamentId/teams/new" element={<TournamentTeamEditorPage />} />
+              <Route path="/tournaments/:tournamentId/teams/copy" element={<TournamentTeamCopyPage />} />
+              {/* Gestion d'un tournoi : organisateurs du tournoi (droits fournis par le serveur). */}
+              <Route element={<TournamentManagerRoute />}>
+                <Route path="/tournaments/:id/edit" element={<TournamentEditorPage />} />
+                <Route path="/tournaments/:tournamentId/steps/new" element={<StepEditorPage />} />
+                <Route path="/tournaments/:tournamentId/steps/:stepId/edit" element={<StepEditorPage />} />
+                <Route path="/tournaments/:tournamentId/steps/:stepId/matches/new" element={<MatchEditorPage />} />
+                <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId/edit" element={<MatchEditorPage />} />
+              </Route>
+            </Route>
+          </Route>
           <Route path="/tournament-teams/:id" element={<TournamentTeamDetailsPage />} />
           <Route path="/tournament-teams/:id/edit" element={<TournamentTeamEditorPage />} />
         </Route>

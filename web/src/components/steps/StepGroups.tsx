@@ -3,6 +3,7 @@ import { GridViewIcon, RefreshIcon } from '@hugeicons/core-free-icons'
 import { StateMessage } from '@/components/games/StateMessage'
 import { Avatar, EmptyState, SectionCard } from '@/components/tournaments/ui'
 import { Button } from '@/components/ui/button'
+import { useTournamentSource } from '@/features/external/source-context'
 import { getStepRanking } from '@/features/steps/api'
 import { stepErrorKey } from '@/features/steps/errors'
 import type { Step } from '@/features/steps/types'
@@ -22,6 +23,8 @@ import { StepParticipantBadge } from './StepBadges'
 // `version` change après un lancement ou une clôture pour forcer la relecture.
 export function StepGroups({ tournament, step, version }: { tournament: Tournament; step: Step; version: number }) {
   const { t, lang } = useI18n()
+  // Tournoi importé : le serveur n'a pas de points à montrer (seulement les places de la source).
+  const { source } = useTournamentSource()
   const ranking = useAsyncResource(
     (signal) => getStepRanking(tournament.id, step.id, signal),
     [tournament.id, step.id, step.status, version],
@@ -66,7 +69,7 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
       id="step-groups-title"
       icon={GridViewIcon}
       title={t('steps.groups.title')}
-      subtitle={t('steps.groups.hint')}
+      subtitle={t(source ? 'external.competition.groupsHint' : 'steps.groups.hint')}
       actions={
         <Button variant="outline" size="sm" onClick={refresh}>
           <Icon icon={RefreshIcon} />
@@ -103,7 +106,7 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
 
       {hasGroups ? (
         <>
-          <p className="text-sm text-muted-foreground">{t('steps.groups.legend')}</p>
+          {source ? null : <p className="text-sm text-muted-foreground">{t('steps.groups.legend')}</p>}
           <div className="grid gap-4 lg:grid-cols-2">
             {groups.map((group) => (
               <section
@@ -129,7 +132,7 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
                           <th scope="col" className="px-3 py-2 font-medium">{t('steps.groups.seed')}</th>
                         ) : null}
                         <th scope="col" className="px-3 py-2 font-medium">{t('steps.groups.participant')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-medium">{t('steps.groups.points')}</th>
+                        {source ? null : <th scope="col" className="px-3 py-2 text-right font-medium">{t('steps.groups.points')}</th>}
                         <th scope="col" className="px-3 py-2 font-medium">{t('steps.groups.status')}</th>
                       </tr>
                     </thead>
@@ -156,7 +159,9 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
                                 </span>
                               </span>
                             </th>
-                            <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">{formatPoints(lang, row.points)}</td>
+                            {source ? null : (
+                              <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">{formatPoints(lang, row.points)}</td>
+                            )}
                             <td className="px-3 py-2">
                               <StepParticipantBadge status={row.status} />
                             </td>
