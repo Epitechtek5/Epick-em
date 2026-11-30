@@ -152,7 +152,7 @@ export function PageHero({
   titleId?: string
 }) {
   return (
-    <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-violet-700 to-fuchsia-700 p-6 text-white shadow-lg sm:p-8">
+    <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br [--focus-ring:white] from-violet-600 via-violet-700 to-fuchsia-700 p-6 text-white shadow-lg sm:p-8">
       <div className="pointer-events-none absolute -top-16 -right-10 size-64 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
       <div className="pointer-events-none absolute -bottom-24 left-1/3 size-72 rounded-full bg-fuchsia-400/20 blur-3xl" aria-hidden="true" />
       <div className="relative grid gap-4">

@@ -7,6 +7,7 @@ import { TournamentManagerRoute } from '@/components/auth/TournamentManagerRoute
 import { SourceWriteGuard, TournamentSourceLayout } from '@/components/external/TournamentSourceLayout'
 import { AppShell } from '@/components/layout/AppShell'
 import { GOOGLE_CALLBACK_PATH, GOOGLE_SHARED_CALLBACK_PATH } from '@/lib/auth/google-flow'
+import AccessibilityPage from '@/pages/AccessibilityPage'
 import AccountPage from '@/pages/AccountPage'
 import EnrollEmailPage from '@/pages/EnrollEmailPage'
 import ExternalImportPage from '@/pages/ExternalImportPage'
@@ -56,6 +57,7 @@ export default function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route path="/" element={<Navigate to="/app" replace />} />
+        <Route path="/accessibility" element={<AccessibilityPage />} />
         {/* Liens reçus par e-mail : accessibles connecté ou non (pas de GuestRoute). */}
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />

@@ -1,64 +1,46 @@
-# Match workflow and spectator scoring integration (#161 / #162)
+# Déroulement des matchs et points des spectateurs (#161, #162)
 
-## Ownership and branch flow
+## Répartition
 
-- #161 is the match workflow master issue.
-- #162 owns backend integration and the correction/notification contract.
-- #163 and #164 own the existing web and mobile screens, already implemented in #210.
-- #200 / #201 own predictions and Pick'em; their engine is reused from #204.
-- The implementation branch implement-match-scheduling-result-validation-and-dispute-resolution
-  targets extend-match-scheduling-result-validation-and-dispute-management.
-- The master branch contains the existing #210 work as a dependency; its final integration
-  targets main. Merge the backend subtask before completing the master PR.
-- Do not reimplement the screens or add a second prediction engine.
+- #161 est l'issue principale ; #162 porte le backend et le contrat des corrections et notifications.
+- #163 et #164 portent les écrans web et mobile, réalisés dans #210.
+- #200 et #201 portent pronostics et Pick'em ; leur moteur vient de #204. Il n'y a qu'un moteur de
+  pronostics : ne pas en ajouter un second.
 
-## Result corrections
+## Corrections de résultat
 
-The periodic api-internal worker recalculates predictions, Pick'em answers and spectator
-leaderboards, including completed tournaments (RESOLVE_INTERVAL_SECS, 30 seconds by
-default). It replaces points instead of incrementing them.
+api-internal recalcule pronostics, réponses de Pick'em et classements des spectateurs, tournois terminés
+compris (`RESOLVE_INTERVAL_SECS`, 30 s par défaut). Les points sont remplacés, jamais incrémentés.
 
-Local resolution reads one consistent competition snapshot. Publication acquires the same
-competition locks as a correction and verifies the snapshot revision. A stale resolver is
-rejected and the next worker pass retries against current results. It cannot overwrite a
-newer resolution after a correction.
+La résolution locale lit un instantané cohérent de la compétition. Sa publication prend les mêmes verrous
+qu'une correction et vérifie la révision : une résolution périmée est refusée, le passage suivant
+recommence. Elle ne peut donc pas écraser une résolution postérieure à une correction.
 
-A corrected semifinal can reopen a started or completed final. Its prior spectator points
-then return to pending/zero until a new authoritative result exists. Archived matches resolve
-as void. Pick'em questions are recalculated from the corrected standings and qualifications.
-A reopened tournament's top-scorer question remains pending until the tournament is finalized
-again.
+Corriger une demi-finale peut rouvrir une finale commencée ou terminée : ses points reviennent à zéro, en
+attente d'un nouveau résultat officiel. Un match archivé donne `void`. Les questions sont recalculées
+d'après les classements et qualifications corrigés. Le meilleur marqueur d'un tournoi rouvert reste en
+attente jusqu'à sa nouvelle clôture.
 
-Corrections never reopen prediction windows that were already locked. Migration
-0021-preserve-spectator-locks.yaml persists these locks for affected local matches and for
-Pick'em when a completed tournament is reopened. HTTP reads expose the locked state; database
-triggers and the memory store also reject edits and deletions independently of the client.
-The migration has a rollback and does not rewrite prior change sets.
+Une correction ne rouvre jamais un pronostic déjà fermé : la migration `0021-preserve-spectator-locks.yaml`
+garde ces verrous pour les matchs touchés, et pour le Pick'em quand un tournoi terminé est rouvert. Les
+lectures exposent ce verrou ; déclencheurs SQL et store en mémoire refusent modifications et suppressions
+quel que soit le client. La migration a un retour arrière et ne réécrit aucun changement antérieur.
 
-## Notifications and deployment boundary
+## Notifications et limite de déploiement
 
-The existing notification engine handles calls, schedule changes, reports, confirmation
-requests, disputes, decisions and corrections. It respects preferences, resolves participants
-to recipients, renders FR/EN/ES content, and includes match navigation paths. Replayed
-operations use stable notification keys.
+Le moteur existant gère convocations, planning, déclarations, demandes de confirmation, litiges, décisions
+et corrections : préférences respectées, destinataires résolus, textes fr/en/es, lien vers le match. Une
+opération rejouée garde la même clé.
 
-Automated integration tests verify actual workflow HTTP requests through MemoryMailer and
-MemoryPush, including localized email/push delivery and no duplicate messages on replay.
-They do not prove delivery through production Expo/FCM/APNs or email credentials.
+Les tests d'intégration passent par de vraies requêtes HTTP, avec `MemoryMailer` et `MemoryPush` : livraison
+localisée, sans doublon. Ils ne prouvent pas la livraison par Expo, FCM, APNs ou un vrai fournisseur
+d'e-mails : ces vérifications (fournisseurs, builds signés, réception au premier plan, en arrière-plan et
+application fermée) sont suivies par #212 et ne sont pas acquises.
 
-External provider configuration, signed builds and foreground/background/terminated-device
-delivery checks are explicitly tracked in #212, following the earlier decision to defer
-push deployment. Do not report those deployment checks as completed by this PR.
+## Vérification d'origine
 
-## Verification
-
-- cargo fmt --all --check
-- cargo clippy --workspace --all-targets --locked -- -D warnings
-- cargo test --workspace --locked -- --include-ignored against isolated PostgreSQL and Redis
-- Liquibase migration update, rollback of 0021, and update again
-- Web type checking, production build and 556 tests
-
-The integration scenarios include a confirmed result, a completed tournament, a corrected
-winner, recalculated prediction/Pick'em points, leaderboard inversion, correction replay,
-stale resolution rejection, and notifications. They also cover reopened finals retaining
-prediction locks and revoking obsolete points, and PostgreSQL enforcing these guards.
+Formatage, clippy et tests du workspace (`--include-ignored`) sur PostgreSQL et Redis isolés ; migration,
+retour arrière de 0021 et nouvelle migration ; typage, build et 556 tests web au moment de #162. Scénarios :
+résultat confirmé, tournoi terminé, vainqueur corrigé, points recalculés, classement inversé, correction
+rejouée, résolution périmée refusée, notifications, finale rouverte qui garde ses verrous et perd ses
+anciens points, protections PostgreSQL.

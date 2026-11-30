@@ -4,7 +4,8 @@
 //
 // jsdom ne calcule ni la mise en page ni les couleurs : le contraste (`color-contrast`) et ce qui
 // dépend du rendu réel restent couverts par l'audit manuel (docs/qualite-et-performance.md).
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 
 import type { Tournament } from '@/features/tournaments/types'
@@ -83,6 +84,7 @@ describe('accessibilité des parcours critiques (axe-core)', () => {
     ['connexion', '/login', /connexion/i],
     ['inscription', '/register', /inscription|créer/i],
     ['mot de passe oublié', '/forgot-password', /mot de passe/i],
+    ['déclaration d’accessibilité', '/accessibility', /déclaration d’accessibilité/i],
   ]
   it.each(publicScreens)('%s', async (_, route, heading) => {
     readOnlyApi()
@@ -107,5 +109,23 @@ describe('accessibilité des parcours critiques (axe-core)', () => {
     // Laisse les chargements secondaires (classements, comptes) se terminer.
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await violations()).toEqual([])
+  })
+
+  it('le pied de page mène à la déclaration d’accessibilité', async () => {
+    readOnlyApi()
+    renderApp('/login')
+    await userEvent.click(await screen.findByRole('link', { name: 'Accessibilité' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /déclaration d’accessibilité/i })).toBeInTheDocument()
+  })
+
+  it('une boîte de dialogue annulée rend le focus à son bouton', async () => {
+    signInAs('admin')
+    readOnlyApi()
+    renderApp(base)
+    const trigger = await screen.findByRole('button', { name: /annuler le tournoi/i })
+    await userEvent.click(trigger)
+    await screen.findByRole('alertdialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
   })
 })

@@ -48,11 +48,19 @@ HTTP (`backend/crates/api-public/tests/`).
   reçoivent `409` ;
 - **inscriptions simultanées au-delà de la capacité** : exactement `max_participants` réussissent.
 
-### Non couvert, faute de fonctionnalité
+### Résultats déclarés, litiges et corrections
 
-Les résultats sont saisis par un administrateur : la confirmation des résultats par les
-participants et les litiges n'existent pas encore dans le dépôt. Leurs tests sont à écrire avec
-ces fonctionnalités.
+Ces fonctions existent désormais ; leurs tests sont dans `tests/generation.rs`, `tests/postgres.rs` et
+`web/src/components/matches/MatchWorkflowPanel.test.tsx` (voir
+[match-workflow-integration.md](match-workflow-integration.md)).
+
+### Limites connues
+
+- En suisse, la ronde suivante n'est générée seule qu'après une fin saisie par l'organisation
+  (`matches::set_status`) ; après une série jouée partie par partie ou une déclaration confirmée, il faut
+  la demander (`POST …/rounds`).
+- Les tests PostgreSQL lancés en parallèle sur une même base peuvent entrer en interblocage (verrous
+  d'import) : utiliser `--test-threads=1` et une base neuve.
 
 ## Accessibilité
 
@@ -70,36 +78,14 @@ ces fonctionnalités.
   (`getByRole`, `getByLabelText`), ce qui casse dès qu'un libellé disparaît.
 
 jsdom ne calcule ni la mise en page ni les couleurs : **contraste, taille des cibles tactiles,
-ordre de focus visuel et rendu réel des lecteurs d'écran ne sont pas vérifiés automatiquement.**
+ordre de focus visuel et rendu réel des lecteurs d'écran ne sont pas vérifiés par ces tests** ; le script
+d'audit mesure contraste, focus et reflow dans Chromium, pas les lecteurs d'écran.
 
-### Audit manuel
+### Audit
 
-This PR is partial validation of #175. It must not close that issue or claim manual accessibility approval until the evidence below is recorded. Automated axe and component tests do not satisfy this gate.
-
-| Required evidence | Status | Record to attach |
-|---|---|---|
-| Keyboard-only web journey | Pending | Commit, browser/version, focus order, visible focus, dialog escape, failures |
-| NVDA + Firefox | Pending | NVDA/browser versions, actual announcements, headings/landmarks/table navigation, errors |
-| VoiceOver + Safari | Pending | macOS/Safari versions and actual spoken output on the same journey |
-| Android TalkBack | Pending | APK commit, device/API and TalkBack versions, reading order, roles, target sizes, 200% text |
-| iOS VoiceOver | Pending | Build commit, device/iOS version and the same checks |
-| Light/dark contrast | Pending | Measured foreground/background pairs and WCAG ratios |
-
-An audit record must identify the tested revision, date, tester, scenario, expected and observed behavior, and linked defects. “Pending” may only become “Pass” after exercising the named assistive technology; inspecting ARIA attributes is not equivalent. Result confirmation and dispute tests also remain dependent on the missing features. Keep #175 open until these requirements are completed.
-
-
-**Non réalisé dans le cadre de cette PR** : aucun résultat d'audit manuel n'est revendiqué ici.
-Protocole à suivre et à consigner dans ce document (date, version, navigateur ou appareil,
-technologie d'assistance, résultat par point, anomalies ouvertes) :
-
-1. **Clavier (web)** : tout le parcours connexion → tournoi → étape → match au clavier seul ;
-   focus toujours visible, ordre logique, pas de piège, `Échap` ferme les dialogues.
-2. **Lecteur d'écran (web)** : NVDA + Firefox et VoiceOver + Safari ; titres de page, repères,
-   tableaux de classement (en-têtes lus), messages d'erreur annoncés, tableau d'élimination
-   navigable.
-3. **Mobile** : TalkBack (Android) et VoiceOver (iOS) sur les mêmes parcours ; ordre de lecture,
-   rôles, cibles d'au moins 44 × 44 points, texte agrandi à 200 %.
-4. **Contraste** : thèmes clair et sombre, texte et composants d'interface (WCAG 1.4.3 et 1.4.11).
+Audit web dans un vrai navigateur, constats, gravités, corrections et essais manuels restant à faire :
+[accessibilite/audit.md](accessibilite/audit.md). Ni #174 ni #175 ne peuvent se fermer sur ce point sans
+les essais humains.
 
 ## Performance
 

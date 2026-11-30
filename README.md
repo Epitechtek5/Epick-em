@@ -1,8 +1,22 @@
 # Epick'em
 
+[![CI](https://github.com/Epitechtek5/Epick-em/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Epitechtek5/Epick-em/actions/workflows/ci.yml)
 [![CD](https://github.com/Epitechtek5/Epick-em/actions/workflows/cd.yml/badge.svg?branch=main)](https://github.com/Epitechtek5/Epick-em/actions/workflows/cd.yml)
 
-Plateforme de tournois et de pronostics (Pick'em) en temps réel.
+Plateforme de tournois et de pronostics (Pick'em) : web, mobile et API.
+
+| | |
+|---|---|
+| ![Liste des tournois](docs/captures/tournois-light.png) | ![Tableau d'élimination](docs/captures/tableau-elimination-light.png) |
+| ![Page publique d'un tournoi, sans connexion](docs/captures/tournoi-public-light.png) | ![Match en thème sombre](docs/captures/match-double-dark.png) |
+
+*Captures réelles du site, prises le 30 novembre 2026 sur `make demo`.*
+
+**En ligne :** l'adresse prévue est `epickem.eu`, mais elle **n'est pas encore opérationnelle** (vérifiée le 30 novembre 2026 : réponse 404 et certificat par défaut de Traefik ; suivi : [#192](https://github.com/Epitechtek5/Epick-em/issues/192)). Utilisez la démo locale.
+
+**Pas encore livré :** écrans de pronostics et de Pick'em (l'API existe), mise à jour en direct par WebSocket, tableau de bord plein écran, simulateur.
+
+**Documentation :** [sommaire](docs/README.md) · guides [administrateur](docs/utilisation/administrateur.md), [joueur](docs/utilisation/joueur.md), [spectateur](docs/utilisation/spectateur.md) · [architecture](docs/architecture/README.md) · [design](docs/guide-design.md) · [accessibilité](docs/accessibilite/audit.md)
 
 ## Démarrage rapide
 
@@ -51,8 +65,16 @@ Les versions sont calculées automatiquement par [semantic-release](https://sema
 
 ## Contribuer
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+Voir [CONTRIBUTING.md](CONTRIBUTING.md). Les échanges suivent le [code de conduite](CODE_OF_CONDUCT.md). Ajouter un format ou un modèle de Pick'em : [docs/developpement/etendre.md](docs/developpement/etendre.md).
 
-## Mobile development
+## Mobile
 
-The Expo SDK 58 / React Native 0.88 starter lives in [`mobile/`](mobile/README.md). Its README links to local setup, testing, Docker, native builds, CI/CD, and dependency security documentation. The backend Docker Compose environment is not required to run the starter.
+L'application Expo SDK 58 / React Native 0.88 est dans [`mobile/`](mobile/README.md) (documentation en anglais) : installation, tests, Docker, builds natifs, CI/CD et sécurité des dépendances. Elle se développe sans l'environnement Compose du backend.
+
+## Outils d'IA
+
+Le projet a été développé avec l'aide de **Claude / Claude Code** et de **ChatGPT / Codex**. Tout changement passe par une pull request relue par l'équipe et une CI verte. Usages, traces et validation : [docs/ia.md](docs/ia.md).
+
+## Licence
+
+[MIT](LICENSE). Code repris et dépendances : [docs/licences.md](docs/licences.md).

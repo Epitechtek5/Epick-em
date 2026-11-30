@@ -65,7 +65,7 @@ export function LanguageSwitcher() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`${t('common.language')}${t('common.colon')} ${languageName(lang)}`}
+        aria-label={`${t('common.language')}${t('common.colon')} ${languageName(lang)}, ${lang.toUpperCase()}`}
         title={t('common.language')}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {

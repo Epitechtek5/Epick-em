@@ -227,7 +227,9 @@ def create_stat(api: Api, admin: str, game_id: str, name: str, key: str, kind: s
     return stat
 
 
-def create_global_teams(api: Api, users: dict[str, dict[str, str]], game_id: str) -> dict[str, dict[str, str]]:
+def create_global_teams(
+    api: Api, admin: str, users: dict[str, dict[str, str]], game_id: str
+) -> dict[str, dict[str, str]]:
     result: dict[str, dict[str, str]] = {}
     for name, tag, owner, second, substitute in TEAMS:
         token = users[owner]["token"]
@@ -235,12 +237,13 @@ def create_global_teams(api: Api, users: dict[str, dict[str, str]], game_id: str
         team = api.post("/teams", {
             "game_id": game_id, "name": name, "tag": tag, "picture_url": image,
         }, token)
+        # Direct additions are reserved for administrators; owners invite instead.
         api.post(f"/teams/{team['id']}/members", {
             "user_id": users[second]["id"], "role": "member"
-        }, token)
+        }, admin)
         api.post(f"/teams/{team['id']}/members", {
             "user_id": users[substitute]["id"], "role": "substitute"
-        }, token)
+        }, admin)
         result[name] = {"id": team["id"], "owner": owner}
         print(f"  team: {name} (2 starters, 1 substitute)")
     return result
@@ -779,7 +782,7 @@ def main() -> int:
     wins = ensure_stat(chess["id"], "Wins", "wins", "flat")
 
     print("Creating global teams...")
-    global_teams = create_global_teams(api, users, cs2["id"])
+    global_teams = create_global_teams(api, admin, users, cs2["id"])
 
     print("Creating tournaments, steps and real matches...")
     created: dict[str, TournamentData] = {}

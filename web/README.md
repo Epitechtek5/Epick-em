@@ -282,7 +282,7 @@ Variables : voir [`.env.example`](.env.example) (`.env.local` pour surcharger).
 
 ## Accessibilité
 
-Formulaires : libellés reliés, aide et erreurs liées aux champs (`aria-describedby`, `aria-invalid`), résumé d'erreurs annoncé (`role="alert"`) qui reçoit le focus, `autocomplete` adaptés, titre de page par écran, lien d'évitement, focus ramené sur le contenu à chaque navigation. Listes filtrables (`components/ui/searchable-select.tsx`) au motif « combobox » WAI-ARIA 1.2 : saisie pour filtrer, flèches, Entrée, Échap. Actions irréversibles toujours confirmées dans une boîte de dialogue (focus piégé, Échap annule). Cible : WCAG 2.2 AA.
+Formulaires : libellés reliés, aide et erreurs liées aux champs (`aria-describedby`, `aria-invalid`), résumé d'erreurs annoncé (`role="alert"`) qui reçoit le focus, `autocomplete` adaptés, titre de page par écran, lien d'évitement, focus ramené sur le contenu à chaque navigation. Listes filtrables (`components/ui/searchable-select.tsx`) au motif « combobox » WAI-ARIA 1.2 : saisie pour filtrer, flèches, Entrée, Échap. Actions irréversibles toujours confirmées dans une boîte de dialogue (focus piégé, Échap annule). Déclaration publique sur `/accessibility` (lien en pied de page), à mettre à jour avec [l'audit](../docs/accessibilite/audit.md). Cible : WCAG 2.2 AA.
 
 ## Ajouter un composant shadcn/ui
 
@@ -312,15 +312,15 @@ Toutes les pages de l'espace connecté suivent la présentation des tournois : b
 Configuration shadcn : `npx shadcn@latest init --preset b5vnF8h2A --base radix --template vite`. Les composants existants utilisent ce preset.
 Le logo partagé est servi depuis `public/brand/epickem-logo.svg`. Le bouton de l’en-tête bascule entre les thèmes clair et sombre ; « Mon compte » propose aussi « Système », qui suit `prefers-color-scheme`. Sans choix, le thème suit le système (sombre si le navigateur n'indique rien). Le choix est mémorisé localement (`epickem-theme`, lu avant le rendu par `index.html`) et, connecté, dans les réglages du compte.
 
-## Match reporting, disputes and scheduling (#163)
+## Déclarations, litiges et planning des matchs (#163)
 
-The existing match details page embeds the match centre. Participants submit per-game results and independently confirm or dispute them. Organizers can schedule the current round, preserve individual scheduling overrides, call participants, record delays and attendance, adjudicate reports and correct finalized results with a mandatory reason. The correction preview identifies affected downstream matches and requires acknowledgement before resetting them.
+La page d'un match contient son suivi. Les participants déclarent les résultats partie par partie, puis les confirment ou les contestent chacun de leur côté. L'organisation planifie une ronde en gardant les réglages individuels, convoque, note retards et présence, tranche et corrige un résultat définitif avec un motif. L'aperçu d'une correction liste les matchs affectés, à accepter avant réinitialisation.
 
-PNG/JPEG/PDF evidence is uploaded and downloaded through authenticated match endpoints. The backend controls visibility, result validation, scoring, qualification and bracket progression. Network retries keep the operation ID and revision; edits invalidate a previously reviewed correction preview. Both French and English use the existing components, theme and icons.
+Les preuves PNG, JPEG et PDF passent par des routes authentifiées. Visibilité, validation, points, qualification et progression viennent du backend. Une reprise réseau garde l'identifiant et la révision de l'opération ; toute modification annule l'aperçu de correction déjà relu. L'écran est traduit (fr, en, es) avec les composants, thèmes et icônes communs.
 
-Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. If a previous container build owns `dist`, choose a separate output with `npm run build -- --outDir /tmp/epickem-web-check`.
+Si un ancien build de conteneur possède `dist`, choisir une autre sortie : `npm run build -- --outDir /tmp/epickem-web-check`.
 
-Local integration verification on 2026-11-17 exercised two independent browser sessions: a BO3 report, opponent confirmation, evidence-backed dispute, reasoned correction and its retained history, plus round scheduling. The full suite passed 556 tests. The mobile testing document contains the cross-platform manual checklist. These checks use a local API/database and do not establish remote push delivery.
+Vérification locale du 2026-11-17, dans deux navigateurs : déclaration d'un BO3, confirmation, litige avec preuve, correction motivée et historique, planning d'une ronde. Elle utilisait une API et une base locales et ne prouve pas la livraison push.
 
 ## Aperçu des imports de tournois
 

@@ -25,8 +25,10 @@ reconstruction de Redis.
 `resolve_tournament` relit l'état (matchs et participants de chaque étape, inscrits et rangs
 finaux des étapes, points du tournoi), recalcule l'issue et les points de **chaque** pronostic
 et de **chaque** réponse, puis n'écrit que ce qui change. C'est ce qui la rend idempotente
-(ADR-002, règle 2) et qui reprend toute correction de résultat au passage suivant, sans
-an explicit event. The worker revisits all tournaments with predictions or questions, least recently resolved first, including completed tournaments. `settled` describes current results and never excludes later corrections.
+(ADR-002, règle 2) et qui reprend toute correction de résultat au passage suivant, sans événement
+explicite. api-internal repasse sur tous les tournois qui ont des pronostics ou des questions, terminés
+compris, en commençant par le moins récemment résolu. `settled` décrit les résultats actuels et n'exclut
+jamais une correction ultérieure.
 
 ## Ajouter un modèle de question
 
@@ -52,19 +54,27 @@ an explicit event. The worker revisits all tournaments with predictions or quest
 
 ## Limites actuelles
 
-- Pas encore de diffusion temps réel (`live.*` sur WebSocket) : le bus d'événements et le
-  serveur WebSocket d'ADR-002 n'existent pas encore. Les clients relisent pronostics et
-  classements.
+- Pas encore de temps réel chez les clients : api-internal diffuse sur Redis, mais le serveur
+  WebSocket d'ADR-002 n'existe pas ([état](architecture/temps-reel.md)). Les clients relisent
+  pronostics et classements.
 - La résolution passe à intervalle fixe (30 s par défaut), sans être déclenchée par la fin
   d'un match.
-- Pas de score exact pronostiqué : les matchs n'ont pas de score de manches dans ce modèle (les
-  manches arrivent avec #185).
+- Pas de score exact pronostiqué, bien que les séries aient désormais des parties.
 - Le classement général additionne tous les tournois, sans saison ni groupe privé.
 
-## Write guards and live updates
+## Protection des écritures et annonces
 
-Migration `0020-pickem-write-guards.yaml` serializes local prediction writes with match and tournament status changes and checks `clock_timestamp()` after waiting for row locks. The memory store holds its match-state mutex through prediction mutations. External match state remains the last synchronized provider snapshot.
+La migration `0020-pickem-write-guards.yaml` sérialise les pronostics locaux avec les changements de
+statut du match et du tournoi, et relit `clock_timestamp()` après l'attente des verrous. Le store en
+mémoire garde son mutex d'état pendant l'écriture. L'état d'un match externe reste celui du dernier
+instantané de la source.
 
-Questions accept an optional `opens_at` (default: server time). Answers are accepted only during `[opens_at, locks_at)`. Points and closing time may be edited, and a question deleted, only before `opens_at`, even if nobody has answered yet. Existing questions retain their original creation time as opening time. PostgreSQL enforces the opening/closing checks at write time; resolution can still update outcomes after closing.
+Une question accepte `opens_at` (par défaut : l'heure du serveur). Les réponses sont admises dans
+`[opens_at, locks_at)`. Points et échéance ne se modifient, et une question ne se supprime, qu'avant
+`opens_at`, même sans réponse. Les questions existantes gardent leur date de création comme ouverture.
+PostgreSQL vérifie ces bornes à l'écriture ; la résolution peut encore changer les issues ensuite.
 
-api-internal publishes `predictions.updated` when lock states change and `leaderboard.updated` on tournament and global topics when outcomes or points change. A fresh worker sends one conservative lock invalidation. Pure clock transitions are detected at the next periodic pass (`RESOLVE_INTERVAL_SECS`, default 30 seconds), even with no result change. The bus schema and transport are shared with the WebSocket PR; messages contain no spectator choices.
+api-internal publie `predictions.updated` quand un verrouillage change et `leaderboard.updated` (sujets du
+tournoi et général) quand une issue ou des points changent. Au démarrage, il annonce une fois chaque
+tournoi. Un verrouillage dû à la seule horloge est vu au passage suivant (`RESOLVE_INTERVAL_SECS`, 30 s).
+Les messages ne contiennent aucun choix de spectateur.

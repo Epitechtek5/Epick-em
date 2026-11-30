@@ -308,7 +308,7 @@ describe('TournamentDetailsPage', () => {
     const list = await screen.findByRole('list', { name: 'Liste des inscrits' })
     const bobRow = (await within(list).findByText('bob')).closest('li')!
     await user.selectOptions(within(bobRow).getByLabelText('Nouveau statut'), 'disqualified')
-    await user.click(within(bobRow).getByRole('button', { name: 'Changer le statut de bob' }))
+    await user.click(within(bobRow).getByRole('button', { name: 'Appliquer le statut de bob' }))
     await confirm(user, 'Appliquer')
     expect(await screen.findByText('bob est maintenant « Disqualifié ».')).toBeInTheDocument()
     expect(calls(fetchMock, 'PATCH', `/participants/${P_BOB.id}`)[0].body).toEqual({ status: 'disqualified' })

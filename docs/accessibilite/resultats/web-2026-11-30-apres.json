@@ -1,0 +1,1201 @@
+{
+ "date": "2026-11-30T20:32:27.022Z",
+ "browser": "Chromium 153.0.8010.12",
+ "tags": [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22aa"
+ ],
+ "screens": [
+  {
+   "screen": "connexion",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [],
+   "passes": 25
+  },
+  {
+   "screen": "inscription",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [],
+   "passes": 25
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [],
+   "passes": 24
+  },
+  {
+   "screen": "tournois-publics",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "accessibilite",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 23
+  },
+  {
+   "screen": "accueil",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 23
+  },
+  {
+   "screen": "compte",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 34
+  },
+  {
+   "screen": "jeux",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 26
+  },
+  {
+   "screen": "statistiques",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "equipes",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 30
+  },
+  {
+   "screen": "invitations",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "tournois",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 10
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "creation-tournoi",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "import-tournois",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "tournoi-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "tournoi-public",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "etape-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "tableau-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 26
+  },
+  {
+   "screen": "match-elimination",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "tournoi-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "tableau-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 10
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "match-double",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "tournoi-poules",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 37
+  },
+  {
+   "screen": "etape-poules",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "tournoi-suisse",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-suisse",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "match-suisse",
+   "scheme": "light",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 30
+  },
+  {
+   "screen": "connexion",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [],
+   "passes": 25
+  },
+  {
+   "screen": "inscription",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [],
+   "passes": 25
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [],
+   "passes": 24
+  },
+  {
+   "screen": "tournois-publics",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 16
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "accessibilite",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 23
+  },
+  {
+   "screen": "accueil",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 23
+  },
+  {
+   "screen": "compte",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 34
+  },
+  {
+   "screen": "jeux",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 26
+  },
+  {
+   "screen": "statistiques",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "equipes",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 30
+  },
+  {
+   "screen": "invitations",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "tournois",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 19
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "creation-tournoi",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 3
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "import-tournois",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 25
+  },
+  {
+   "screen": "tournoi-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "tournoi-public",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 8
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "etape-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "tableau-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 7
+    }
+   ],
+   "passes": 26
+  },
+  {
+   "screen": "match-elimination",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "tournoi-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "tableau-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 11
+    }
+   ],
+   "passes": 27
+  },
+  {
+   "screen": "match-double",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 4
+    }
+   ],
+   "passes": 31
+  },
+  {
+   "screen": "tournoi-poules",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 37
+  },
+  {
+   "screen": "etape-poules",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 28
+  },
+  {
+   "screen": "tournoi-suisse",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 36
+  },
+  {
+   "screen": "etape-suisse",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 6
+    }
+   ],
+   "passes": 32
+  },
+  {
+   "screen": "match-suisse",
+   "scheme": "dark",
+   "lang": "fr",
+   "violations": [],
+   "incomplete": [
+    {
+     "rule": "color-contrast",
+     "impact": "serious",
+     "count": 5
+    }
+   ],
+   "passes": 30
+  }
+ ],
+ "keyboard": [
+  {
+   "screen": "connexion",
+   "stops": 12,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "inscription",
+   "stops": 12,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "stops": 8,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tournois-publics",
+   "stops": 21,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "accessibilite",
+   "stops": 7,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "accueil",
+   "stops": 17,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "compte",
+   "stops": 40,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "jeux",
+   "stops": 23,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "statistiques",
+   "stops": 28,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "equipes",
+   "stops": 21,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "invitations",
+   "stops": 18,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tournois",
+   "stops": 18,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "creation-tournoi",
+   "stops": 20,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "import-tournois",
+   "stops": 17,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tournoi-elimination",
+   "stops": 34,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tournoi-public",
+   "stops": 16,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "etape-elimination",
+   "stops": 26,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tableau-elimination",
+   "stops": 26,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "match-elimination",
+   "stops": 23,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tournoi-double",
+   "stops": 34,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "etape-double",
+   "stops": 27,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tableau-double",
+   "stops": 27,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "match-double",
+   "stops": 36,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tournoi-poules",
+   "stops": 27,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "etape-poules",
+   "stops": 20,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "tournoi-suisse",
+   "stops": 42,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "etape-suisse",
+   "stops": 26,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  },
+  {
+   "screen": "match-suisse",
+   "stops": 34,
+   "trap": false,
+   "first": "Aller au contenu principal",
+   "unnamed": [],
+   "invisible": [],
+   "noFocusStyle": [],
+   "hiddenByHeader": []
+  }
+ ],
+ "dialogs": [
+  {
+   "trigger": "Dupliquer",
+   "trapped": true,
+   "closedByEscape": true,
+   "focusReturned": true
+  },
+  {
+   "trigger": "Annuler le tournoi",
+   "trapped": true,
+   "closedByEscape": true,
+   "focusReturned": true
+  }
+ ],
+ "reflow": [
+  {
+   "screen": "connexion",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "inscription",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "mot-de-passe-oublie",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournois-publics",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "accessibilite",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "accueil",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "compte",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "jeux",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "statistiques",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "equipes",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "invitations",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournois",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "creation-tournoi",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "import-tournois",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-elimination",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-public",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-elimination",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tableau-elimination",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "match-elimination",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-double",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-double",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tableau-double",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "match-double",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-poules",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-poules",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "tournoi-suisse",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "etape-suisse",
+   "scrollWidth": 320,
+   "ok": true
+  },
+  {
+   "screen": "match-suisse",
+   "scrollWidth": 320,
+   "ok": true
+  }
+ ],
+ "skipLink": "contenu",
+ "routeFocus": "contenu"
+}

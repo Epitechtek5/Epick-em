@@ -105,7 +105,7 @@ export function MatchCard({
       aria-labelledby={`match-${match.id}`}
       className={cn(
         'grid content-start gap-3 rounded-xl bg-card p-3 shadow-sm ring-1 ring-foreground/10 sm:p-4',
-        match.status === 'cancelled' && 'opacity-80',
+        match.status === 'cancelled' && 'border border-dashed',
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">

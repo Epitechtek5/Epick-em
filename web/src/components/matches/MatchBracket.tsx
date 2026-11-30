@@ -141,7 +141,7 @@ export function MatchBracket({ step, matches, display }: { step: Step; matches: 
         role="region"
         tabIndex={0}
         aria-label={t('matches.bracketCanvas')}
-        className="max-h-[75vh] overflow-auto rounded-xl bg-background/60 ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/20"
+        className="relative max-h-[75vh] overflow-auto rounded-xl bg-background/60 ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/20"
       >
         <div style={{ width: layout.width * zoom, height: layout.height * zoom }}>
           <div
@@ -188,54 +188,57 @@ export function MatchBracket({ step, matches, display }: { step: Step; matches: 
                 <Link
                   key={match.id}
                   to={display.matchPath(match)}
-                  aria-label={describe(match)}
                   className={cn(
                     'absolute grid content-start gap-1 rounded-xl bg-card p-2 text-sm shadow-sm ring-1 ring-foreground/15 outline-none hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring',
                     match.status === 'ongoing' && 'ring-2 ring-violet-500/60',
-                    match.status === 'cancelled' && 'opacity-75',
+                    match.status === 'cancelled' && 'border border-dashed',
                   )}
                   style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                 >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-1.5 font-semibold">
-                      {t('matches.number', { number: display.numbers.get(match.id) ?? 0 })}
-                      {isFinalReset(match) ? (
-                        <span className="rounded bg-amber-100 px-1.5 text-[0.65rem] font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-100">
-                          {t('matches.reset')}
-                        </span>
-                      ) : null}
-                      {isBye(match) ? (
-                        <span className="rounded bg-sky-100 px-1.5 text-[0.65rem] font-semibold text-sky-900 dark:bg-sky-500/20 dark:text-sky-100">
-                          {t('matches.bye')}
-                        </span>
-                      ) : null}
-                      {match.best_of > 1 ? <span className="font-mono text-[0.7rem] text-muted-foreground">BO{match.best_of}</span> : null}
-                    </span>
-                    <MatchStatusBadge status={match.status} className="px-2 text-[0.7rem]" />
-                  </span>
-                  {lines.map((line, index) =>
-                    'participant' in line ? (
-                      <span
-                        key={line.participant.participant_id}
-                        className={cn('flex h-7 min-w-0 items-center gap-2 border-t pt-1', line.participant.result === 'win' && 'font-semibold')}
-                      >
-                        <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">
-                          {line.participant.rank !== null ? `#${line.participant.rank}` : ''}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{display.identity(line.participant.participant_id).name}</span>
-                        {shownScore(line.participant) !== null ? (
-                          <span className="shrink-0 font-mono text-xs tabular-nums">{shownScore(line.participant)}</span>
+                  {/* Nom accessible complet ; le visuel ci-dessous, abrégé, est masqué aux lecteurs d'écran. */}
+                  <span className="sr-only">{describe(match)}</span>
+                  <span aria-hidden="true" className="grid content-start gap-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                        {t('matches.number', { number: display.numbers.get(match.id) ?? 0 })}
+                        {isFinalReset(match) ? (
+                          <span className="rounded bg-amber-100 px-1.5 text-[0.65rem] font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-100">
+                            {t('matches.reset')}
+                          </span>
                         ) : null}
-                        {line.participant.result ? <ResultBadge result={line.participant.result} className="px-1.5 text-[0.65rem]" /> : null}
+                        {isBye(match) ? (
+                          <span className="rounded bg-sky-100 px-1.5 text-[0.65rem] font-semibold text-sky-900 dark:bg-sky-500/20 dark:text-sky-100">
+                            {t('matches.bye')}
+                          </span>
+                        ) : null}
+                        {match.best_of > 1 ? <span className="font-mono text-[0.7rem] text-muted-foreground">BO{match.best_of}</span> : null}
                       </span>
-                    ) : (
-                      <span key={`slot-${index}`} className="flex h-7 min-w-0 items-center gap-2 border-t pt-1 text-sm">
-                        <span className="w-6 shrink-0" />
-                        <SlotLabel slot={line.slot} numbers={display.numbers} />
-                      </span>
-                    ),
-                  )}
-                  {lines.length === 0 ? <span className="border-t pt-1 text-xs text-muted-foreground">{t('matches.noParticipants')}</span> : null}
+                      <MatchStatusBadge status={match.status} className="px-2 text-[0.7rem]" />
+                    </span>
+                    {lines.map((line, index) =>
+                      'participant' in line ? (
+                        <span
+                          key={line.participant.participant_id}
+                          className={cn('flex h-7 min-w-0 items-center gap-2 border-t pt-1', line.participant.result === 'win' && 'font-semibold')}
+                        >
+                          <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">
+                            {line.participant.rank !== null ? `#${line.participant.rank}` : ''}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{display.identity(line.participant.participant_id).name}</span>
+                          {shownScore(line.participant) !== null ? (
+                            <span className="shrink-0 font-mono text-xs tabular-nums">{shownScore(line.participant)}</span>
+                          ) : null}
+                          {line.participant.result ? <ResultBadge result={line.participant.result} className="px-1.5 text-[0.65rem]" /> : null}
+                        </span>
+                      ) : (
+                        <span key={`slot-${index}`} className="flex h-7 min-w-0 items-center gap-2 border-t pt-1 text-sm">
+                          <span className="w-6 shrink-0" />
+                          <SlotLabel slot={line.slot} numbers={display.numbers} />
+                        </span>
+                      ),
+                    )}
+                    {lines.length === 0 ? <span className="border-t pt-1 text-xs text-muted-foreground">{t('matches.noParticipants')}</span> : null}
+                  </span>
                 </Link>
               )
             })}
