@@ -98,9 +98,9 @@ export async function loginSecondFactor(mfaToken: string, code: string): Promise
   )
 }
 
-// POST /auth/google/authorize -> 200 { authorization_url, state } | 429 | 503.
+// POST /auth/google/authorize?client=web -> 200 { authorization_url, state } | 429 | 503.
 export function authorizeGoogle(): Promise<Authorization> {
-  return httpRequest<Authorization>('/auth/google/authorize', { method: 'POST' })
+  return httpRequest<Authorization>('/auth/google/authorize?client=web', { method: 'POST' })
 }
 
 // POST /auth/google/callback -> 200 (jetons ou défi, comme /login) | 400

@@ -1,9 +1,9 @@
 import { vi } from 'vitest'
 
-import { browser, consumeGoogle, redirectToGoogle } from './google-flow'
+import { browser, consumeGoogle, isWebCallback, redirectToGoogle } from './google-flow'
 
 const STATE = 'state-1'
-const CALLBACK = `${window.location.origin}/auth/google/callback`
+const CALLBACK = `${window.location.origin}/auth/google/web-callback`
 
 function authorization(overrides: Record<string, string> = {}, base = 'https://accounts.google.com/o/oauth2/v2/auth') {
   const params = new URLSearchParams({
@@ -56,6 +56,19 @@ describe('départ vers Google', () => {
   ])('refuse une adresse de retour étrangère : %s', (redirect_uri) => {
     expect(() => redirectToGoogle(authorization({ redirect_uri }), { accountId: null })).toThrow('oauth_configuration')
     expect(redirect).not.toHaveBeenCalled()
+  })
+})
+
+describe('adresse de retour', () => {
+  it.each([
+    ['https://epickem.app/auth/google/web-callback', true],
+    // App Link de l'application mobile : jamais en production.
+    ['https://epickem.app/auth/google/callback', false],
+    ['http://localhost:3000/auth/google/callback', true],
+    ['https://localhost.evil.example/auth/google/callback', false],
+    ['https://epickem.app/auth/google', false],
+  ])('%s : %s', (url, expected) => {
+    expect(isWebCallback(new URL(url))).toBe(expected)
   })
 })
 

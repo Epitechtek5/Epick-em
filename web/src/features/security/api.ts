@@ -24,9 +24,9 @@ export function getSecurity(signal?: AbortSignal) {
   return apiRequest<SecurityStatus>('/account/security', { signal })
 }
 
-// POST /account/google/authorize -> 200 | 401 | 403 | 429 | 503.
+// POST /account/google/authorize?client=web -> 200 | 401 | 403 | 429 | 503.
 export function authorizeGoogleLink() {
-  return apiRequest<Authorization>('/account/google/authorize', { method: 'POST' })
+  return apiRequest<Authorization>('/account/google/authorize?client=web', { method: 'POST' })
 }
 
 // POST /account/google/link -> 204 | 400 (`invalid_oauth_state`) | 401 | 409

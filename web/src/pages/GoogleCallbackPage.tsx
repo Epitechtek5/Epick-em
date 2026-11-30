@@ -10,7 +10,7 @@ import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useNoReferrer } from '@/hooks/use-no-referrer'
 import { useI18n, type MessageKey } from '@/i18n/context'
 import { useAuth } from '@/lib/auth/auth-context'
-import { consumeGoogle, GOOGLE_CALLBACK_PATH, type GoogleCallback } from '@/lib/auth/google-flow'
+import { consumeGoogle, type GoogleCallback } from '@/lib/auth/google-flow'
 
 // Retour de Google (?code=…&state=…). Rien n'est considéré comme connecté ici : le serveur
 // échange le code, et les jetons ne sont émis qu'après l'éventuel second facteur. Les
@@ -19,7 +19,7 @@ export default function GoogleCallbackPage() {
   const { t } = useI18n()
   useNoReferrer()
   const { userId, isAuthenticated, completeGoogle } = useAuth()
-  const { search } = useLocation()
+  const { search, pathname } = useLocation()
   const navigate = useNavigate()
   const started = useRef(false)
   const account = useRef(userId)
@@ -69,8 +69,8 @@ export default function GoogleCallbackPage() {
     }
 
     finish().catch((caught: unknown) => setError(securityErrorKey(caught)))
-    if (search) navigate(GOOGLE_CALLBACK_PATH, { replace: true })
-  }, [search, userId, completeGoogle, navigate])
+    if (search) navigate(pathname, { replace: true })
+  }, [search, pathname, userId, completeGoogle, navigate])
 
   async function confirmLink(code: string) {
     if (!link) return
@@ -120,9 +120,16 @@ export default function GoogleCallbackPage() {
             submittingLabel={t('security.code.verifying')}
             onSubmit={confirmLink}
           >
-            <Button type="button" variant="outline" onClick={() => navigate('/account', { replace: true })}>
-              {t('common.cancel')}
-            </Button>
+            {(submitting) => (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitting}
+                onClick={() => navigate('/account', { replace: true })}
+              >
+                {t('common.cancel')}
+              </Button>
+            )}
           </SecondFactorForm>
         ) : (
           <p role="status" aria-busy="true" className="text-sm text-muted-foreground">

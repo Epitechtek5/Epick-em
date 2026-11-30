@@ -12,7 +12,7 @@ const PROFILE = { id: ME.id, username: 'alice', role: 'user', email: 'a@example.
 const CODES = ['aaaa-bbbb-cccc', 'dddd-eeee-ffff']
 const VALID = '123456'
 
-function open(security: Partial<SecurityStatus> = {}, overrides: Record<string, () => Response> = {}) {
+function open(security: Partial<SecurityStatus> = {}, overrides: Record<string, () => Response | Promise<Response>> = {}) {
   const state = { security: { ...SECURITY, ...security }, calls: [] as { path: string; body: { code?: string } | undefined }[] }
   routeFetch((path, init) => {
     const body = init.body ? JSON.parse(String(init.body)) : undefined
@@ -123,6 +123,32 @@ describe('Mon compte : double authentification', () => {
     expect(tokenStore.get()).toBeNull()
   })
 
+  it.each([
+    ['Désactiver la double authentification', '/2fa/disable', { two_factor_enabled: true }],
+    ['Dissocier Google', '/account/google/unlink', { google_linked: true }],
+  ])('%s : la boîte ne se ferme pas pendant la requête', async (label, path, security) => {
+    let answer: (response: Response) => void = () => {}
+    const { user } = open(security, { [path]: () => new Promise<Response>((resolve) => (answer = resolve)) })
+
+    await user.click(await screen.findByRole('button', { name: label }))
+    const dialog = await screen.findByRole('alertdialog')
+    const field = within(dialog).queryByLabelText('Code de vérification')
+    if (field) await user.type(field, VALID)
+    await user.click(within(dialog).getByRole('button', { name: label }))
+
+    expect(await within(dialog).findByRole('button', { name: 'Vérification…' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Annuler' })).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+    // Refus : la boîte redevient fermable.
+    answer(jsonResponse(429, { error: 'too_many_attempts' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Trop de tentatives')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(tokenStore.get()).not.toBeNull()
+  })
+
   it('authentification trop ancienne : demande une reconnexion', async () => {
     const { user } = open({}, { '/2fa/setup': () => jsonResponse(403, { error: 'reauthentication_required' }) })
 
@@ -138,10 +164,10 @@ describe('Mon compte : Google', () => {
     const params = new URLSearchParams({
       state: 's',
       code_challenge_method: 'S256',
-      redirect_uri: `${window.location.origin}/auth/google/callback`,
+      redirect_uri: `${window.location.origin}/auth/google/web-callback`,
     })
     const { user } = open({}, {
-      '/account/google/authorize': () =>
+      '/account/google/authorize?client=web': () =>
         jsonResponse(200, { authorization_url: `https://accounts.google.com/o/oauth2/v2/auth?${params}`, state: 's' }),
     })
 

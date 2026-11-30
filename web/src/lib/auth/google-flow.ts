@@ -4,7 +4,20 @@ import { safePath } from './safe-path'
 // restent côté serveur ; seul de quoi reconnaître le retour est gardé, dans sessionStorage
 // (propre à l'onglet, conservé pendant la redirection). Aucun jeton n'y est écrit.
 const STORAGE_KEY = 'epickem.oauth'
-export const GOOGLE_CALLBACK_PATH = '/auth/google/callback'
+// Retour propre au web : /auth/google/callback est un App Link de l'application mobile, qui
+// s'ouvrirait au milieu du parcours sans connaître la demande de cet onglet. Ce chemin commun
+// n'est accepté qu'en local, où aucune application n'est associée au domaine.
+export const GOOGLE_CALLBACK_PATH = '/auth/google/web-callback'
+export const GOOGLE_SHARED_CALLBACK_PATH = '/auth/google/callback'
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+
+export function isWebCallback(url: URL): boolean {
+  return (
+    url.pathname === GOOGLE_CALLBACK_PATH ||
+    (url.pathname === GOOGLE_SHARED_CALLBACK_PATH && LOCAL_HOSTS.includes(url.hostname))
+  )
+}
+
 // Durée de validité du `state` côté serveur.
 const STATE_TTL_MS = 10 * 60 * 1000
 
@@ -75,7 +88,7 @@ export function redirectToGoogle(
   // Un retour vers une autre origine ne retrouverait pas la demande en cours.
   if (
     callback.origin !== window.location.origin ||
-    callback.pathname !== GOOGLE_CALLBACK_PATH ||
+    !isWebCallback(callback) ||
     callback.search ||
     callback.hash
   ) {

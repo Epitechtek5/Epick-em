@@ -311,9 +311,11 @@ function TotpEnrollment({ onEnabled }: { onEnabled: (codes: string[]) => void })
         allowRecovery={false}
         onSubmit={async (code) => onEnabled(await enableTotp(code))}
       >
-        <Button type="button" variant="outline" onClick={() => setSetup(null)}>
-          {t('common.cancel')}
-        </Button>
+        {(submitting) => (
+          <Button type="button" variant="outline" disabled={submitting} onClick={() => setSetup(null)}>
+            {t('common.cancel')}
+          </Button>
+        )}
       </SecondFactorForm>
     </div>
   )

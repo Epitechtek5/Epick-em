@@ -29,7 +29,7 @@ use crate::auth::{
     hash_token, issue_tokens, new_token, now_secs, username_error,
 };
 use crate::error::{ApiError, ErrorResponse};
-use crate::google::{GoogleAuth, Identity, OidcError};
+use crate::google::{GoogleAuth, Identity, OidcError, WEB_STATE_PREFIX};
 use crate::password_reset::normalize_email;
 use crate::store::{GOOGLE, OAuthPurpose, OAuthState, StoreError, Unlink, UserRecord};
 use crate::totp::{self, TotpKey};
@@ -37,7 +37,7 @@ use actix_web::{HttpRequest, HttpResponse, get, post, web};
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 use std::time::Duration;
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
 
@@ -67,6 +67,26 @@ pub fn routes(cfg: &mut ServiceConfig) {
         .service(enable_totp)
         .service(disable_totp)
         .service(regenerate_recovery_codes);
+}
+
+/// Client qui lance une demande Google.
+#[derive(Clone, Copy, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+enum OAuthClient {
+    /// Application mobile : retour sur `GOOGLE_REDIRECT_URI`.
+    #[default]
+    Mobile,
+    /// Front web : retour sur `GOOGLE_WEB_REDIRECT_URI` si elle est configurée.
+    Web,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct AuthorizeQuery {
+    /// Client à qui Google renvoie le code (`mobile` par défaut).
+    #[serde(default)]
+    #[param(inline)]
+    client: OAuthClient,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -226,9 +246,14 @@ async fn authorization(
     state: &AppState,
     purpose: OAuthPurpose,
     user_id: Option<Uuid>,
+    client: OAuthClient,
 ) -> Result<AuthorizationResponse, ApiError> {
     let google = google(state)?;
-    let (oauth_state, nonce, code_verifier) = (new_token(), new_token(), new_token());
+    let (token, nonce, code_verifier) = (new_token(), new_token(), new_token());
+    let oauth_state = match client {
+        OAuthClient::Mobile => token,
+        OAuthClient::Web => format!("{WEB_STATE_PREFIX}{token}"),
+    };
     state
         .store
         .save_oauth_state(
@@ -266,7 +291,7 @@ async fn complete(
         .filter(|saved| saved.purpose == purpose && saved.user_id == user_id)
         .ok_or(ApiError::InvalidOAuthState)?;
     google
-        .authenticate(code, &saved.code_verifier, &saved.nonce)
+        .authenticate(code, oauth_state, &saved.code_verifier, &saved.nonce)
         .await
         .map_err(oidc_error)
 }
@@ -324,6 +349,7 @@ async fn create_google_user(
     post,
     path = "/auth/google/authorize",
     tag = "auth",
+    params(AuthorizeQuery),
     responses(
         (status = 200, description = "URL d'autorisation Google", body = AuthorizationResponse),
         (status = 429, description = "Trop de demandes", body = ErrorResponse),
@@ -334,10 +360,11 @@ async fn create_google_user(
 async fn google_authorize(
     state: web::Data<AppState>,
     http: HttpRequest,
+    query: web::Query<AuthorizeQuery>,
 ) -> Result<HttpResponse, ApiError> {
     google(&state)?;
     limit_peer(&state, &http, "authorize").await?;
-    let response = authorization(&state, OAuthPurpose::Login, None).await?;
+    let response = authorization(&state, OAuthPurpose::Login, None, query.client).await?;
     Ok(HttpResponse::Ok().json(response))
 }
 
@@ -549,6 +576,7 @@ async fn account_security(
     post,
     path = "/account/google/authorize",
     tag = "auth",
+    params(AuthorizeQuery),
     security(("bearer" = [])),
     responses(
         (status = 200, description = "URL d'autorisation Google", body = AuthorizationResponse),
@@ -562,12 +590,14 @@ async fn account_security(
 async fn link_authorize(
     state: web::Data<AppState>,
     http: HttpRequest,
+    query: web::Query<AuthorizeQuery>,
     claims: web::ReqData<Claims>,
 ) -> Result<HttpResponse, ApiError> {
     google(&state)?;
     require_recent(&claims)?;
     limit_link(&state, &http, claims.sub, "authorize").await?;
-    let response = authorization(&state, OAuthPurpose::Link, Some(claims.sub)).await?;
+    let response =
+        authorization(&state, OAuthPurpose::Link, Some(claims.sub), query.client).await?;
     Ok(HttpResponse::Ok().json(response))
 }
 

@@ -26,7 +26,8 @@ interface SecurityActionDialogProps {
 }
 
 // Confirmation d'un changement de sécurité, avec le second facteur quand il est actif. La
-// boîte reste ouverte tant que le serveur refuse le code.
+// boîte reste ouverte tant que le serveur refuse le code, et ne peut pas être fermée (Annuler,
+// Échap) pendant la requête : l'action ne serait pas annulée pour autant.
 export function SecurityActionDialog({
   label,
   title,
@@ -38,10 +39,11 @@ export function SecurityActionDialog({
 }: SecurityActionDialogProps) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const confirmed = useRef(false)
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={(next) => (submitting ? undefined : setOpen(next))}>
       <Button
         type="button"
         variant={variant}
@@ -68,13 +70,14 @@ export function SecurityActionDialog({
           submittingLabel={t('security.code.verifying')}
           codeRequired={codeRequired}
           variant={variant === 'destructive' ? 'destructive' : 'default'}
+          onSubmittingChange={setSubmitting}
           onSubmit={async (code) => {
             await onConfirm(code)
             confirmed.current = true
             setOpen(false)
           }}
         >
-          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogCancel disabled={submitting}>{t('common.cancel')}</AlertDialogCancel>
         </SecondFactorForm>
       </AlertDialogContent>
     </AlertDialog>

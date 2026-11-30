@@ -5,6 +5,7 @@ import { GuestRoute } from '@/components/auth/GuestRoute'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { TournamentManagerRoute } from '@/components/auth/TournamentManagerRoute'
 import { AppShell } from '@/components/layout/AppShell'
+import { GOOGLE_CALLBACK_PATH, GOOGLE_SHARED_CALLBACK_PATH } from '@/lib/auth/google-flow'
 import AccountPage from '@/pages/AccountPage'
 import EnrollEmailPage from '@/pages/EnrollEmailPage'
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
@@ -56,7 +57,8 @@ export default function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         {/* Retour de Google : connexion (visiteur) ou liaison (connecté). */}
-        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+        <Route path={GOOGLE_CALLBACK_PATH} element={<GoogleCallbackPage />} />
+        <Route path={GOOGLE_SHARED_CALLBACK_PATH} element={<GoogleCallbackPage />} />
         <Route path="/invite/:token" element={<InvitationPage />} />
         <Route path="/invitations/:id" element={<InvitationPage />} />
         {/* Pages publiques : lecture seule, sans connexion ; le serveur masque les tournois sur invitation. */}

@@ -17,7 +17,7 @@ const AUTHORIZATION = {
   authorization_url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     state: STATE,
     code_challenge_method: 'S256',
-    redirect_uri: `${window.location.origin}/auth/google/callback`,
+    redirect_uri: `${window.location.origin}/auth/google/web-callback`,
   })}`,
   state: STATE,
 }
@@ -33,7 +33,7 @@ function pending(accountId: string | null = null, from = '/app') {
   )
 }
 
-const back = (search = `?code=abc&state=${STATE}`) => renderApp(`/auth/google/callback${search}`)
+const back = (search = `?code=abc&state=${STATE}`) => renderApp(`/auth/google/web-callback${search}`)
 
 function serve(routes: Record<string, (body: never) => Response>) {
   const calls: { path: string; body: unknown }[] = []
@@ -54,7 +54,7 @@ afterEach(() => {
 describe('Continuer avec Google', () => {
   it.each(['/login', '/register'])('%s : redirige vers Google', async (route) => {
     const redirect = vi.spyOn(browser, 'redirect').mockImplementation(() => {})
-    serve({ '/auth/google/authorize': () => jsonResponse(200, AUTHORIZATION) })
+    serve({ '/auth/google/authorize?client=web': () => jsonResponse(200, AUTHORIZATION) })
     const user = userEvent.setup()
     renderApp(route)
 
@@ -65,7 +65,7 @@ describe('Continuer avec Google', () => {
   })
 
   it('explique que Google n’est pas configuré', async () => {
-    serve({ '/auth/google/authorize': () => jsonResponse(503, { error: 'not_configured' }) })
+    serve({ '/auth/google/authorize?client=web': () => jsonResponse(503, { error: 'not_configured' }) })
     const user = userEvent.setup()
     renderApp('/login')
 
@@ -100,7 +100,7 @@ describe('retour de Google : connexion', () => {
     render(
       <StrictMode>
         <I18nProvider>
-          <MemoryRouter initialEntries={[`/auth/google/callback?code=abc&state=${STATE}`]}>
+          <MemoryRouter initialEntries={[`/auth/google/web-callback?code=abc&state=${STATE}`]}>
             <AuthProvider>
               <App />
               <Url />
@@ -112,7 +112,7 @@ describe('retour de Google : connexion', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Google est indisponible')
     expect(server.of('/auth/google/callback')).toHaveLength(1)
-    expect(screen.getByLabelText('url')).toHaveTextContent(/^\/auth\/google\/callback$/)
+    expect(screen.getByLabelText('url')).toHaveTextContent(/^\/auth\/google\/web-callback$/)
   })
 
   it('double authentification : aucun jeton avant le code', async () => {

@@ -13,8 +13,9 @@ interface SecondFactorFormProps {
   // Sans code : simple confirmation (compte sans double authentification).
   codeRequired?: boolean
   variant?: 'default' | 'destructive'
-  // Boutons supplémentaires (annuler).
-  children?: ReactNode
+  // Boutons supplémentaires (annuler) ; une fonction reçoit l'état d'envoi.
+  children?: ReactNode | ((submitting: boolean) => ReactNode)
+  onSubmittingChange?: (submitting: boolean) => void
   onSubmit: (code: string) => Promise<void>
 }
 
@@ -27,6 +28,7 @@ export function SecondFactorForm({
   codeRequired = true,
   variant = 'default',
   children,
+  onSubmittingChange,
   onSubmit,
 }: SecondFactorFormProps) {
   const { t } = useI18n()
@@ -65,6 +67,7 @@ export function SecondFactorForm({
     }
     setFieldError(null)
     setSubmitting(true)
+    onSubmittingChange?.(true)
     try {
       await onSubmit(code.trim())
     } catch (error) {
@@ -78,6 +81,7 @@ export function SecondFactorForm({
         setFormError(key)
       }
     } finally {
+      onSubmittingChange?.(false)
       if (mounted.current) setSubmitting(false)
     }
   }
@@ -135,7 +139,7 @@ export function SecondFactorForm({
         </div>
       ) : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {children}
+        {typeof children === 'function' ? children(submitting) : children}
         <Button type="submit" variant={variant} disabled={submitting}>
           {submitting ? submittingLabel : submitLabel}
         </Button>
