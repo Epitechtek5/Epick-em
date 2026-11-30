@@ -3,6 +3,7 @@ import { GridViewIcon, RefreshIcon } from '@hugeicons/core-free-icons'
 import { StateMessage } from '@/components/games/StateMessage'
 import { Avatar, EmptyState, SectionCard } from '@/components/tournaments/ui'
 import { Button } from '@/components/ui/button'
+import { useTournamentSource } from '@/features/external/source-context'
 import { getStepRanking } from '@/features/steps/api'
 import { stepErrorKey } from '@/features/steps/errors'
 import type { Step } from '@/features/steps/types'
@@ -22,6 +23,8 @@ import { StepParticipantBadge } from './StepBadges'
 // `version` change après un lancement ou une clôture pour forcer la relecture.
 export function StepGroups({ tournament, step, version }: { tournament: Tournament; step: Step; version: number }) {
   const { t, lang } = useI18n()
+  // Tournoi importé : le serveur n'a pas de points à montrer (seulement les places de la source).
+  const { source } = useTournamentSource()
   const ranking = useAsyncResource(
     (signal) => getStepRanking(tournament.id, step.id, signal),
     [tournament.id, step.id, step.status, version],
@@ -51,6 +54,7 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
       ? (known?.teams.get(participant.tournament_team_id) ?? t('tournaments.participants.unknownTeam'))
       : undefined
     if (tournament.participant_type === 'team' && teamName) return { name: teamName }
+    if (participant.display_name) return { name: participant.display_name }
     if (participant.user_id) return { name: names[participant.user_id] ?? t('teams.unknownUser'), detail: teamName }
     return { name: teamName ?? t('steps.groups.unknownParticipant') }
   }
@@ -65,7 +69,7 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
       id="step-groups-title"
       icon={GridViewIcon}
       title={t('steps.groups.title')}
-      subtitle={t('steps.groups.hint')}
+      subtitle={t(source ? 'external.competition.groupsHint' : 'steps.groups.hint')}
       actions={
         <Button variant="outline" size="sm" onClick={refresh}>
           <Icon icon={RefreshIcon} />
@@ -102,7 +106,7 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
 
       {hasGroups ? (
         <>
-          <p className="text-sm text-muted-foreground">{t('steps.groups.legend')}</p>
+          {source ? null : <p className="text-sm text-muted-foreground">{t('steps.groups.legend')}</p>}
           <div className="grid gap-4 lg:grid-cols-2">
             {groups.map((group) => (
               <section
@@ -124,8 +128,11 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
                     <thead>
                       <tr className="border-b bg-muted/60">
                         <th scope="col" className="px-3 py-2 font-medium">{t('steps.groups.rank')}</th>
+                        {group.participants.some((row) => row.seed != null) ? (
+                          <th scope="col" className="px-3 py-2 font-medium">{t('steps.groups.seed')}</th>
+                        ) : null}
                         <th scope="col" className="px-3 py-2 font-medium">{t('steps.groups.participant')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-medium">{t('steps.groups.points')}</th>
+                        {source ? null : <th scope="col" className="px-3 py-2 text-right font-medium">{t('steps.groups.points')}</th>}
                         <th scope="col" className="px-3 py-2 font-medium">{t('steps.groups.status')}</th>
                       </tr>
                     </thead>
@@ -140,6 +147,9 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
                             <td className="px-3 py-2">
                               <span className="inline-grid size-7 place-items-center rounded-full font-mono text-xs font-bold">{row.rank}</span>
                             </td>
+                            {group.participants.some((other) => other.seed != null) ? (
+                              <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{row.seed != null ? `#${row.seed}` : '–'}</td>
+                            ) : null}
                             <th scope="row" className="px-3 py-2 font-medium">
                               <span className="flex min-w-0 items-center gap-2">
                                 <Avatar name={who.name} className="size-7" />
@@ -149,7 +159,9 @@ export function StepGroups({ tournament, step, version }: { tournament: Tourname
                                 </span>
                               </span>
                             </th>
-                            <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">{formatPoints(lang, row.points)}</td>
+                            {source ? null : (
+                              <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">{formatPoints(lang, row.points)}</td>
+                            )}
                             <td className="px-3 py-2">
                               <StepParticipantBadge status={row.status} />
                             </td>

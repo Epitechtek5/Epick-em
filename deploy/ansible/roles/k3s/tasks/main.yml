@@ -1,4 +1,21 @@
 # Nœud unique. Réinstalle seulement si la version épinglée change.
+# metrics-server est désactivé (≈ 100 Mo de RAM, inutile : pas d'HPA).
+# Le certificat de l'API Kubernetes doit couvrir l'adresse utilisée par le kubeconfig du CD
+# (l'hôte de l'inventaire et, au besoin, `k3s_tls_sans`) : sans cela, `kubectl`/`helm` depuis
+# GitHub Actions échouent sur la vérification TLS.
+- name: Dossier de configuration de k3s
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: Configuration de k3s (SAN du certificat de l'API)
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/config.yaml
+    content: "{{ {'tls-san': ([inventory_hostname] + k3s_tls_sans) | unique, 'disable': k3s_disabled_components} | to_nice_yaml }}"
+    mode: "0600"
+  notify: Redémarrer k3s
+
 - name: Version de k3s installée
   ansible.builtin.command: k3s --version
   register: k3s_installed

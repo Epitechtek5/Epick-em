@@ -3,7 +3,9 @@ import { Link } from 'react-router'
 
 import { Avatar } from '@/components/tournaments/ui'
 import { Icon } from '@/components/ui/icon'
-import { orderedParticipants, type Slot } from '@/features/matches/organize'
+import { useTournamentSource } from '@/features/external/source-context'
+import { sourceScore } from '@/features/external/format'
+import { isBye, isFinalReset, orderedParticipants, type Slot } from '@/features/matches/organize'
 import type { Match, MatchParticipant } from '@/features/matches/types'
 import { formatDateTime, formatPoints } from '@/features/tournaments/format'
 import type { Identity } from '@/hooks/use-participant-identities'
@@ -25,7 +27,9 @@ export function SlotLabel({ slot, numbers }: { slot: Slot; numbers: Map<string, 
     <span className="truncate text-muted-foreground italic">
       {slot.kind === 'winnerOf'
         ? t('matches.winnerOf', { number: numbers.get(slot.match.id) ?? '?' })
-        : t('matches.toBeDetermined')}
+        : slot.kind === 'loserOf'
+          ? t('matches.loserOf', { number: numbers.get(slot.match.id) ?? '?' })
+          : t('matches.toBeDetermined')}
     </span>
   )
 }
@@ -33,7 +37,10 @@ export function SlotLabel({ slot, numbers }: { slot: Slot; numbers: Map<string, 
 // Ligne d'un participant : rang du match, nom, points et résultat renvoyés par le serveur.
 export function ParticipantLine({ participant, identity, compact = false }: { participant: MatchParticipant; identity: Identity; compact?: boolean }) {
   const { t, lang } = useI18n()
-  const scored = participant.rank !== null || participant.result !== null || participant.points !== 0
+  // Tournoi importé : le score de la source (les points du serveur n'en sont pas un).
+  const { source } = useTournamentSource()
+  const score = source ? sourceScore(participant) : null
+  const scored = source ? score !== null : participant.rank !== null || participant.result !== null || participant.points !== 0
   return (
     <li className={cn('flex min-w-0 items-center gap-2', participant.result === 'win' && 'font-semibold')}>
       <span className="w-7 shrink-0 text-center font-mono text-xs text-muted-foreground">
@@ -52,9 +59,18 @@ export function ParticipantLine({ participant, identity, compact = false }: { pa
       </span>
       {scored ? (
         <span className="shrink-0 font-mono text-xs tabular-nums">
-          {formatPoints(lang, participant.points)}
-          <span className="sr-only"> {t('matches.pointsUnit')}</span>
-          <span aria-hidden="true"> {t('matches.pointsShort')}</span>
+          {source ? (
+            <>
+              <span className="sr-only">{t('external.competition.score')} </span>
+              {formatPoints(lang, score ?? 0)}
+            </>
+          ) : (
+            <>
+              {formatPoints(lang, participant.points)}
+              <span className="sr-only"> {t('matches.pointsUnit')}</span>
+              <span aria-hidden="true"> {t('matches.pointsShort')}</span>
+            </>
+          )}
         </span>
       ) : null}
       {participant.result ? <ResultBadge result={participant.result} className="shrink-0" /> : null}
@@ -83,6 +99,7 @@ export function MatchCard({
   const number = display.numbers.get(match.id) ?? 0
   const group = match.group_id ? display.groupIndexes?.get(match.group_id) : undefined
   const next = match.next_match_id ? display.numbers.get(match.next_match_id) : undefined
+  const loserNext = match.loser_next_match_id ? display.numbers.get(match.loser_next_match_id) : undefined
   return (
     <article
       aria-labelledby={`match-${match.id}`}
@@ -107,7 +124,7 @@ export function MatchCard({
         {match.scheduled_at ? (
           <span className="inline-flex items-center gap-1">
             <Icon icon={Calendar03Icon} size={14} />
-            <span className="sr-only">{t('matches.scheduledAt')} : </span>
+            <span className="sr-only">{t('matches.scheduledAt')}{t('common.colon')} </span>
             <time dateTime={match.scheduled_at}>{formatDateTime(lang, match.scheduled_at)}</time>
           </span>
         ) : null}
@@ -128,6 +145,9 @@ export function MatchCard({
         </ul>
       )}
       {next !== undefined ? <p className="text-xs text-muted-foreground">{t('matches.winnerGoesTo', { number: next })}</p> : null}
+      {loserNext !== undefined ? <p className="text-xs text-muted-foreground">{t('matches.loserGoesTo', { number: loserNext })}</p> : null}
+      {isFinalReset(match) ? <p className="text-xs text-muted-foreground">{t('matches.resetHint')}</p> : null}
+      {isBye(match) ? <p className="text-xs text-muted-foreground">{t('matches.byeHint')}</p> : null}
     </article>
   )
 }

@@ -8,7 +8,8 @@
   loop: "{{ epickem_environments }}"
   loop_control: { label: "{{ item.namespace }}" }
   register: namespaces
-  changed_when: "'unchanged' not in namespaces.stdout"
+  # `apply` d'un manifeste généré par --dry-run répond toujours « configured » : seule la création compte.
+  changed_when: "'created' in namespaces.stdout"
 
 - name: Secrets applicatifs (depuis le vault)
   when: item.secrets | length > 0
@@ -23,7 +24,7 @@
   loop_control: { label: "{{ item.namespace }}/{{ item.secret_name }}" }
   no_log: true
   register: app_secrets
-  changed_when: "'unchanged' not in app_secrets.stdout"
+  changed_when: "'created' in app_secrets.stdout"
 
 - name: Déploiement manuel du chart (seulement avec -e epickem_deploy_tag=<sha> -e epickem_deploy_env=<nom>)
   when: epickem_deploy_tag | length > 0

@@ -3,15 +3,21 @@
 
 use api_public::step_io::StoreSteps;
 use api_public::store::{
-    AuthStore, Bracket, GameFinish, GameImport, GameInput, GameScores, GameUpdate, GeneratedMatch,
-    Generation, MatchFinish, MatchInput, MatchResult, MatchScore, MatchStatus, MatchType,
-    MatchUpdate, MemberImport, ParticipantImport, ParticipantInput, ParticipantStatus,
-    ParticipantType, PgStore, Placement, Role, ScoringMode, ScoringRuleDefinition,
+    AuthStore, Bracket, Entrant, EntryPlan, GameFinish, GameImport, GameInput, GameScores,
+    GameUpdate, GeneratedMatch, Generation, ImportPlan, InvitationAction, InvitationEventKind,
+    InvitationFilter, InvitationInput, InvitationStatus, InvitationType, MatchFinish, MatchInput,
+    MatchPlan, MatchResult, MatchScore, MatchStatus, MatchType, MatchUpdate, MemberImport,
+    MemberPlan, ParticipantImport, ParticipantInput, ParticipantPlan, ParticipantStatus,
+    ParticipantType, PgStore, Placement, Role, RoleAuditAction, ScoringMode, ScoringRuleDefinition,
     ScoringRuleImport, ScoringRuleInput, StatInput, StatOption, StatScope, StatType, StatUpdate,
     StepClosing, StepDefinition, StepFormat, StepInput, StepOutcome, StepParticipantStatus,
-    StepStart, StepStatus, StoreError, TeamImport, TeamInput, TeamRole, TeamScoringMode,
-    TeamUpdate, TournamentImport, TournamentInput, TournamentStatus, TournamentTeamInput,
-    TournamentUpdate, UserUpdate,
+    StepPlan, StepStart, StepStatus, StoreError, TeamImport, TeamInput, TeamRole, TeamScoringMode,
+    TeamUpdate, TournamentImport, TournamentInput, TournamentPlan, TournamentRole,
+    TournamentSettings, TournamentSettingsUpdate, TournamentStatus, TournamentTeamInput,
+    TournamentUpdate, UserUpdate, Visibility, no_responses,
+};
+use api_public::store::{
+    Category, Channel, Language, Platform, Theme, UserSettings, UserSettingsUpdate,
 };
 use api_public::tournament_io::{FileScope, TournamentChild};
 use infra::{CachedDb, MemoryCache};
@@ -611,8 +617,8 @@ async fn insert_tournament(game_id: Uuid) -> Uuid {
     let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = sqlx::PgPool::connect(&url).await.unwrap();
     sqlx::query_scalar(
-        "INSERT INTO tournaments (game_id, name, start_date, end_date, participant_type, team_size, max_participants) \
-         VALUES ($1, $2, now(), now() + interval '1 day', 'team', 5, 8) RETURNING id",
+        "INSERT INTO tournaments (game_id, name, start_date, end_date, participant_type, team_min_starters, team_max_starters, max_participants) \
+         VALUES ($1, $2, now(), now() + interval '1 day', 'team', 5, 5, 8) RETURNING id",
     )
     .bind(game_id)
     .bind(unique("Tournoi"))
@@ -1038,10 +1044,12 @@ fn tournament_input(game_id: Uuid) -> TournamentInput {
         registration_open_at: Some("2026-11-01T00:00:00.000000Z".into()),
         registration_close_at: None,
         participant_type: ParticipantType::Solo,
-        team_size: None,
         max_participants: 2,
         team_scoring_mode: TeamScoringMode::TopN,
         team_scoring_n: Some(2),
+        settings: TournamentSettings::solo(),
+        owner_id: None,
+        is_template: false,
     }
 }
 
@@ -1097,13 +1105,19 @@ async fn tournaments_round_trip_and_update_partially() {
         .unwrap();
     assert_eq!(started.status, TournamentStatus::Registration);
     let listed = store
-        .list_tournaments(Some(game_id), Some(TournamentStatus::Registration), 10, 0)
+        .list_tournaments(
+            Some(game_id),
+            Some(TournamentStatus::Registration),
+            false,
+            10,
+            0,
+        )
         .await
         .unwrap();
     assert_eq!(listed.len(), 1);
     assert!(
         store
-            .list_tournaments(Some(game_id), Some(TournamentStatus::Draft), 10, 0)
+            .list_tournaments(Some(game_id), Some(TournamentStatus::Draft), false, 10, 0)
             .await
             .unwrap()
             .is_empty()
@@ -1111,7 +1125,7 @@ async fn tournaments_round_trip_and_update_partially() {
 
     // Les contraintes de la base refusent un tournoi incohérent.
     let mut bad = tournament_input(game_id);
-    bad.team_size = Some(3);
+    bad.settings.team_max_starters = Some(3);
     assert!(store.create_tournament(bad).await.is_err());
 
     assert!(store.delete_tournament(created.id).await.unwrap());
@@ -1260,6 +1274,7 @@ async fn participants_are_unique_and_capped_by_max_participants() {
         tournament_id: tournament.id,
         user_id: Some(user_id),
         tournament_team_id: None,
+        responses: no_responses(),
     };
 
     let first = store.add_participant(solo(alice)).await.unwrap().unwrap();
@@ -1279,6 +1294,7 @@ async fn participants_are_unique_and_capped_by_max_participants() {
                 tournament_id: Uuid::new_v4(),
                 user_id: Some(carol),
                 tournament_team_id: None,
+                responses: no_responses(),
             })
             .await
             .unwrap()
@@ -1291,7 +1307,7 @@ async fn participants_are_unique_and_capped_by_max_participants() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(withdrawn.status, ParticipantStatus::Withdrawn);
+    assert_eq!(withdrawn.participant.status, ParticipantStatus::Withdrawn);
     store.add_participant(solo(carol)).await.unwrap().unwrap();
     let listed = store.list_participants(tournament.id, 10, 0).await.unwrap();
     assert_eq!(listed.len(), 3);
@@ -1308,8 +1324,8 @@ async fn participants_are_unique_and_capped_by_max_participants() {
             .is_empty()
     );
 
-    assert!(store.delete_participant(first.id).await.unwrap());
-    assert!(!store.delete_participant(first.id).await.unwrap());
+    assert!(store.delete_participant(first.id).await.unwrap().is_some());
+    assert!(store.delete_participant(first.id).await.unwrap().is_none());
     assert!(
         store
             .set_participant_status(first.id, ParticipantStatus::CheckedIn)
@@ -1341,6 +1357,7 @@ async fn participants_are_unique_and_capped_by_max_participants() {
                 tournament_id: team_tournament.id,
                 user_id: Some(user_id),
                 tournament_team_id: Some(team.id),
+                responses: no_responses(),
             })
             .await
             .unwrap()
@@ -1353,6 +1370,7 @@ async fn participants_are_unique_and_capped_by_max_participants() {
                 tournament_id: tournament.id,
                 user_id: Some(carol),
                 tournament_team_id: Some(team.id),
+                responses: no_responses(),
             })
             .await
             .is_err()
@@ -1469,7 +1487,7 @@ async fn tournaments_are_unique_per_game_and_upserted_by_name() {
 
     // Un lot en échec n'écrit rien : la statistique n'est pas liée à l'autre jeu.
     let before = store
-        .list_tournaments(Some(game_id), None, 100, 0)
+        .list_tournaments(Some(game_id), None, false, 100, 0)
         .await
         .unwrap()
         .len();
@@ -1490,7 +1508,7 @@ async fn tournaments_are_unique_per_game_and_upserted_by_name() {
     assert!(stray.is_err());
     assert_eq!(
         store
-            .list_tournaments(Some(game_id), None, 100, 0)
+            .list_tournaments(Some(game_id), None, false, 100, 0)
             .await
             .unwrap()
             .len(),
@@ -1501,6 +1519,7 @@ async fn tournaments_are_unique_per_game_and_upserted_by_name() {
     let participant = |user_id: Uuid, status: ParticipantStatus| ParticipantImport {
         user_id: Some(user_id),
         tournament_team_id: None,
+        responses: no_responses(),
         status,
         registered_at: Some("2026-11-02T08:00:00.000000Z".into()),
     };
@@ -1509,6 +1528,7 @@ async fn tournaments_are_unique_per_game_and_upserted_by_name() {
             tournament_id: first.id,
             user_id: Some(alice),
             tournament_team_id: None,
+            responses: no_responses(),
         })
         .await
         .unwrap();
@@ -1581,6 +1601,7 @@ async fn step_tables_enforce_their_constraints() {
             tournament_id: first.id,
             user_id: Some(alice),
             tournament_team_id: None,
+            responses: no_responses(),
         })
         .await
         .unwrap()
@@ -1715,6 +1736,7 @@ async fn steps_start_close_and_open_the_next_one_atomically() {
                 tournament_id: tournament.id,
                 user_id: Some(user_id),
                 tournament_team_id: None,
+                responses: no_responses(),
             })
             .await
             .unwrap();
@@ -1845,6 +1867,7 @@ async fn steps_start_close_and_open_the_next_one_atomically() {
     assert!(
         store
             .close_step(StepClosing {
+                expected_competition_revision: None,
                 step_id: first.id,
                 outcomes: outcomes.clone(),
                 next: Some(StepStart {
@@ -1864,6 +1887,7 @@ async fn steps_start_close_and_open_the_next_one_atomically() {
 
     let finished = store
         .close_step(StepClosing {
+            expected_competition_revision: None,
             step_id: first.id,
             outcomes,
             next: Some(StepStart {
@@ -1896,6 +1920,7 @@ async fn steps_start_close_and_open_the_next_one_atomically() {
     assert!(matches!(
         store
             .close_step(StepClosing {
+                expected_competition_revision: None,
                 step_id: first.id,
                 outcomes: vec![],
                 next: None,
@@ -1905,7 +1930,13 @@ async fn steps_start_close_and_open_the_next_one_atomically() {
     ));
 
     // Retirer un inscrit retire sa participation aux étapes ; supprimer une étape, ses groupes.
-    assert!(store.delete_participant(players[3]).await.unwrap());
+    assert!(
+        store
+            .delete_participant(players[3])
+            .await
+            .unwrap()
+            .is_some()
+    );
     assert_eq!(
         store.list_step_participants(first.id).await.unwrap().len(),
         3
@@ -1950,6 +1981,7 @@ async fn steps_export_and_reimport_into_another_tournament() {
                     tournament_id: tournament,
                     user_id: Some(user_id),
                     tournament_team_id: None,
+                    responses: no_responses(),
                 })
                 .await
                 .unwrap()
@@ -1999,6 +2031,7 @@ async fn steps_export_and_reimport_into_another_tournament() {
         .collect();
     store
         .close_step(StepClosing {
+            expected_competition_revision: None,
             step_id: first.id,
             outcomes,
             next: Some(StepStart {
@@ -2140,6 +2173,7 @@ async fn match_tables_enforce_their_constraints() {
             tournament_id: tournament.id,
             user_id: Some(alice),
             tournament_team_id: None,
+            responses: no_responses(),
         })
         .await
         .unwrap()
@@ -2401,6 +2435,7 @@ async fn matches_are_stored_scored_and_finished_atomically() {
                 tournament_id: tournament.id,
                 user_id: Some(user_id),
                 tournament_team_id: None,
+                responses: no_responses(),
             })
             .await
             .unwrap();
@@ -2637,7 +2672,13 @@ async fn matches_are_stored_scored_and_finished_atomically() {
     );
 
     // Retirer un inscrit retire sa participation aux matchs, pas les matchs.
-    assert!(store.delete_participant(players[0]).await.unwrap());
+    assert!(
+        store
+            .delete_participant(players[0])
+            .await
+            .unwrap()
+            .is_some()
+    );
     assert!(store.find_match(semi.id).await.unwrap().is_some());
     let remaining = store.list_step_match_participants(step.id).await.unwrap();
     assert!(remaining.iter().all(|p| p.participant_id != players[0]));
@@ -2823,6 +2864,7 @@ async fn generated_matches_persist_their_links_and_are_generated_once() {
                 tournament_id: tournament.id,
                 user_id: Some(user_id),
                 tournament_team_id: None,
+                responses: no_responses(),
             })
             .await
             .unwrap();
@@ -3214,6 +3256,7 @@ async fn match_games_are_stored_finished_and_aggregated_atomically() {
                 tournament_id: tournament.id,
                 user_id: Some(user_id),
                 tournament_team_id: None,
+                responses: no_responses(),
             })
             .await
             .unwrap();
@@ -3407,6 +3450,7 @@ async fn match_games_are_stored_finished_and_aggregated_atomically() {
             step.id,
             game_id,
             vec![api_public::store::MatchImport {
+                schedule: None,
                 group_id: Some(group),
                 round: Some(1),
                 bracket: None,
@@ -3461,4 +3505,1923 @@ async fn match_games_are_stored_finished_and_aggregated_atomically() {
             .unwrap()
             .is_empty()
     );
+}
+
+async fn pool() -> sqlx::PgPool {
+    sqlx::PgPool::connect(&std::env::var("DATABASE_URL").expect("DATABASE_URL"))
+        .await
+        .unwrap()
+}
+
+fn invitation_input(
+    kind: InvitationType,
+    resource_id: Uuid,
+    inviter_id: Uuid,
+    recipient_id: Option<Uuid>,
+) -> InvitationInput {
+    InvitationInput {
+        kind,
+        resource_id,
+        inviter_id,
+        recipient_id,
+        role: match kind {
+            InvitationType::Tournament => None,
+            _ => Some(TeamRole::Substitute),
+        },
+        token_hash: recipient_id
+            .is_none()
+            .then(|| Uuid::new_v4().simple().to_string().repeat(2)),
+        max_uses: recipient_id.is_none().then_some(1),
+        ttl: Duration::from_secs(3600),
+    }
+}
+
+async fn global_team(store: &PgStore, owner: Uuid) -> Uuid {
+    let game_id = game(store).await;
+    store
+        .create_team(TeamInput {
+            game_id,
+            name: unique("Team"),
+            tag: None,
+            picture_url: None,
+            owner_id: owner,
+        })
+        .await
+        .unwrap()
+        .id
+}
+
+async fn registration_tournament(store: &PgStore, max: i32) -> Uuid {
+    let game_id = game(store).await;
+    let tournament = store
+        .create_tournament(TournamentInput {
+            registration_open_at: None,
+            max_participants: max,
+            ..tournament_input(game_id)
+        })
+        .await
+        .unwrap();
+    store
+        .set_tournament_status(tournament.id, TournamentStatus::Registration)
+        .await
+        .unwrap();
+    tournament.id
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn invitations_follow_their_lifecycle_and_keep_a_history() {
+    let store = store().await;
+    let (alice, bob, carol) = (
+        user(&store, "alice").await,
+        user(&store, "bob").await,
+        user(&store, "carol").await,
+    );
+    let team = global_team(&store, alice).await;
+    let input = || invitation_input(InvitationType::Team, team, alice, Some(bob));
+
+    let created = store.create_invitation(input()).await.unwrap();
+    assert_eq!(created.status, InvitationStatus::Pending);
+    assert_eq!(created.role, Some(TeamRole::Substitute));
+    assert!(!created.is_link);
+    // Pas de doublon actif, mais un lien n'est pas concerné.
+    assert!(matches!(
+        store.create_invitation(input()).await,
+        Err(StoreError::InvitationDuplicate)
+    ));
+    let link = invitation_input(InvitationType::Team, team, alice, None);
+    let link = store.create_invitation(link).await.unwrap();
+    assert!(link.is_link);
+
+    let (incoming, total) = store
+        .list_invitations(InvitationFilter {
+            recipient_id: Some(bob),
+            limit: 10,
+            ..InvitationFilter::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!((incoming.len(), total), (1, 1));
+    let (outgoing, total) = store
+        .list_invitations(InvitationFilter {
+            inviter_id: Some(alice),
+            status: Some(InvitationStatus::Pending),
+            kind: Some(InvitationType::Team),
+            limit: 1,
+            offset: 1,
+            ..InvitationFilter::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!((outgoing.len(), total), (1, 2));
+
+    // Seul l'invité accepte ; le compte tiers ne crée aucune adhésion.
+    assert!(matches!(
+        store
+            .respond_invitation(created.id, carol, InvitationAction::Accept)
+            .await,
+        Err(StoreError::InvitationUnavailable)
+    ));
+    let accepted = store
+        .respond_invitation(created.id, bob, InvitationAction::Accept)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(accepted.status, InvitationStatus::Accepted);
+    assert!(accepted.responded_at.is_some());
+    let members = store.list_team_members(team).await.unwrap().unwrap();
+    assert!(
+        members
+            .iter()
+            .any(|m| m.user_id == bob && m.role == TeamRole::Substitute)
+    );
+    for action in [
+        InvitationAction::Accept,
+        InvitationAction::Decline,
+        InvitationAction::Revoke,
+    ] {
+        assert!(matches!(
+            store.respond_invitation(created.id, bob, action).await,
+            Err(StoreError::InvitationNotPending)
+        ));
+    }
+    let kinds: Vec<_> = store
+        .list_invitation_events(created.id)
+        .await
+        .unwrap()
+        .iter()
+        .map(|e| e.kind)
+        .collect();
+    assert_eq!(
+        kinds,
+        [InvitationEventKind::Created, InvitationEventKind::Accepted]
+    );
+
+    // Déjà membre : l'acceptation d'une autre invitation échoue sans effet de bord.
+    let again = store
+        .create_invitation(invitation_input(
+            InvitationType::Team,
+            team,
+            alice,
+            Some(carol),
+        ))
+        .await
+        .unwrap();
+    store
+        .add_team_member(team, carol, TeamRole::Member)
+        .await
+        .unwrap();
+    assert!(matches!(
+        store
+            .respond_invitation(again.id, carol, InvitationAction::Accept)
+            .await,
+        Err(StoreError::AlreadyTeamMember)
+    ));
+    assert_eq!(
+        store
+            .find_invitation(again.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        InvitationStatus::Pending
+    );
+    let revoked = store
+        .respond_invitation(again.id, alice, InvitationAction::Revoke)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(revoked.status, InvitationStatus::Revoked);
+
+    assert!(
+        store
+            .respond_invitation(Uuid::new_v4(), bob, InvitationAction::Accept)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn invitations_expire_and_never_store_clear_tokens() {
+    let store = store().await;
+    let pool = pool().await;
+    let (alice, bob) = (user(&store, "alice").await, user(&store, "bob").await);
+    let team = global_team(&store, alice).await;
+    let direct = store
+        .create_invitation(invitation_input(
+            InvitationType::Team,
+            team,
+            alice,
+            Some(bob),
+        ))
+        .await
+        .unwrap();
+    let swept = store
+        .create_invitation(invitation_input(InvitationType::Team, team, alice, None))
+        .await
+        .unwrap();
+    for id in [direct.id, swept.id] {
+        sqlx::query(
+            "UPDATE invitations SET expires_at = now() - interval '1 second' WHERE id = $1",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    // L'acceptation tardive enregistre l'expiration et ne crée aucune adhésion.
+    assert!(matches!(
+        store
+            .respond_invitation(direct.id, bob, InvitationAction::Accept)
+            .await,
+        Err(StoreError::InvitationExpired)
+    ));
+    assert_eq!(
+        store
+            .find_invitation(direct.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        InvitationStatus::Expired
+    );
+    assert_eq!(
+        store.list_team_members(team).await.unwrap().unwrap().len(),
+        1
+    );
+    // La purge expire les autres et renvoie exactement celles-ci.
+    let expired = store.expire_invitations().await.unwrap();
+    assert!(expired.iter().any(|i| i.id == swept.id));
+    assert!(expired.iter().all(|i| i.id != direct.id));
+    assert!(
+        store
+            .expire_invitations()
+            .await
+            .unwrap()
+            .iter()
+            .all(|i| i.id != swept.id)
+    );
+    let kinds: Vec<_> = store
+        .list_invitation_events(swept.id)
+        .await
+        .unwrap()
+        .iter()
+        .map(|e| (e.kind, e.actor_id))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (InvitationEventKind::Created, Some(alice)),
+            (InvitationEventKind::Expired, None)
+        ]
+    );
+
+    // Contraintes : une invitation sans invité ni lien, ou à soi-même, est refusée.
+    for (recipient, token) in [(None::<Uuid>, None::<&str>), (Some(alice), None)] {
+        let result = sqlx::query(
+            "INSERT INTO invitations (type, resource_id, inviter_id, recipient_id, token_hash, expires_at) \
+             VALUES ('team', $1, $2, $3, $4, now() + interval '1 hour')",
+        )
+        .bind(team)
+        .bind(alice)
+        .bind(recipient)
+        .bind(token)
+        .execute(&pool)
+        .await;
+        assert!(result.is_err());
+    }
+    let hash: String = sqlx::query_scalar("SELECT token_hash FROM invitations WHERE id = $1")
+        .bind(swept.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(hash.len(), 64);
+    assert!(
+        store
+            .find_invitation_by_token(&hash)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        store
+            .find_invitation_by_token("inconnu")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn concurrent_acceptances_are_atomic() {
+    let store = Arc::new(store().await);
+    let alice = user(&store, "alice").await;
+    let team = global_team(&store, alice).await;
+
+    // Lien à usage unique : un seul des huit comptes entre.
+    let link = store
+        .create_invitation(invitation_input(InvitationType::Team, team, alice, None))
+        .await
+        .unwrap();
+    let mut tasks = Vec::new();
+    for _ in 0..8 {
+        let (store, account) = (store.clone(), user(&store, "joiner").await);
+        tasks.push(tokio::spawn(async move {
+            store
+                .respond_invitation(link.id, account, InvitationAction::Accept)
+                .await
+        }));
+    }
+    let mut results = Vec::new();
+    for task in tasks {
+        results.push(task.await.unwrap());
+    }
+    assert_eq!(
+        results.iter().filter(|r| r.is_ok()).count(),
+        1,
+        "{results:?}"
+    );
+    assert!(
+        results
+            .iter()
+            .filter_map(|r| r.as_ref().err())
+            .all(|e| matches!(e, StoreError::InvitationNotPending))
+    );
+    assert_eq!(
+        store.list_team_members(team).await.unwrap().unwrap().len(),
+        2
+    );
+
+    // Tournoi de deux places : la capacité tient face à six acceptations simultanées.
+    store
+        .update_user(
+            alice,
+            UserUpdate {
+                role: Some(Role::Admin),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let tournament = registration_tournament(&store, 2).await;
+    let mut tasks = Vec::new();
+    for _ in 0..6 {
+        let account = user(&store, "player").await;
+        let invitation = store
+            .create_invitation(invitation_input(
+                InvitationType::Tournament,
+                tournament,
+                alice,
+                Some(account),
+            ))
+            .await
+            .unwrap();
+        let store = store.clone();
+        tasks.push(tokio::spawn(async move {
+            store
+                .respond_invitation(invitation.id, account, InvitationAction::Accept)
+                .await
+        }));
+    }
+    let mut results = Vec::new();
+    for task in tasks {
+        results.push(task.await.unwrap());
+    }
+    assert_eq!(
+        results.iter().filter(|r| r.is_ok()).count(),
+        2,
+        "{results:?}"
+    );
+    assert!(
+        results
+            .iter()
+            .filter_map(|r| r.as_ref().err())
+            .all(|e| matches!(e, StoreError::TournamentFull))
+    );
+    let participants = store.list_participants(tournament, 10, 0).await.unwrap();
+    assert_eq!(participants.len(), 2);
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn concurrent_registrations_never_exceed_the_capacity() {
+    let store = Arc::new(store().await);
+    let game = store
+        .create_game(GameInput {
+            name: unique("Cap"),
+            description: "d".into(),
+            images: vec![],
+        })
+        .await
+        .unwrap();
+    let mut input = tournament_input(game.id);
+    input.max_participants = 5;
+    input.settings.waiting_list_enabled = true;
+    let tournament = store.create_tournament(input).await.unwrap();
+    let mut tasks = Vec::new();
+    for n in 0..20 {
+        let store = store.clone();
+        tasks.push(tokio::spawn(async move {
+            let user = store
+                .create_user(&unique(&format!("race{n}")), None, "hash")
+                .await
+                .unwrap();
+            store
+                .add_participant(ParticipantInput {
+                    tournament_id: tournament.id,
+                    user_id: Some(user.id),
+                    tournament_team_id: None,
+                    responses: no_responses(),
+                })
+                .await
+                .unwrap();
+            store.promote_waitlist(tournament.id).await.unwrap();
+        }));
+    }
+    for task in tasks {
+        task.await.unwrap();
+    }
+    let all = store
+        .list_participants(tournament.id, i64::MAX, 0)
+        .await
+        .unwrap();
+    assert_eq!(all.iter().filter(|p| p.status.holds_a_seat()).count(), 5);
+    assert_eq!(
+        all.iter()
+            .filter(|p| p.status == ParticipantStatus::Waitlisted)
+            .count(),
+        15
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn concurrent_ownership_transfers_leave_exactly_one_owner() {
+    let store = Arc::new(store().await);
+    let game = store
+        .create_game(GameInput {
+            name: unique("Own"),
+            description: "d".into(),
+            images: vec![],
+        })
+        .await
+        .unwrap();
+    let mut users = Vec::new();
+    for n in 0..5 {
+        users.push(
+            store
+                .create_user(&unique(&format!("own{n}")), None, "hash")
+                .await
+                .unwrap()
+                .id,
+        );
+    }
+    let mut input = tournament_input(game.id);
+    input.owner_id = Some(users[0]);
+    let tournament = store.create_tournament(input).await.unwrap();
+    let mut tasks = Vec::new();
+    for user in users.iter().skip(1).copied() {
+        let (store, from) = (store.clone(), users[0]);
+        tasks.push(tokio::spawn(async move {
+            store
+                .transfer_tournament_ownership(tournament.id, Some(from), user, from)
+                .await
+                .unwrap()
+        }));
+    }
+    let mut won = 0;
+    for task in tasks {
+        if task.await.unwrap() {
+            won += 1;
+        }
+    }
+    assert_eq!(won, 1);
+    let owner = store
+        .find_tournament(tournament.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .owner_id;
+    assert!(owner.is_some() && owner != Some(users[0]));
+    let audit = store.list_role_audit(tournament.id).await.unwrap();
+    assert_eq!(audit.len(), 1);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Corrections de la revue de #182
+// ---------------------------------------------------------------------------------------------
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn settings_updates_only_write_the_fields_they_name() {
+    let store = store().await;
+    let tournament = store
+        .create_tournament(tournament_input(game(&store).await))
+        .await
+        .unwrap();
+    let hide = TournamentUpdate {
+        settings: TournamentSettingsUpdate {
+            visibility: Some(Visibility::InvitationOnly),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let rules = TournamentUpdate {
+        settings: TournamentSettingsUpdate {
+            rules: Some(Some("Règlement".into())),
+            location: Some(None),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    store.update_tournament(tournament.id, hide).await.unwrap();
+    // Préparé avant le passage en invitation : ne rétablit pas `public`.
+    let updated = store
+        .update_tournament(tournament.id, rules)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(updated.settings.visibility, Visibility::InvitationOnly);
+    assert_eq!(updated.settings.rules.as_deref(), Some("Règlement"));
+    assert_eq!(updated.settings.mode, tournament.settings.mode);
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn status_changes_respect_the_capacity_and_promote_atomically() {
+    let store = store().await;
+    let mut input = tournament_input(game(&store).await);
+    input.max_participants = 1;
+    input.settings.waiting_list_enabled = true;
+    let tournament = store.create_tournament(input).await.unwrap();
+    let mut added = Vec::new();
+    for n in 0..3 {
+        let user = user(&store, &format!("seat{n}")).await;
+        added.push(
+            store
+                .add_participant(ParticipantInput {
+                    tournament_id: tournament.id,
+                    user_id: Some(user),
+                    tournament_team_id: None,
+                    responses: no_responses(),
+                })
+                .await
+                .unwrap()
+                .unwrap(),
+        );
+    }
+    assert_eq!(added[1].status, ParticipantStatus::Waitlisted);
+    // Complet : aucune transition ne donne de place.
+    for status in [
+        ParticipantStatus::Registered,
+        ParticipantStatus::CheckedIn,
+        ParticipantStatus::Disqualified,
+    ] {
+        assert!(matches!(
+            store.set_participant_status(added[1].id, status).await,
+            Err(StoreError::TournamentFull)
+        ));
+    }
+    let change = store
+        .set_participant_status(added[0].id, ParticipantStatus::Withdrawn)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        change.promoted.iter().map(|p| p.id).collect::<Vec<_>>(),
+        [added[1].id]
+    );
+    let promoted = store
+        .delete_participant(added[1].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        promoted.iter().map(|p| p.id).collect::<Vec<_>>(),
+        [added[2].id]
+    );
+    assert!(
+        store
+            .delete_participant(added[1].id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // Liste publique : filtrée, paginée et nommée en base.
+    let page = store
+        .list_named_participants(tournament.id, 10, 0)
+        .await
+        .unwrap();
+    assert_eq!(page.len(), 1);
+    assert_eq!(page[0].participant.id, added[2].id);
+    assert!(page[0].username.as_deref().unwrap().starts_with("seat2"));
+    assert!(page[0].team_name.is_none());
+    assert!(
+        store
+            .list_named_participants(tournament.id, 10, 1)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn concurrent_member_additions_respect_the_roster_limit() {
+    let store = Arc::new(store().await);
+    let mut input = tournament_input(game(&store).await);
+    input.participant_type = ParticipantType::Team;
+    input.settings = TournamentSettings::team(3);
+    input.settings.team_max_substitutes = Some(1);
+    let tournament = store.create_tournament(input).await.unwrap();
+    let owner = user(&store, "roster").await;
+    let team = store
+        .create_tournament_team(TournamentTeamInput {
+            tournament_id: tournament.id,
+            team_id: None,
+            name: unique("Roster"),
+            tag: None,
+            picture_url: None,
+            owner_id: owner,
+            members: vec![(owner, TeamRole::Owner)],
+        })
+        .await
+        .unwrap();
+    let mut tasks = Vec::new();
+    for n in 0..8 {
+        let store = store.clone();
+        let player = user(&store, &format!("rost{n}")).await;
+        tasks.push(tokio::spawn(async move {
+            store
+                .add_tournament_team_member(team.id, player, TeamRole::Member)
+                .await
+        }));
+    }
+    let mut full = 0;
+    for task in tasks {
+        match task.await.unwrap() {
+            Ok(Some(_)) => {}
+            Err(StoreError::TeamRosterFull(3)) => full += 1,
+            other => panic!("{other:?}"),
+        }
+    }
+    let members = store
+        .list_tournament_team_members(team.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(members.len(), 3);
+    assert_eq!(full, 6);
+    // Un changement de rôle est soumis à la même limite.
+    let starter = members
+        .iter()
+        .find(|m| m.role == TeamRole::Member)
+        .unwrap()
+        .user_id;
+    store
+        .set_tournament_team_member_role(team.id, starter, TeamRole::Substitute)
+        .await
+        .unwrap()
+        .unwrap();
+    let other = members
+        .iter()
+        .find(|m| m.role == TeamRole::Member && m.user_id != starter)
+        .unwrap()
+        .user_id;
+    assert!(matches!(
+        store
+            .set_tournament_team_member_role(team.id, other, TeamRole::Substitute)
+            .await,
+        Err(StoreError::TeamRosterFull(1))
+    ));
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn deleting_an_owner_hands_their_tournaments_to_a_successor() {
+    let store = store().await;
+    let owner = user(&store, "owner").await;
+    let local = user(&store, "local").await;
+    let global = user(&store, "global").await;
+    store
+        .update_user(
+            global,
+            UserUpdate {
+                role: Some(Role::Admin),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let game_id = game(&store).await;
+    let mut with_admin = tournament_input(game_id);
+    with_admin.owner_id = Some(owner);
+    let with_admin = store.create_tournament(with_admin).await.unwrap();
+    let mut alone = tournament_input(game_id);
+    alone.owner_id = Some(owner);
+    let alone = store.create_tournament(alone).await.unwrap();
+    store
+        .assign_tournament_role(with_admin.id, local, TournamentRole::Admin, owner)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(store.delete_user(owner).await.unwrap());
+    let reloaded = store.find_tournament(with_admin.id).await.unwrap().unwrap();
+    assert_eq!(reloaded.owner_id, Some(local));
+    assert!(
+        store
+            .find_tournament_role(with_admin.id, local)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let audit = store.list_role_audit(with_admin.id).await.unwrap();
+    let last = audit.last().unwrap();
+    assert_eq!(last.action, RoleAuditAction::Transfer);
+    assert_eq!(last.target_user_id, Some(local));
+    assert_eq!(last.actor_id, None);
+    // Sans administrateur local, un administrateur global reprend le tournoi.
+    let reloaded = store.find_tournament(alone.id).await.unwrap().unwrap();
+    assert!(reloaded.owner_id.is_some_and(|id| id != owner));
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn settings_default_merge_and_cascade() {
+    let store = store().await;
+    let user = store.create_user(&unique("set"), None, "h").await.unwrap();
+    assert_eq!(
+        store.user_settings(user.id).await.unwrap(),
+        Some(UserSettings::defaults())
+    );
+    assert_eq!(store.user_settings(Uuid::new_v4()).await.unwrap(), None);
+    assert_eq!(
+        store
+            .update_user_settings(Uuid::new_v4(), UserSettingsUpdate::default())
+            .await
+            .unwrap(),
+        None
+    );
+
+    let first = store
+        .update_user_settings(
+            user.id,
+            UserSettingsUpdate {
+                language: Some(Language::Es),
+                notifications: vec![(Category::Teams, Channel::Email, false)],
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((first.language, first.theme), (Language::Es, Theme::System));
+    assert!(!first.allows(Category::Teams, Channel::Email));
+    assert!(first.allows(Category::Teams, Channel::Push));
+
+    let second = store
+        .update_user_settings(
+            user.id,
+            UserSettingsUpdate {
+                theme: Some(Theme::Dark),
+                notifications: vec![
+                    (Category::Matches, Channel::Push, false),
+                    (Category::Teams, Channel::Push, false),
+                ],
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((second.language, second.theme), (Language::Es, Theme::Dark));
+    assert!(!second.allows(Category::Teams, Channel::Email));
+    assert!(!second.allows(Category::Teams, Channel::Push));
+    assert!(!second.allows(Category::Matches, Channel::Push));
+    assert!(second.allows(Category::Matches, Channel::Email));
+    assert_eq!(store.user_settings(user.id).await.unwrap(), Some(second));
+
+    let before = store.user_settings(user.id).await.unwrap();
+    store
+        .update_user_settings(user.id, UserSettingsUpdate::default())
+        .await
+        .unwrap();
+    assert_eq!(store.user_settings(user.id).await.unwrap(), before);
+
+    store
+        .register_push_token(
+            user.id,
+            &format!("ExponentPushToken[{}]", unique("c")),
+            Platform::Ios,
+        )
+        .await
+        .unwrap();
+    assert!(
+        store
+            .claim_notification("k", user.id, Channel::Push)
+            .await
+            .unwrap()
+    );
+    assert!(store.delete_user(user.id).await.unwrap());
+    assert_eq!(store.user_settings(user.id).await.unwrap(), None);
+    assert!(store.list_push_tokens(user.id).await.unwrap().is_empty());
+    assert!(
+        !store
+            .claim_notification("k", user.id, Channel::Push)
+            .await
+            .unwrap()
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn push_tokens_are_unique_owned_and_capped() {
+    let store = store().await;
+    let alice = store.create_user(&unique("pa"), None, "h").await.unwrap();
+    let bob = store.create_user(&unique("pb"), None, "h").await.unwrap();
+    let token = format!("ExponentPushToken[{}]", unique("t"));
+
+    let first = store
+        .register_push_token(alice.id, &token, Platform::Ios)
+        .await
+        .unwrap()
+        .unwrap();
+    let again = store
+        .register_push_token(alice.id, &token, Platform::Android)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.id, again.id);
+    assert_eq!(again.platform, Platform::Android);
+    assert!(
+        store
+            .register_push_token(Uuid::new_v4(), &token, Platform::Ios)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    assert!(!store.revoke_push_token(bob.id, &token).await.unwrap());
+    let moved = store
+        .register_push_token(bob.id, &token, Platform::Ios)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(moved.user_id, bob.id);
+    assert!(store.list_push_tokens(alice.id).await.unwrap().is_empty());
+    assert!(store.revoke_push_token(bob.id, &token).await.unwrap());
+    assert!(!store.revoke_push_token(bob.id, &token).await.unwrap());
+
+    store
+        .register_push_token(alice.id, &token, Platform::Ios)
+        .await
+        .unwrap();
+    store.remove_push_token(&token).await.unwrap();
+    assert!(store.list_push_tokens(alice.id).await.unwrap().is_empty());
+
+    for index in 0..12 {
+        store
+            .register_push_token(
+                alice.id,
+                &format!("ExponentPushToken[{}-{index}]", unique("cap")),
+                Platform::Android,
+            )
+            .await
+            .unwrap();
+    }
+    let kept = store.list_push_tokens(alice.id).await.unwrap();
+    assert_eq!(kept.len(), 10);
+    assert!(kept[0].token.ends_with("-11]"), "le plus récent d'abord");
+    assert!(!kept.iter().any(|token| token.token.ends_with("-0]")));
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn notification_claims_are_exclusive_and_releasable() {
+    let store = store().await;
+    let user = store.create_user(&unique("nl"), None, "h").await.unwrap();
+    let key = unique("evt");
+    assert!(
+        store
+            .claim_notification(&key, user.id, Channel::Email)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .claim_notification(&key, user.id, Channel::Email)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .claim_notification(&key, user.id, Channel::Push)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .claim_notification(&unique("evt"), user.id, Channel::Email)
+            .await
+            .unwrap()
+    );
+    store
+        .release_notification(&key, user.id, Channel::Email)
+        .await
+        .unwrap();
+    assert!(
+        store
+            .claim_notification(&key, user.id, Channel::Email)
+            .await
+            .unwrap()
+    );
+
+    let key = unique("race");
+    let (first, second) = tokio::join!(
+        store.claim_notification(&key, user.id, Channel::Push),
+        store.claim_notification(&key, user.id, Channel::Push)
+    );
+    assert_eq!(
+        [first.unwrap(), second.unwrap()]
+            .iter()
+            .filter(|won| **won)
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn profile_pictures_are_set_cleared_and_kept_by_other_updates() {
+    let store = store().await;
+    let user = store.create_user(&unique("pic"), None, "h").await.unwrap();
+    assert_eq!(user.picture_url, None);
+    let url = "https://cdn.example.com/a.png".to_string();
+    let profile = store
+        .update_user(
+            user.id,
+            UserUpdate {
+                picture_url: Some(Some(url.clone())),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(profile.picture_url.as_deref(), Some(url.as_str()));
+    assert_eq!(
+        store
+            .find_profile(user.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .picture_url
+            .as_deref(),
+        Some(url.as_str())
+    );
+    let renamed = store
+        .update_user(
+            user.id,
+            UserUpdate {
+                username: Some(unique("pic2")),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(renamed.picture_url.as_deref(), Some(url.as_str()));
+    let cleared = store
+        .update_user(
+            user.id,
+            UserUpdate {
+                picture_url: Some(None),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(cleared.picture_url, None);
+    assert_eq!(
+        store
+            .find_user_by_id(user.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .picture_url,
+        None
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL (DATABASE_URL)"]
+async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_updates() {
+    use api_public::store::{MatchAuditEntry, MatchWorkflow, WorkflowCommit};
+    let store = store().await;
+    let game_id = game(&store).await;
+    let tournament = store
+        .create_tournament(tournament_input(game_id))
+        .await
+        .unwrap();
+    let participant = store
+        .add_participant(ParticipantInput {
+            tournament_id: tournament.id,
+            user_id: Some(user(&store, "reporter").await),
+            tournament_team_id: None,
+            responses: no_responses(),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let step = store
+        .create_step(StepInput {
+            tournament_id: tournament.id,
+            definition: step_definition(1, 1, 2, 1),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    store
+        .start_step(StepStart {
+            step_id: step.id,
+            groups: vec![vec![participant.id]],
+            seeds: vec![],
+        })
+        .await
+        .unwrap();
+    let group_id = store.list_step_groups(step.id).await.unwrap()[0].id;
+    let found = store
+        .create_match(MatchInput {
+            game_id,
+            step_id: step.id,
+            group_id,
+            round: Some(1),
+            bracket: None,
+            next_match_id: None,
+            best_of: 1,
+            scheduled_at: None,
+            participants: vec![participant.id],
+        })
+        .await
+        .unwrap();
+    let mut workflow = MatchWorkflow {
+        revision: 1,
+        ..MatchWorkflow::default()
+    };
+    workflow.history.push(MatchAuditEntry {
+        id: Uuid::new_v4(),
+        actor_id: participant.user_id.unwrap(),
+        action: "match.called".to_string(),
+        reason: None,
+        created_at: found.created_at.clone(),
+        before: serde_json::json!({}),
+        after: serde_json::json!({}),
+    });
+    let update = WorkflowCommit {
+        archive_games: None,
+        match_id: found.id,
+        expected_revision: 0,
+        expected_updated_at: found.updated_at.clone(),
+        workflow: workflow.clone(),
+        finish: None,
+        games: None,
+    };
+    let (left, right) = tokio::join!(
+        store.commit_match_workflow(update.clone()),
+        store.commit_match_workflow(update)
+    );
+    assert_ne!(left.is_ok(), right.is_ok());
+    assert_eq!(store.match_workflow(found.id).await.unwrap(), workflow);
+    assert!(
+        store
+            .replace_step_matches(found.step_id, found.game_id, Vec::new())
+            .await
+            .is_err()
+    );
+    assert!(store.find_match(found.id).await.unwrap().is_some());
+    let current = store.find_match(found.id).await.unwrap().unwrap();
+    let mut invalid = workflow.clone();
+    invalid.revision = 2;
+    invalid.history.clear();
+    assert!(
+        store
+            .commit_match_workflow(WorkflowCommit {
+                archive_games: None,
+                match_id: found.id,
+                expected_revision: 1,
+                expected_updated_at: current.updated_at,
+                workflow: invalid,
+                finish: None,
+                games: None
+            })
+            .await
+            .is_err()
+    );
+    assert_eq!(store.match_workflow(found.id).await.unwrap(), workflow);
+    let prediction = store
+        .pickem()
+        .upsert_prediction(api_public::store::PredictionInput {
+            user_id: participant.user_id.unwrap(),
+            tournament_id: tournament.id,
+            match_id: found.id,
+            winner_id: Some(participant.id),
+            ranking: None,
+        })
+        .await
+        .unwrap();
+    let question = store
+        .pickem()
+        .create_question(api_public::store::QuestionInput {
+            tournament_id: tournament.id,
+            kind: api_public::store::QuestionKind::TournamentWinner,
+            params: serde_json::json!({}),
+            points: 20,
+            opens_at: "2000-01-01T00:00:00Z".into(),
+            locks_at: "2099-01-01T00:00:00Z".into(),
+        })
+        .await
+        .unwrap();
+    let answer = api_public::store::AnswerInput {
+        tournament_id: tournament.id,
+        question_id: question.id,
+        user_id: participant.user_id.unwrap(),
+        answer: serde_json::json!({"participant_id":participant.id}),
+    };
+    store.pickem().upsert_answer(answer.clone()).await.unwrap();
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE tournaments SET status = 'finished' WHERE id = $1")
+        .bind(tournament.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let snapshot = store.competition_snapshot(tournament.id).await.unwrap();
+    let mut next = snapshot.clone();
+    next.tournament.status = TournamentStatus::Ongoing;
+
+    next.matches
+        .iter_mut()
+        .find(|m| m.id == found.id)
+        .unwrap()
+        .status = MatchStatus::Finished;
+    next.members[0].rank = Some(1);
+    let mut audit = workflow.clone();
+    audit.revision += 1;
+    audit.history.push(MatchAuditEntry {
+        id: Uuid::new_v4(),
+        actor_id: participant.user_id.unwrap(),
+        action: "match.corrected".into(),
+        reason: Some("Verified correction".into()),
+        created_at: found.created_at.clone(),
+        before: serde_json::json!({}),
+        after: serde_json::json!({}),
+    });
+    let correction = api_public::store::CompetitionCorrection {
+        expected_revision: snapshot.revision().unwrap(),
+        next,
+        match_id: found.id,
+        expected_workflow_revision: 1,
+        workflow: audit.clone(),
+    };
+    store
+        .commit_competition_correction(correction.clone())
+        .await
+        .unwrap();
+    assert!(
+        store
+            .commit_competition_correction(correction)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        store.find_match(found.id).await.unwrap().unwrap().status,
+        MatchStatus::Finished
+    );
+    assert_eq!(store.match_workflow(found.id).await.unwrap(), audit);
+    let latest = store.competition_snapshot(tournament.id).await.unwrap();
+    store
+        .commit_competition_resolution(
+            tournament.id,
+            latest.revision().unwrap(),
+            vec![api_public::store::Resolved {
+                id: prediction.id,
+                outcome: api_public::store::PickOutcome::Correct,
+                points: 10.0,
+            }],
+            vec![],
+            false,
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        store
+            .commit_competition_resolution(
+                tournament.id,
+                snapshot.revision().unwrap(),
+                vec![api_public::store::Resolved {
+                    id: prediction.id,
+                    outcome: api_public::store::PickOutcome::Incorrect,
+                    points: 0.0
+                }],
+                vec![],
+                false
+            )
+            .await,
+        Err(StoreError::MatchState)
+    ));
+    let kept = store
+        .pickem()
+        .find_prediction(participant.user_id.unwrap(), found.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        kept.points, 10.0,
+        "a pre-correction resolver cannot overwrite newer points"
+    );
+    assert!(store.match_prediction_locked(found.id).await.unwrap());
+    assert!(store.tournament_pickem_locked(tournament.id).await.unwrap());
+    sqlx::query("UPDATE match SET status = 'scheduled', started_at = NULL, scheduled_at = NULL WHERE id = $1")
+        .bind(found.id).execute(&pool).await.unwrap();
+    assert!(matches!(
+        store
+            .pickem()
+            .upsert_prediction(api_public::store::PredictionInput {
+                user_id: participant.user_id.unwrap(),
+                tournament_id: tournament.id,
+                match_id: found.id,
+                winner_id: Some(participant.id),
+                ranking: None,
+            })
+            .await,
+        Err(StoreError::PredictionLocked)
+    ));
+    assert!(matches!(
+        store
+            .pickem()
+            .delete_prediction(participant.user_id.unwrap(), found.id)
+            .await,
+        Err(StoreError::PredictionLocked)
+    ));
+    assert!(matches!(
+        store.pickem().upsert_answer(answer).await,
+        Err(StoreError::PickemLocked)
+    ));
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL"]
+async fn prediction_writes_recheck_status_and_clock_after_waiting() {
+    use api_public::store::PredictionInput;
+    let store = Arc::new(store().await);
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let game_id = game(&store).await;
+    let tournament = store
+        .create_tournament(tournament_input(game_id))
+        .await
+        .unwrap();
+    let step = store
+        .create_step(StepInput {
+            tournament_id: tournament.id,
+            definition: step_definition(1, 1, 4, 1),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let match_id: Uuid =
+        sqlx::query_scalar("INSERT INTO match (game_id, step_id) VALUES ($1, $2) RETURNING id")
+            .bind(game_id)
+            .bind(step.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let user_id = user(&store, "predictor").await;
+    let winner = Uuid::new_v4();
+    let input = PredictionInput {
+        user_id,
+        tournament_id: tournament.id,
+        match_id,
+        winner_id: Some(winner),
+        ranking: None,
+    };
+    store
+        .pickem()
+        .upsert_prediction(input.clone())
+        .await
+        .unwrap();
+    for by_clock in [false, true] {
+        sqlx::query("UPDATE match SET status = 'scheduled', started_at = NULL, scheduled_at = NULL WHERE id = $1")
+            .bind(match_id).execute(&pool).await.unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        let sql = if by_clock {
+            "UPDATE match SET scheduled_at = clock_timestamp() + interval '300 milliseconds' WHERE id = $1"
+        } else {
+            "UPDATE match SET status = 'ongoing', started_at = clock_timestamp() WHERE id = $1"
+        };
+        sqlx::query(sql)
+            .bind(match_id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let write = {
+            let store = store.clone();
+            let mut input = input.clone();
+            input.winner_id = Some(Uuid::new_v4());
+            tokio::spawn(async move { store.pickem().upsert_prediction(input).await })
+        };
+        let delete = {
+            let store = store.clone();
+            tokio::spawn(async move { store.pickem().delete_prediction(user_id, match_id).await })
+        };
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        assert!(!write.is_finished());
+        assert!(!delete.is_finished());
+        tx.commit().await.unwrap();
+        assert!(matches!(
+            write.await.unwrap(),
+            Err(StoreError::PredictionLocked)
+        ));
+        assert!(matches!(
+            delete.await.unwrap(),
+            Err(StoreError::PredictionLocked)
+        ));
+        assert_eq!(
+            store
+                .pickem()
+                .find_prediction(user_id, match_id)
+                .await
+                .unwrap()
+                .unwrap()
+                .winner_id,
+            Some(winner)
+        );
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL"]
+async fn question_edits_recheck_opening_after_row_lock_wait() {
+    use api_public::store::{QuestionInput, QuestionKind, QuestionUpdate};
+    let store = Arc::new(store().await);
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let tournament = store
+        .create_tournament(tournament_input(game(&store).await))
+        .await
+        .unwrap();
+    let opens: String = sqlx::query_scalar("SELECT to_char(clock_timestamp() + interval '400 milliseconds', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')").fetch_one(&pool).await.unwrap();
+    let question = store
+        .pickem()
+        .create_question(QuestionInput {
+            tournament_id: tournament.id,
+            kind: QuestionKind::TournamentWinner,
+            params: serde_json::json!({}),
+            points: 20,
+            opens_at: opens,
+            locks_at: "2099-01-01T00:00:00Z".into(),
+        })
+        .await
+        .unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM pickem_question WHERE id = $1 FOR UPDATE")
+        .bind(question.id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let write = {
+        let store = store.clone();
+        tokio::spawn(async move {
+            store
+                .pickem()
+                .update_question(
+                    question.id,
+                    QuestionUpdate {
+                        points: Some(50),
+                        ..Default::default()
+                    },
+                )
+                .await
+        })
+    };
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert!(!write.is_finished());
+    tx.commit().await.unwrap();
+    assert!(matches!(
+        write.await.unwrap(),
+        Err(StoreError::PickemLocked)
+    ));
+    assert!(matches!(
+        store.pickem().delete_question(question.id).await,
+        Err(StoreError::PickemLocked)
+    ));
+    assert_eq!(
+        store
+            .pickem()
+            .find_question(question.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .points,
+        20
+    );
+}
+
+/// Plan d'import d'un tournoi de quatre joueurs : une étape `pool` lancée, têtes de série 1 à 4
+/// et un match terminé.
+fn import_plan(
+    game_id: Uuid,
+    name: &str,
+    description: &str,
+    users: &[Uuid],
+    steps: usize,
+) -> ImportPlan {
+    let step = || StepPlan {
+        definition: step_definition(1, 1, 4, 2),
+        status: StepStatus::Ongoing,
+        groups: vec![
+            users
+                .iter()
+                .zip(1..)
+                .map(|(user, seed)| MemberPlan {
+                    who: Entrant::User(*user),
+                    seed: Some(seed),
+                    points: 0.0,
+                    final_rank: None,
+                    status: StepParticipantStatus::In,
+                })
+                .collect(),
+        ],
+        matches: vec![MatchPlan {
+            schedule: None,
+            group: Some(1),
+            round: Some(1),
+            number: None,
+            bracket: None,
+            best_of: 1,
+            next: None,
+            next_slot: None,
+            loser_next: None,
+            loser_next_slot: None,
+            scheduled_at: None,
+            started_at: None,
+            ended_at: None,
+            status: MatchStatus::Finished,
+            participants: users
+                .iter()
+                .zip(1..)
+                .map(|(user, rank)| EntryPlan {
+                    who: Entrant::User(*user),
+                    stats: serde_json::json!({}),
+                    points: f64::from(5 - rank),
+                    rank: Some(rank),
+                    result: Some(if rank == 1 {
+                        MatchResult::Win
+                    } else {
+                        MatchResult::Loss
+                    }),
+                    slot: None,
+                    games_won: None,
+                })
+                .collect(),
+            games: Vec::new(),
+        }],
+    };
+    ImportPlan {
+        tournaments: vec![TournamentPlan {
+            import: TournamentImport {
+                input: TournamentInput {
+                    name: name.to_string(),
+                    description: Some(description.to_string()),
+                    max_participants: 4,
+                    ..tournament_input(game_id)
+                },
+                status: TournamentStatus::Draft,
+                rules: Vec::new(),
+            },
+            teams: Vec::new(),
+            participants: users
+                .iter()
+                .map(|user| ParticipantPlan {
+                    user_id: Some(*user),
+                    team: None,
+                    status: ParticipantStatus::Registered,
+                    registered_at: None,
+                    responses: no_responses(),
+                })
+                .collect(),
+            steps: (0..steps).map(|_| step()).collect(),
+            expected: None,
+        }],
+    }
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn apply_import_is_one_transaction_with_seeds_and_lock() {
+    let store = store().await;
+    let game_id = game(&store).await;
+    {
+        let mut users = Vec::new();
+        for prefix in ["a", "b", "c", "d"] {
+            users.push(user(&store, prefix).await);
+        }
+        let name = unique("Import");
+
+        let saved = store
+            .apply_import(import_plan(game_id, &name, "première", &users, 1))
+            .await
+            .unwrap();
+        let (tournament, created) = &saved[0];
+        assert!(*created);
+        let steps = store.list_steps(tournament.id).await.unwrap();
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].status, StepStatus::Ongoing);
+        let mut seeds: Vec<Option<i32>> = store
+            .list_step_participants(steps[0].id)
+            .await
+            .unwrap()
+            .iter()
+            .map(|p| p.seed)
+            .collect();
+        seeds.sort();
+        assert_eq!(seeds, [Some(1), Some(2), Some(3), Some(4)]);
+        let matches = store.list_matches(steps[0].id, None, None).await.unwrap();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(
+            store
+                .list_step_match_participants(steps[0].id)
+                .await
+                .unwrap()
+                .len(),
+            4
+        );
+
+        // L'état vu par l'aperçu est revérifié sous verrou : un plan qui croit le tournoi absent,
+        // ou qui en attend un autre état, est refusé sans rien écrire.
+        let stale = store
+            .apply_import(import_plan(game_id, &name, "périmé", &users, 1))
+            .await;
+        assert!(matches!(stale, Err(StoreError::ImportStale)), "{stale:?}");
+        let mut stale = import_plan(game_id, &name, "périmé", &users, 1);
+        stale.tournaments[0].expected = Some("autre état".into());
+        let stale = store.apply_import(stale).await;
+        assert!(matches!(stale, Err(StoreError::ImportStale)), "{stale:?}");
+        let digest = store.tournament_digest(tournament.id).await.unwrap();
+        let existing = |description: &str, steps: usize| {
+            let mut plan = import_plan(game_id, &name, description, &users, steps);
+            plan.tournaments[0].expected = Some(digest.clone());
+            plan
+        };
+
+        // Deux étapes à la même position : l'écriture échoue en cours de route et rien ne change,
+        // ni le tournoi mis à jour (description), ni ses étapes ou ses inscrits.
+        let mut failed = existing("écrasée ?", 2);
+        failed.tournaments[0].import.input.name = name.to_uppercase();
+        let failed = store.apply_import(failed).await;
+        assert!(
+            matches!(failed, Err(StoreError::StepPositionTaken)),
+            "{failed:?}"
+        );
+        let unchanged = store.find_tournament(tournament.id).await.unwrap().unwrap();
+        assert_eq!(unchanged.description.as_deref(), Some("première"));
+        assert_eq!(store.list_steps(tournament.id).await.unwrap(), steps);
+        assert_eq!(
+            store
+                .list_participants(tournament.id, i64::MAX, 0)
+                .await
+                .unwrap()
+                .len(),
+            4
+        );
+
+        // Une tête de série en double est refusée par la base, avec le même retour en arrière.
+        let mut duplicated = existing("doublon", 1);
+        duplicated.tournaments[0].steps[0].groups[0][1].seed = Some(1);
+        assert!(store.apply_import(duplicated).await.is_err());
+        let unchanged = store.find_tournament(tournament.id).await.unwrap().unwrap();
+        assert_eq!(unchanged.description.as_deref(), Some("première"));
+
+        // Remplacer un tournoi existant : mêmes étapes, nouvelles lignes, une seule étape.
+        assert_eq!(
+            store.tournament_digest(tournament.id).await.unwrap(),
+            digest
+        );
+        let replaced = store.apply_import(existing("seconde", 1)).await.unwrap();
+        assert!(!replaced[0].1);
+        assert_eq!(store.list_steps(tournament.id).await.unwrap().len(), 1);
+
+        // Un tournoi en cours est verrouillé.
+        sqlx::query("UPDATE tournaments SET status = 'ongoing' WHERE id = $1")
+            .bind(tournament.id)
+            .execute(
+                &sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+                    .await
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let locked = store
+            .apply_import(import_plan(game_id, &name, "interdit", &users, 1))
+            .await;
+        assert!(
+            matches!(locked, Err(StoreError::TournamentLocked)),
+            "{locked:?}"
+        );
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL"]
+async fn import_rechecks_after_a_concurrent_scoring_update() {
+    let store = Arc::new(store().await);
+    let game_id = game(&store).await;
+    let name = unique("ConcurrentImport");
+    let saved = store
+        .apply_import(import_plan(game_id, &name, "original", &[], 0))
+        .await
+        .unwrap();
+    let id = saved[0].0.id;
+    let stat = store
+        .create_stat(StatInput {
+            name: "Kills".into(),
+            key: unique("kills").replace('-', "_"),
+            kind: StatType::Flat,
+            scope: StatScope::Participant,
+        })
+        .await
+        .unwrap();
+    store.link_stat(game_id, stat.id).await.unwrap();
+    let rule = store
+        .create_scoring_rule(ScoringRuleInput {
+            tournament_id: id,
+            stat_id: stat.id,
+            definition: ScoringRuleDefinition {
+                mode: ScoringMode::Linear,
+                coefficient: Some(1.0),
+                points_table: None,
+            },
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let mut plan = import_plan(game_id, &name, "replacement", &[], 0);
+    plan.tournaments[0].expected = Some(store.tournament_digest(id).await.unwrap());
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let mut writer = pool.begin().await.unwrap();
+    sqlx::query("UPDATE scoring_rule SET coefficient = 9 WHERE id = $1")
+        .bind(rule.id)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let importer = store.clone();
+    let task = tokio::spawn(async move { importer.apply_import(plan).await });
+    // The old implementation reads the old digest, then waits on DELETE and loses this update.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    writer.commit().await.unwrap();
+    assert!(matches!(task.await.unwrap(), Err(StoreError::ImportStale)));
+    assert_eq!(
+        store
+            .find_scoring_rule(rule.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .coefficient,
+        Some(9.0)
+    );
+    assert_eq!(
+        store
+            .find_tournament(id)
+            .await
+            .unwrap()
+            .unwrap()
+            .description
+            .as_deref(),
+        Some("original")
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn google_identities_are_unique_and_never_the_last_method_removed() {
+    use api_public::store::{GOOGLE, OAuthPurpose, OAuthState, SecurityStore, Unlink};
+    let store = store().await;
+    let sub = unique("sub");
+    let email = format!("{}@gmail.com", unique("g"));
+    let user = store
+        .create_oauth_user(&unique("g"), &email, "hash", GOOGLE, &sub)
+        .await
+        .unwrap();
+    assert!(user.email_verified_at.is_some());
+    assert_eq!(
+        store
+            .find_user_by_identity(GOOGLE, &sub)
+            .await
+            .unwrap()
+            .unwrap()
+            .id,
+        user.id
+    );
+    // Même identité, ou même adresse : refusé, rien n'est créé.
+    assert!(matches!(
+        store
+            .create_oauth_user(
+                &unique("g"),
+                &format!("{}@x.fr", unique("o")),
+                "h",
+                GOOGLE,
+                &sub
+            )
+            .await,
+        Err(StoreError::IdentityTaken)
+    ));
+    assert!(matches!(
+        store
+            .create_oauth_user(&unique("g"), &email, "h", GOOGLE, &unique("sub"))
+            .await,
+        Err(StoreError::EmailTaken)
+    ));
+    let other = store.create_user(&unique("o"), None, "h").await.unwrap();
+    assert!(matches!(
+        store.link_identity(other.id, GOOGLE, &sub, None).await,
+        Err(StoreError::IdentityTaken)
+    ));
+
+    let status = store.security_status(user.id).await.unwrap();
+    assert!(!status.password_set && status.google_linked && !status.totp_enabled);
+    assert_eq!(
+        store.unlink_identity(user.id, GOOGLE).await.unwrap(),
+        Unlink::LastMethod
+    );
+    store
+        .update_user(
+            user.id,
+            UserUpdate {
+                password_hash: Some("choisi".into()),
+                ..UserUpdate::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(store.security_status(user.id).await.unwrap().password_set);
+    let ttl = Duration::from_secs(60);
+    let refresh = unique("r");
+    store
+        .insert_refresh_token(user.id, &refresh, ttl)
+        .await
+        .unwrap();
+    assert_eq!(
+        store.unlink_identity(user.id, GOOGLE).await.unwrap(),
+        Unlink::Unlinked
+    );
+    assert_eq!(
+        store.unlink_identity(user.id, GOOGLE).await.unwrap(),
+        Unlink::NotLinked
+    );
+    assert!(
+        !store
+            .rotate_refresh_token(user.id, &refresh, &unique("n"), ttl)
+            .await
+            .unwrap()
+    );
+
+    // `state` OAuth à usage unique, même en parallèle.
+    let state_hash = format!("{:0>64}", unique("s").replace('-', ""));
+    let saved = OAuthState {
+        purpose: OAuthPurpose::Link,
+        user_id: Some(user.id),
+        code_verifier: "v".into(),
+        nonce: "n".into(),
+    };
+    store
+        .save_oauth_state(&state_hash, &saved, ttl)
+        .await
+        .unwrap();
+    let (a, b) = tokio::join!(
+        store.take_oauth_state(&state_hash),
+        store.take_oauth_state(&state_hash)
+    );
+    let taken: Vec<_> = [a.unwrap(), b.unwrap()].into_iter().flatten().collect();
+    assert_eq!(taken, vec![saved]);
+    let expired = format!("{:0>64}", unique("e").replace('-', ""));
+    store
+        .save_oauth_state(&expired, &taken[0], Duration::ZERO)
+        .await
+        .unwrap();
+    assert!(store.take_oauth_state(&expired).await.unwrap().is_none());
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn totp_steps_recovery_codes_and_challenges_are_single_use() {
+    use api_public::store::SecurityStore;
+    let store = store().await;
+    let user = store.create_user(&unique("t"), None, "h").await.unwrap();
+    let id = user.id;
+    let hash = |s: &str| format!("{:0>64}", s);
+
+    assert!(
+        !store.enable_totp(id, b"chiffre-1", 10, &[]).await.unwrap(),
+        "rien en attente"
+    );
+    assert!(store.stage_totp(id, b"chiffre-1").await.unwrap());
+    assert!(
+        store.stage_totp(id, b"chiffre-2").await.unwrap(),
+        "remplacé"
+    );
+    let record = store.find_totp(id).await.unwrap().unwrap();
+    assert_eq!(record.ciphertext, b"chiffre-2");
+    assert!(!record.enabled);
+    let codes = vec![hash(&format!("a{id}")), hash(&format!("b{id}"))];
+    // Le code a confirmé « chiffre-1 », remplacé depuis par un nouvel enrôlement : refus.
+    assert!(
+        !store
+            .enable_totp(id, b"chiffre-1", 100, &codes)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .enable_totp(id, b"chiffre-2", 100, &codes)
+            .await
+            .unwrap()
+    );
+    assert!(!store.stage_totp(id, b"x").await.unwrap(), "déjà active");
+    let status = store.security_status(id).await.unwrap();
+    assert!(status.totp_enabled);
+    assert_eq!(status.recovery_codes_remaining, 2);
+
+    // Pas déjà consommé, ou antérieur : rejeu refusé.
+    assert!(!store.use_totp_step(id, 100).await.unwrap());
+    assert!(!store.use_totp_step(id, 99).await.unwrap());
+    let (a, b) = tokio::join!(store.use_totp_step(id, 101), store.use_totp_step(id, 101));
+    assert!(a.unwrap() ^ b.unwrap(), "un seul usage simultané");
+
+    let (a, b) = tokio::join!(
+        store.consume_recovery_code(id, &codes[0]),
+        store.consume_recovery_code(id, &codes[0])
+    );
+    assert!(a.unwrap() ^ b.unwrap());
+    let fresh = vec![hash(&format!("c{id}"))];
+    assert!(store.replace_recovery_codes(id, &fresh).await.unwrap());
+    assert!(!store.consume_recovery_code(id, &codes[1]).await.unwrap());
+    assert_eq!(
+        store
+            .security_status(id)
+            .await
+            .unwrap()
+            .recovery_codes_remaining,
+        1
+    );
+
+    let challenge = hash(&format!("m{id}"));
+    store
+        .create_mfa_challenge(id, &challenge, Duration::from_secs(60))
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(
+            store.attempt_mfa_challenge(&challenge, 2).await.unwrap(),
+            Some(id)
+        );
+    }
+    assert_eq!(
+        store.attempt_mfa_challenge(&challenge, 2).await.unwrap(),
+        None
+    );
+    assert!(store.consume_mfa_challenge(&challenge).await.unwrap());
+    assert!(!store.consume_mfa_challenge(&challenge).await.unwrap());
+
+    let key = hash(&format!("k{id}"));
+    for _ in 0..3 {
+        assert!(
+            store
+                .allow_attempt(&key, 3, Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
+    }
+    assert!(
+        !store
+            .allow_attempt(&key, 3, Duration::from_secs(60))
+            .await
+            .unwrap()
+    );
+
+    assert!(store.disable_totp(id).await.unwrap());
+    assert!(!store.disable_totp(id).await.unwrap());
+    let status = store.security_status(id).await.unwrap();
+    assert!(!status.totp_enabled);
+    assert_eq!(status.recovery_codes_remaining, 0);
 }

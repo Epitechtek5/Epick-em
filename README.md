@@ -1,5 +1,7 @@
 # Epick'em
 
+[![CD](https://github.com/Epitechtek5/Epick-em/actions/workflows/cd.yml/badge.svg?branch=main)](https://github.com/Epitechtek5/Epick-em/actions/workflows/cd.yml)
+
 Plateforme de tournois et de pronostics (Pick'em) en temps réel.
 
 ## Démarrage rapide

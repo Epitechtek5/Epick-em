@@ -14,6 +14,7 @@ import {
   TOURNAMENT_ID,
   TT_MINE,
   USERS,
+  noInvitations,
   userResponse,
 } from '@/test/render'
 
@@ -25,6 +26,8 @@ function server(on?: (path: string, init: RequestInit) => Response | undefined) 
     if (custom) return custom
     const user = userResponse(path)
     if (user) return user
+    const noInvites = noInvitations(path)
+    if (noInvites) return noInvites
     const method = init.method ?? 'GET'
     if (path.startsWith('/users')) return jsonResponse(200, USERS)
     if (path.startsWith(`/tournaments/${TOURNAMENT_ID}/teams?`)) return jsonResponse(200, [TT_MINE, TT_OTHER])
@@ -64,7 +67,7 @@ describe('Équipes de tournoi', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Équipes du tournoi' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Karmine Corp' })).toHaveAttribute('href', `/tournament-teams/${TT_MINE.id}`)
     expect(screen.getByRole('link', { name: 'Solo' })).toBeInTheDocument()
-    expect(fetchMock.mock.calls[0][0]).toBe(`/api/tournaments/${TOURNAMENT_ID}/teams?limit=13&offset=0`)
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(`/api/tournaments/${TOURNAMENT_ID}/teams?limit=13&offset=0`)
   })
 
   it('refuse un identifiant de tournoi invalide sans requête', () => {
@@ -190,12 +193,16 @@ describe('Équipes de tournoi', () => {
     expect(screen.getByText('Créée pour ce tournoi')).toBeInTheDocument()
     await screen.findByRole('list', { name: 'Membres actifs' })
     expect(screen.queryByRole('button', { name: 'Supprimer l’équipe de tournoi' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Compte à ajouter')).not.toBeInTheDocument()
+    // L'ajout direct est réservé aux administrateurs globaux (comme côté serveur).
+    if (role === 'admin') expect(await screen.findByLabelText('Compte à ajouter')).toBeInTheDocument()
+    else expect(screen.queryByLabelText('Compte à ajouter')).not.toBeInTheDocument()
+    // Seul le propriétaire invite.
+    expect(screen.queryByRole('form', { name: 'Nouvelle invitation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Passer bob/ })).not.toBeInTheDocument()
   })
 
-  it('ajoute un membre et gère 409 player_already_registered', async () => {
-    signInAs('user')
+  it('un administrateur ajoute un membre et gère 409 player_already_registered', async () => {
+    signInAs('admin')
     const user = userEvent.setup()
     server((path, init) =>
       init.method === 'POST' && path.startsWith('/tournament-teams/')

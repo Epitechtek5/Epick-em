@@ -16,6 +16,7 @@ import { StateMessage } from '@/components/games/StateMessage'
 import { Chip, EmptyState, SectionCard } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
 import { listSteps } from '@/features/steps/api'
 import { stepErrorKey } from '@/features/steps/errors'
 import { formatLabelKey, matchTypeLabelKey } from '@/features/steps/labels'
@@ -51,6 +52,8 @@ function PositionBubble({ step }: { step: Step }) {
 // tournoi n'a pas démarré ; le détail, les groupes et le lancement sont sur la page de l'étape.
 export function StepsSection({ tournament, canManage }: { tournament: Tournament; canManage: boolean }) {
   const { t } = useI18n()
+  // Tournoi importé : le format et la progression appartiennent à la source, pas aux règles locales.
+  const { source } = useTournamentSource()
   const { state, reload } = useAsyncResource((signal) => listSteps(tournament.id, signal), [tournament.id, tournament.status])
   const editable = stepsEditable(tournament.status)
   const steps = state.status === 'success' ? state.data : []
@@ -61,7 +64,7 @@ export function StepsSection({ tournament, canManage }: { tournament: Tournament
       id="steps-title"
       icon={Route01Icon}
       title={t('steps.title')}
-      subtitle={t('steps.sectionHint')}
+      subtitle={t(source ? 'external.competition.stepsHint' : 'steps.sectionHint')}
       actions={
         <>
           <Button variant="outline" size="sm" onClick={reload}>
@@ -83,7 +86,7 @@ export function StepsSection({ tournament, canManage }: { tournament: Tournament
           {t('steps.locked')}
         </p>
       ) : null}
-      {!canManage ? <p className="text-sm text-muted-foreground">{t('steps.readOnly')}</p> : null}
+      {!canManage && !source ? <p className="text-sm text-muted-foreground">{t('steps.readOnly')}</p> : null}
 
       {state.status === 'loading' ? <StateMessage kind="loading">{t('steps.loading')}</StateMessage> : null}
       {state.status === 'error' ? (
@@ -119,12 +122,16 @@ export function StepsSection({ tournament, canManage }: { tournament: Tournament
                     <StepStatusBadge status={step.status} />
                     <Chip>{t(matchTypeLabelKey(step.match_type))}</Chip>
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {t('steps.summary', { groups: step.group_count, size: step.group_size, advance: step.advance_per_group })}
-                  </p>
-                  <p className="text-sm font-medium">
-                    {t('steps.flow', { capacity: capacityOf(step), qualified: qualifiedOf(step) })}
-                  </p>
+                  {source ? null : (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        {t('steps.summary', { groups: step.group_count, size: step.group_size, advance: step.advance_per_group })}
+                      </p>
+                      <p className="text-sm font-medium">
+                        {t('steps.flow', { capacity: capacityOf(step), qualified: qualifiedOf(step) })}
+                      </p>
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {canManage && editable ? (
@@ -160,7 +167,7 @@ export function StepsSection({ tournament, canManage }: { tournament: Tournament
               {index < steps.length - 1 ? (
                 <span aria-hidden="true" className="flex items-center gap-2 py-1.5 pl-7 text-xs font-medium text-muted-foreground">
                   <Icon icon={ArrowDown01Icon} size={14} />
-                  {qualifiedOf(step)}
+                  {source ? null : qualifiedOf(step)}
                 </span>
               ) : null}
             </li>
@@ -168,14 +175,16 @@ export function StepsSection({ tournament, canManage }: { tournament: Tournament
         </ol>
       ) : null}
 
-      {editable ? <ChainCheck tournament={tournament} steps={steps} /> : null}
+      {editable && !source ? <ChainCheck tournament={tournament} steps={steps} /> : null}
 
-      <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-        <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
-        <span>
-          {t('steps.chain.hint')} {t('steps.matches.limits')}
-        </span>
-      </p>
+      {source ? null : (
+        <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+          <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
+          <span>
+            {t('steps.chain.hint')} {t('steps.matches.limits')}
+          </span>
+        </p>
+      )}
     </SectionCard>
   )
 }
