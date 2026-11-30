@@ -12,6 +12,15 @@ import { GoogleSignInButton } from '../src/components/google-sign-in-button';
 import { useAuth } from '../src/features/auth/session';
 import { consumeGoogle, startGoogle } from '../src/features/auth/google';
 import { apiRequest, authenticatedRequest, ApiError } from '../src/lib/api';
+import { InvitationActivityProvider } from '../src/features/invitations/activity';
+
+jest.mock('../src/features/invitations/api', () => ({
+  listInvitations: jest.fn(async () => ({ items: [], total: 0 })),
+}));
+jest.mock('expo-notifications', () => ({
+  setBadgeCountAsync: jest.fn(async () => true),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
 
 jest.mock('../src/features/auth/session', () => ({ useAuth: jest.fn() }));
 jest.mock('../src/features/auth/google', () => ({
@@ -178,4 +187,31 @@ it('does not auto-link after switching accounts while security status loads', as
   });
   expect(authenticatedRequest).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('redirect')).toBeNull();
+});
+
+it('keeps the Google callback mounted when invitation activity starts after login', async () => {
+  const session = jest.mocked(useAuth).getMockImplementation()!();
+  jest.mocked(useAuth).mockReturnValue({ ...session, user: null, token: null });
+  jest
+    .mocked(consumeGoogle)
+    .mockResolvedValueOnce({ code: 'test', state: 'test', linking: false })
+    .mockRejectedValue(
+      new ApiError(400, 'Consumed state', 'invalid_oauth_state'),
+    );
+  const view = await render(
+    <InvitationActivityProvider>
+      <GoogleCallbackScreen />
+    </InvitationActivityProvider>,
+  );
+  await waitFor(() => expect(completeGoogle).toHaveBeenCalledTimes(1));
+  jest.mocked(useAuth).mockReturnValue(session);
+  await view.rerender(
+    <InvitationActivityProvider>
+      <GoogleCallbackScreen />
+    </InvitationActivityProvider>,
+  );
+  expect(await screen.findByTestId('redirect')).toHaveTextContent('/');
+  expect(consumeGoogle).toHaveBeenCalledTimes(1);
+  expect(apiRequest).toHaveBeenCalledTimes(1);
+  expect(authenticatedRequest).not.toHaveBeenCalled();
 });

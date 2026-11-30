@@ -10,6 +10,7 @@ import { StepStatusBadge } from '@/components/steps/StepBadges'
 import { EmptyState, PageHero, SectionCard } from '@/components/tournaments/ui'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
 import { listMatches } from '@/features/matches/api'
 import { matchErrorKey } from '@/features/matches/errors'
 import { groupIndexes, matchesPath, matchNumbers } from '@/features/matches/organize'
@@ -30,6 +31,7 @@ import { cn } from '@/lib/utils'
 export default function StepBracketPage() {
   const { tournamentId = '', stepId = '' } = useParams()
   const { t } = useI18n()
+  const { source } = useTournamentSource()
   const valid = isUuid(tournamentId) && isUuid(stepId)
   const [view, setView] = useState<'graph' | 'list'>('graph')
 
@@ -128,10 +130,12 @@ export default function StepBracketPage() {
             </Button>
           }
         >
-          <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
-            {t('matches.noGeneration')}
-          </p>
+          {source ? null : (
+            <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+              <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
+              {t('matches.noGeneration')}
+            </p>
+          )}
           {data.matches.length === 0 ? (
             <EmptyState icon={SwordIcon}>{t('matches.empty')}</EmptyState>
           ) : elimination ? (

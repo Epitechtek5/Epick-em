@@ -33,33 +33,37 @@ interface Activity {
   acknowledge: () => void;
   dismiss: () => void;
 }
-const Context = createContext<Activity>({
+const emptyActivity: Activity = {
   count: 0,
   responses: 0,
   notice: null,
   refresh: async () => {},
   acknowledge: () => {},
   dismiss: () => {},
-});
+};
+const Context = createContext<Activity>(emptyActivity);
 export const useInvitationActivity = () => useContext(Context);
 
 export function InvitationActivityProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
-  return user ? (
-    <AccountActivity key={user.id} accountId={user.id}>
-      {children}
-    </AccountActivity>
-  ) : (
+  const [activity, setActivity] = useState<{
+    accountId: string;
+    value: Activity;
+  } | null>(null);
+  return (
     <Context.Provider
-      value={{
-        count: 0,
-        responses: 0,
-        notice: null,
-        refresh: async () => {},
-        acknowledge: () => {},
-        dismiss: () => {},
-      }}
+      value={
+        user && activity?.accountId === user.id ? activity.value : emptyActivity
+      }
     >
+      {/* Reset account activity without remounting navigation or OAuth callbacks. */}
+      {user ? (
+        <AccountActivity
+          key={user.id}
+          accountId={user.id}
+          onChange={setActivity}
+        />
+      ) : null}
       {children}
     </Context.Provider>
   );
@@ -67,8 +71,11 @@ export function InvitationActivityProvider({ children }: PropsWithChildren) {
 
 function AccountActivity({
   accountId,
-  children,
-}: PropsWithChildren<{ accountId: string }>) {
+  onChange,
+}: {
+  accountId: string;
+  onChange: (activity: { accountId: string; value: Activity }) => void;
+}) {
   const { token } = useAuth();
   const [count, setCount] = useState(0);
   const [responses, setResponses] = useState(0);
@@ -207,13 +214,22 @@ function AccountActivity({
     };
   }, [count]);
 
-  return (
-    <Context.Provider
-      value={{ count, responses, notice, refresh, acknowledge, dismiss }}
-    >
-      {children}
-    </Context.Provider>
-  );
+  useEffect(() => {
+    onChange({
+      accountId,
+      value: { count, responses, notice, refresh, acknowledge, dismiss },
+    });
+  }, [
+    accountId,
+    count,
+    responses,
+    notice,
+    refresh,
+    acknowledge,
+    dismiss,
+    onChange,
+  ]);
+  return null;
 }
 
 export function InvitationActivityBanner() {

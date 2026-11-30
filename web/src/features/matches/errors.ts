@@ -17,6 +17,7 @@ export function matchErrorKey(error: unknown, action: MatchAction = 'default'): 
     if (error.status === 403) return 'matches.errors.forbidden'
     if (error.status === 404) return 'matches.errors.notFound'
     if (error.status === 409) {
+      if (getErrorCode(error.body) === 'externally_managed') return 'external.errors.readOnly'
       if (getErrorCode(error.body) !== 'invalid_status_transition') return 'matches.errors.conflict'
       if (action === 'status') return 'matches.errors.statusConflict'
       if (action === 'delete') return 'matches.errors.deleteConflict'

@@ -27,6 +27,18 @@ npm audit --omit=dev --audit-level=moderate
 
 Raw npm audits still report an upstream picomatch vulnerability. The CI policy temporarily accepts only that advisory until December 1, 2026 (UTC); consult the security document for its exact scope and remaining risk. `npm run build` exports JavaScript bundles; native artifacts require the platform build scripts.
 
+## External tournament discovery and consultation
+
+Administrators can use **Tournaments → Import external** to resolve a tournament URL or search a configured connector by name. Select 1–20 source events and a local game, review the available event metadata, then confirm the import. Existing imports are opened rather than duplicated. **External imports** lists synchronization freshness and provides manual synchronization and confirmed removal; removal also deletes the imported tournament's local predictions and Pick'em answers.
+
+Confirmation requests `POST /external-tournaments?background=true`. The server returns `202` once the import is registered, then retrieves participants and results in the background. The tournament shows an import-in-progress message and checks every five seconds until the first snapshot is available; it is safe to leave the screen. Provider failures remain registered for retry. An import request without a response is bounded to 45 seconds and directs the user to check External imports before trying again, since the server may have accepted it.
+
+Imported tournaments display their original source, a safe HTTP(S) link when available, and the last successful synchronization time. Competition writes and direct editor links are blocked, including for administrators. Existing phases and bracket views remain available; **Competition** shows canonical event phases, participants/seeds, standings, scores, games, stages and characters according to observed backend capabilities. Missing values remain explicitly unavailable. Imported entrant names do not require local user accounts. Source scores are displayed separately from local scoring points.
+
+The authenticated source endpoint accepts `?details=true` to include the canonical snapshot and observed capabilities. It excludes administrative error diagnostics. The app refreshes source metadata on focus and every 30 seconds while the screen is focused; a changed synchronization timestamp refreshes the affected screen. Previously loaded data remains in memory during temporary read failures for the same account and resource, with an error notice. Authentication, authorization and resource removal failures discard affected data. This does not provide persistent offline storage or allow browsing never-loaded screens offline.
+
+The client only calls the generic backend connector API. Provider credentials, synchronization and result recalculation stay on the server. The backend's existing spectator-owned prediction and Pick'em routes remain writable; this issue does not introduce new prediction/Pick'em screens where none existed in the mobile app.
+
 ## Tournament import previews
 
 Administrators select a JSON or CSV file, review the backend-generated preview, and explicitly confirm before any data is imported. Destructive replacements/deletions require a separate acknowledgement. Resource counts, server-planned seeding, group placement, match results and progression are expandable and paginated for large files. The mobile client never calculates scoring or qualifications.

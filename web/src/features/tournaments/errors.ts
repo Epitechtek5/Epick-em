@@ -17,6 +17,7 @@ const CODES: Record<string, MessageKey> = {
   invalid_participant_state: 'tournaments.errors.participantState',
   ownership_changed: 'tournaments.errors.ownershipChanged',
   stat_in_use: 'stats.errors.inUse',
+  externally_managed: 'external.errors.readOnly',
 }
 
 // Champs détaillés d'un 400 (`errors`) : le premier trouvé l'emporte.

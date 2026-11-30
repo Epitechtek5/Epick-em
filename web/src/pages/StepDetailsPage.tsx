@@ -23,6 +23,7 @@ import { TournamentStatusBadge } from '@/components/tournaments/TournamentStatus
 import { Chip, FactTile, PageHero } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
 import { readNotice } from '@/features/games/notice'
 import { deleteStep, listSteps } from '@/features/steps/api'
 import { stepErrorKey } from '@/features/steps/errors'
@@ -44,6 +45,7 @@ export default function StepDetailsPage() {
   const { tournamentId = '', stepId = '' } = useParams()
   const { t } = useI18n()
   const { refreshRole } = useAuth()
+  const { source } = useTournamentSource()
   const navigate = useNavigate()
   const notice = readNotice(useLocation().state)
   const valid = isUuid(tournamentId) && isUuid(stepId)
@@ -161,41 +163,50 @@ export default function StepDetailsPage() {
                 <span className="block">{t(matchTypeLabelKey(step.match_type))}</span>
                 <span className="block font-normal text-muted-foreground">{t(matchTypeDescKey(step.match_type))}</span>
               </FactTile>
-              <FactTile icon={GridViewIcon} label={t('steps.sections.groups')}>
-                <span className="block">
-                  {t('steps.summary', { groups: step.group_count, size: step.group_size, advance: step.advance_per_group })}
-                </span>
-                <span className="block font-normal text-muted-foreground">
-                  {t('steps.matchesPerGroup')}{t('common.colon')} {step.matches_per_group}
-                </span>
-              </FactTile>
-              <FactTile icon={RankingIcon} label={t('steps.chain.title')}>
-                {t('steps.flow', { capacity: capacityOf(step), qualified: qualifiedOf(step) })}
-              </FactTile>
+              {/* Tournoi importé : capacité, départages et règles locales n'ont pas de sens. */}
+              {source ? null : (
+                <>
+                  <FactTile icon={GridViewIcon} label={t('steps.sections.groups')}>
+                    <span className="block">
+                      {t('steps.summary', { groups: step.group_count, size: step.group_size, advance: step.advance_per_group })}
+                    </span>
+                    <span className="block font-normal text-muted-foreground">
+                      {t('steps.matchesPerGroup')}{t('common.colon')} {step.matches_per_group}
+                    </span>
+                  </FactTile>
+                  <FactTile icon={RankingIcon} label={t('steps.chain.title')}>
+                    {t('steps.flow', { capacity: capacityOf(step), qualified: qualifiedOf(step) })}
+                  </FactTile>
+                </>
+              )}
             </dl>
 
-            <div className="grid gap-2 rounded-xl bg-card p-4 shadow-sm ring-1 ring-foreground/10">
-              <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('steps.tiebreak')}</h3>
-              {step.tiebreak.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('steps.tiebreakEmpty')}</p>
-              ) : (
-                <ol aria-label={t('steps.tiebreakList')} className="flex flex-wrap gap-2">
-                  {step.tiebreak.map((key, index) => (
-                    <li key={key}>
-                      <Chip>
-                        <span className="font-mono font-bold" aria-hidden="true">
-                          {index + 1}.
-                        </span>
-                        <span className="sr-only">{t('steps.tiebreakPriority', { n: index + 1 })}{t('common.colon')} </span>
-                        {isSupportedCriterion(key) ? tiebreakLabel(t, key) : <code className="font-mono">{key}</code>}
-                      </Chip>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
+            {source ? null : (
+              <>
+                <div className="grid gap-2 rounded-xl bg-card p-4 shadow-sm ring-1 ring-foreground/10">
+                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('steps.tiebreak')}</h3>
+                  {step.tiebreak.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('steps.tiebreakEmpty')}</p>
+                  ) : (
+                    <ol aria-label={t('steps.tiebreakList')} className="flex flex-wrap gap-2">
+                      {step.tiebreak.map((key, index) => (
+                        <li key={key}>
+                          <Chip>
+                            <span className="font-mono font-bold" aria-hidden="true">
+                              {index + 1}.
+                            </span>
+                            <span className="sr-only">{t('steps.tiebreakPriority', { n: index + 1 })}{t('common.colon')} </span>
+                            {isSupportedCriterion(key) ? tiebreakLabel(t, key) : <code className="font-mono">{key}</code>}
+                          </Chip>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
 
-            <StepRulesSummary step={step} />
+                <StepRulesSummary step={step} />
+              </>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={reload}>
@@ -228,7 +239,9 @@ export default function StepDetailsPage() {
             {deleteError ? <StateMessage kind="error">{t(deleteError)}</StateMessage> : null}
           </article>
 
-          <StepLifecycle key={step.id} tournament={tournament} step={step} steps={steps} canManage={isAdmin} onChanged={applyChanges} />
+          {source ? null : (
+            <StepLifecycle key={step.id} tournament={tournament} step={step} steps={steps} canManage={isAdmin} onChanged={applyChanges} />
+          )}
           {isAdmin && step.status === 'ongoing' ? (
             <StepGeneration tournament={tournament} step={step} version={version} onGenerated={() => setVersion((v) => v + 1)} />
           ) : null}
