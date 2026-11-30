@@ -38,6 +38,7 @@ impl Event {
     pub fn tournament_id(&self) -> Uuid {
         match &self.kind {
             EventKind::TournamentChanged { tournament_id, .. }
+            | EventKind::ScoreCorrected { tournament_id, .. }
             | EventKind::TournamentDeleted { tournament_id } => *tournament_id,
         }
     }
@@ -63,6 +64,13 @@ pub enum EventKind {
         match_id: Option<Uuid>,
         cause: ChangeCause,
     },
+    /// A committed correction invalidates spectator results, even after settlement.
+    #[serde(rename = "score.corrected")]
+    ScoreCorrected {
+        tournament_id: Uuid,
+        match_id: Option<Uuid>,
+        cause: ChangeCause,
+    },
     /// Le tournoi a été supprimé.
     TournamentDeleted { tournament_id: Uuid },
 }
@@ -79,6 +87,14 @@ pub struct LiveMessage {
 }
 
 impl LiveMessage {
+    /// Local control message: the Pub/Sub subscription was restored after a possible gap.
+    pub fn resync() -> Self {
+        Self::new("*", "resync", Value::Null)
+    }
+    pub fn is_resync(&self) -> bool {
+        self.topic == "*" && self.event == "resync"
+    }
+
     pub fn new(topic: impl Into<String>, event: impl Into<String>, data: Value) -> Self {
         LiveMessage {
             topic: topic.into(),
@@ -96,6 +112,8 @@ pub mod live {
     pub const TOURNAMENT_DELETED: &str = "tournament.deleted";
     /// Un pronostic a été posé, changé ou retiré sur un match : `{ tournament_id, match_id }`.
     pub const PREDICTIONS_UPDATED: &str = "predictions.updated";
+    /// Prediction or Pick'em outcomes changed, including zero-point outcomes.
+    pub const PICKEM_RESOLVED: &str = "pickem.resolved";
     /// Points des pronostics recalculés : `{ tournament_id }`.
     pub const LEADERBOARD_UPDATED: &str = "leaderboard.updated";
 }

@@ -226,6 +226,7 @@ impl TournamentConnector for FakeSource {
 }
 
 struct Setup {
+    events: Arc<infra::MemoryBus>,
     source: Arc<FakeSource>,
     admin: String,
     player: String,
@@ -270,12 +271,16 @@ async fn build<F: std::future::Future<Output = ()>>(
         down: AtomicBool::new(false),
         finished: AtomicBool::new(false),
     });
+    let events = Arc::new(infra::MemoryBus::new());
     let sync = SyncService::new(
         ConnectorRegistry::new().register(source.clone()),
         sync_store,
         SyncPolicy::default(),
     )
-    .with_projector(Arc::new(StoreProjector::new(store.clone())));
+    .with_projector(Arc::new(
+        StoreProjector::new(store.clone())
+            .with_bus(events.clone(), Arc::new(infra::MemoryLive::new())),
+    ));
     let config = AuthConfig {
         jwt_secret: common::SECRET.into(),
         access_token_ttl: Duration::from_secs(900),
@@ -305,6 +310,7 @@ async fn build<F: std::future::Future<Output = ()>>(
     (
         app,
         Setup {
+            events,
             source,
             admin,
             player,
@@ -1063,4 +1069,45 @@ async fn check_predictions_in_db(
         count("SELECT count(*) FROM prediction WHERE tournament_id = $1::uuid").await,
         0
     );
+}
+
+#[actix_web::test]
+async fn synchronisations_publish_only_real_changes() {
+    use domain::events::{ChangeCause, EventKind};
+    let (app, s) = setup().await;
+    let source = import(&app, &s).await;
+    let id = source["id"].as_str().unwrap().to_string();
+    let tournament: uuid::Uuid = source["tournament_id"].as_str().unwrap().parse().unwrap();
+    let changes = |s: &Setup| {
+        s.events
+            .published()
+            .into_iter()
+            .filter(|e| {
+                e.kind
+                    == EventKind::TournamentChanged {
+                        tournament_id: tournament,
+                        match_id: None,
+                        cause: ChangeCause::ExternalSync,
+                    }
+            })
+            .count()
+    };
+    assert_eq!(changes(&s), 1, "premier instantané");
+    let sync = format!("/external-tournaments/{id}/sync");
+    post(&app, &sync, &s.admin, json!({})).await;
+    assert_eq!(changes(&s), 1, "rien n'a changé chez la source");
+    s.source.finished.store(true, Ordering::SeqCst);
+    post(&app, &sync, &s.admin, json!({})).await;
+    assert_eq!(changes(&s), 2, "le set s'est terminé");
+    s.source.finished.store(false, Ordering::SeqCst);
+    post(&app, &sync, &s.admin, json!({})).await;
+    assert_eq!(changes(&s), 2);
+    assert!(s.events.published().iter().any(|e| {
+        e.kind
+            == EventKind::ScoreCorrected {
+                tournament_id: tournament,
+                match_id: None,
+                cause: ChangeCause::ExternalSync,
+            }
+    }));
 }
