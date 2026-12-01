@@ -15,6 +15,7 @@ import {
   RefreshIcon,
   StopIcon,
   SwordIcon,
+  Target02Icon,
   UserMultipleIcon,
 } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
@@ -28,6 +29,7 @@ import { SlotLabel } from '@/components/matches/MatchCard'
 import { MatchResultsForm } from '@/components/matches/MatchResultsForm'
 import { MatchSeriesSection } from '@/components/matches/MatchSeriesSection'
 import { StatsCell } from '@/components/matches/StatsCell'
+import { MatchPredictionPanel } from '@/components/predictions/MatchPredictionPanel'
 import { StepStatusBadge } from '@/components/steps/StepBadges'
 import { Avatar, FactTile, PageHero, SectionCard } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -58,6 +60,7 @@ import { getTournament, listScoringRules } from '@/features/tournaments/api'
 import { formatDateTime, formatPoints } from '@/features/tournaments/format'
 import { useAsyncResource } from '@/hooks/use-async-resource'
 import { useDocumentTitle } from '@/hooks/use-document-title'
+import { useLiveUpdates } from '@/hooks/use-live-updates'
 import { useTournamentAccess } from '@/hooks/use-tournament-access'
 import { useParticipantIdentities, type Identity } from '@/hooks/use-participant-identities'
 import { useUsernames } from '@/hooks/use-usernames'
@@ -92,7 +95,7 @@ export default function MatchDetailsPage() {
   const notice = readNotice(useLocation().state)
   const valid = isUuid(tournamentId) && isUuid(stepId) && isUuid(matchId)
 
-  const { state, reload } = useAsyncResource(
+  const { state, reload, refresh } = useAsyncResource(
     async (signal) => {
       if (!valid) throw new ApiError(404, undefined)
       const [tournament, steps, match, matches, groups] = await Promise.all([
@@ -121,6 +124,10 @@ export default function MatchDetailsPage() {
   const { access } = useTournamentAccess(tournament)
   const isAdmin = access.can_manage
   const canReferee = access.can_referee
+  // Spectateurs : le match suit le temps réel. Un arbitre garde sa saisie en cours (« Actualiser »).
+  useLiveUpdates(valid ? `tournament:${tournamentId}` : null, ['tournament.updated'], () => {
+    if (!canReferee) refresh()
+  })
 
   const scoring = useAsyncResource(
     async (signal) => {
@@ -329,6 +336,16 @@ export default function MatchDetailsPage() {
                 </span>
               </FactTile>
             </dl>
+
+            <SectionCard id="match-predictions-title" icon={Target02Icon} title={t('predictions.match.title')} subtitle={t('predictions.match.hint')}>
+              <MatchPredictionPanel
+                key={match.id}
+                tournamentId={tournamentId}
+                match={match}
+                matchType={step.match_type}
+                nameOf={(id) => identity(id).name}
+              />
+            </SectionCard>
 
             {next || loserNext || feeding.length > 0 ? (
               <div className="grid gap-1 rounded-xl bg-card p-4 text-sm shadow-sm ring-1 ring-foreground/10">
