@@ -5,6 +5,8 @@ import {
   Analytics01Icon,
   Logout01Icon,
   Mail01Icon,
+  RankingIcon,
+  Target02Icon,
   UserGroupIcon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
@@ -26,6 +28,8 @@ const NAV_ITEMS: Array<{ to: string; label: MessageKey; icon: IconSvgElement }> 
   { to: '/stats', label: 'nav.stats', icon: Analytics01Icon },
   { to: '/teams', label: 'nav.teams', icon: UserGroupIcon },
   { to: '/tournaments', label: 'nav.tournaments', icon: ChampionIcon },
+  { to: '/predictions', label: 'nav.predictions', icon: Target02Icon },
+  { to: '/leaderboard', label: 'nav.leaderboard', icon: RankingIcon },
   { to: '/invitations', label: 'nav.invitations', icon: Mail01Icon },
 ]
 
@@ -58,7 +62,7 @@ export function AppHeader() {
                 <li key={item.to}>
                   <NavLink to={item.to} title={t(item.label)} className={({ isActive }) => navLink(isActive)}>
                     <Icon icon={item.icon} size={18} />
-                    <span className="sr-only lg:not-sr-only">{t(item.label)}</span>
+                    <span className="sr-only xl:not-sr-only">{t(item.label)}</span>
                   </NavLink>
                 </li>
               ))}
