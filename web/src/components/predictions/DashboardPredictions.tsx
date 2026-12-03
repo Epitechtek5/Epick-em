@@ -34,7 +34,18 @@ function Failure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
 export function DashboardPredictions() {
   const { t } = useI18n()
   const { state, reload, refresh } = useAsyncResource((signal) => listPredictionHistory(signal), [])
-  useLiveUpdates('leaderboard', HISTORY_EVENTS, refresh)
+  // Les verrouillages sans changement de points ne sont publiés que sur le canal du tournoi.
+  const pending =
+    state.status === 'success'
+      ? [...new Set(state.data.slice(0, SHOWN).filter((entry) => entry.outcome === 'pending').map((entry) => entry.tournament_id))]
+      : []
+  useLiveUpdates(
+    ['leaderboard', ...pending.map((id) => `tournament:${id}`)],
+    HISTORY_EVENTS,
+    refresh,
+    // Pronostics des autres spectateurs : seuls les verrouillages (sans match précis) comptent ici.
+    (event) => event.event !== 'predictions.updated' || event.data.match_id === undefined,
+  )
   if (state.status === 'loading') return <StateMessage kind="loading">{t('predictions.loading')}</StateMessage>
   if (state.status === 'error') return <Failure error={state.error} onRetry={reload} />
   if (state.data.length === 0) {

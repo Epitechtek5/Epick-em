@@ -25,3 +25,14 @@ const STATUSES: Record<PredictionStatus, MessageKey> = {
 export const outcomeLabelKey = (outcome: Outcome): MessageKey => OUTCOMES[outcome]
 export const questionLabelKey = (kind: QuestionKind): MessageKey => QUESTIONS[kind]
 export const statusLabelKey = (status: PredictionStatus): MessageKey => STATUSES[status]
+
+// Motifs d'indisponibilité d'un modèle : l'API renvoie des phrases françaises fixes
+// (api-public/pickem.rs, templates), traduites ici. Motif inconnu : libellé générique.
+const REASONS: Record<string, MessageKey> = {
+  'Le tournoi est terminé.': 'predictions.builder.reasons.over',
+  'Les points ne sont pas fournis par la source du tournoi importé.': 'predictions.builder.reasons.externalPoints',
+  "Le tournoi n'a pas de barème : personne ne marque de points.": 'predictions.builder.reasons.noScoring',
+  'Aucune étape à venir ne qualifie de participants.': 'predictions.builder.reasons.noSteps',
+}
+
+export const templateReasonKey = (reason: string): MessageKey => REASONS[reason] ?? 'predictions.builder.reasons.other'

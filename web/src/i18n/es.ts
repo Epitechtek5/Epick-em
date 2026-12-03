@@ -589,6 +589,13 @@ export const es: Messages = {
       added: 'Pregunta añadida.',
       none: 'Ningún modelo de pregunta está disponible para este torneo.',
       unavailable: 'Modelos no disponibles',
+      reasons: {
+        over: 'El torneo ha terminado.',
+        externalPoints: 'La fuente del torneo importado no proporciona los puntos.',
+        noScoring: 'El torneo no tiene baremo: nadie suma puntos.',
+        noSteps: 'Ninguna etapa próxima clasifica participantes.',
+        other: 'No disponible para este torneo.',
+      },
       edit: 'Modificar',
       editOf: 'Modificar la pregunta «{question}»',
       save: 'Guardar',

@@ -1,5 +1,5 @@
 import { ArrowLeft01Icon, ArrowRight01Icon, RankingIcon } from '@hugeicons/core-free-icons'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { EmptyState, SectionCard } from '@/components/common/page-blocks'
@@ -33,6 +33,12 @@ export function LeaderboardView({ tournamentId, title }: { tournamentId: string 
   const { state, reload, refresh } = useAsyncResource((signal) => getLeaderboard(tournamentId, { page }, signal), [tournamentId, page])
   const live = useLiveUpdates(tournamentId ? `tournament:${tournamentId}` : 'leaderboard', LEADERBOARD_EVENTS, refresh)
   const data = state.status === 'success' ? state.data : null
+  // Dernière page reçue, gardée pendant le chargement de la suivante : la pagination (et le bouton
+  // qui a le focus clavier) reste en place au lieu de disparaître du DOM.
+  const [kept, setKept] = useState<{ tournamentId: string | null; data: NonNullable<typeof data> } | null>(null)
+  if (data && (kept?.data !== data || kept.tournamentId !== tournamentId)) setKept({ tournamentId, data })
+  const loading = state.status === 'loading'
+  const shown = data ?? (loading && kept?.tournamentId === tournamentId ? kept.data : null)
 
   const { message, announce } = useAnnouncement()
   const seen = useRef<{ view: string; rows: string } | null>(null)
@@ -65,7 +71,7 @@ export function LeaderboardView({ tournamentId, title }: { tournamentId: string 
       <p role="status" className="sr-only">
         {message}
       </p>
-      {state.status === 'loading' ? <StateMessage kind="loading">{t('predictions.leaderboard.loading')}</StateMessage> : null}
+      {loading && !shown ? <StateMessage kind="loading">{t('predictions.leaderboard.loading')}</StateMessage> : null}
       {state.status === 'error' ? (
         <StateMessage
           kind="error"
@@ -78,25 +84,44 @@ export function LeaderboardView({ tournamentId, title }: { tournamentId: string 
           {t(predictionErrorKey(state.error))}
         </StateMessage>
       ) : null}
-      {data && data.rows.length === 0 ? (
+      {shown && shown.rows.length === 0 ? (
         <EmptyState icon={RankingIcon}>{t(page > 1 ? 'predictions.leaderboard.emptyPage' : 'predictions.leaderboard.empty')}</EmptyState>
       ) : null}
-      {data && data.rows.length === 0 && page > 1 ? (
+      {shown && shown.rows.length === 0 && page > 1 ? (
         <Button variant="outline" className="justify-self-center" onClick={() => goTo(1)}>
           {t('predictions.leaderboard.firstPage')}
         </Button>
       ) : null}
-      {data && data.rows.length > 0 ? <LeaderboardTable rows={data.rows} caption={title} /> : null}
-      {data && data.rows.length > 0 && (page > 1 || data.hasNext) ? (
+      {shown && shown.rows.length > 0 ? (
+        <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
+          <LeaderboardTable rows={shown.rows} caption={title} />
+        </div>
+      ) : null}
+      {shown && shown.rows.length > 0 && (loading || page > 1 || shown.hasNext) ? (
         <nav aria-label={t('predictions.leaderboard.pagination')} className="flex items-center justify-between gap-3">
-          <Button variant="outline" disabled={page <= 1} onClick={() => goTo(page - 1)}>
+          {/* aria-disabled plutôt que disabled : un bouton désactivé perd le focus clavier. */}
+          <Button
+            variant="outline"
+            aria-disabled={page <= 1 || loading}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            onClick={() => {
+              if (page > 1 && !loading) goTo(page - 1)
+            }}
+          >
             <Icon icon={ArrowLeft01Icon} />
             {t('games.previous')}
           </Button>
           <span className="text-sm text-muted-foreground" aria-current="page">
             {t('predictions.leaderboard.page', { page })}
           </span>
-          <Button variant="outline" disabled={!data.hasNext} onClick={() => goTo(page + 1)}>
+          <Button
+            variant="outline"
+            aria-disabled={!data?.hasNext}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            onClick={() => {
+              if (data?.hasNext) goTo(page + 1)
+            }}
+          >
             {t('games.next')}
             <Icon icon={ArrowRight01Icon} />
           </Button>

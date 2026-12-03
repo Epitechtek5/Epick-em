@@ -99,6 +99,48 @@ describe('Pronostic d’un match', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer le pronostic' }))
     expect(await within(region).findByText('Pronostic supprimé.')).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: 'Enregistrer le pronostic' })).toBeDisabled()
+    // Ouvrir la confirmation ne soumet pas le formulaire : aucune écriture en plus de la suppression.
+    expect(writes()).toHaveLength(3)
+    expect(writes()[2]).toBe('DELETE')
+  })
+
+  it('annuler la suppression n’enregistre rien', async () => {
+    const match = duel()
+    const { writes } = server({ matches: [match], mine: makePrediction({ match_id: match.id, winner_id: P_BOB.id }) })
+    const user = userEvent.setup()
+    openMatch(match)
+    const region = await panel()
+    await user.click(await within(region).findByRole('button', { name: 'Supprimer le pronostic' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(writes()).toEqual([])
+  })
+
+  it('n’annonce le bonus de score exact que s’il a été attribué', async () => {
+    const match = duel({ status: 'finished' })
+    const { state } = server({
+      matches: [match],
+      mine: makePrediction({
+        match_id: match.id,
+        winner_id: P_BOB.id,
+        score: { winner_games: 2, loser_games: 1 },
+        locked: true,
+        outcome: 'correct',
+        points: 10,
+      }),
+      summary: { ...open, locked: true, score_wins_required: 2 },
+    })
+    const { unmount } = openMatch(match)
+    let region = await panel()
+    expect(await within(region).findByText('Juste · 10 pts')).toBeInTheDocument()
+    expect(within(region).queryByText(/Score exact : 5 points/)).not.toBeInTheDocument()
+    unmount()
+
+    state.mine = { ...(state.mine as MatchPrediction), points: 15 }
+    openMatch(match)
+    region = await panel()
+    expect(await within(region).findByText('Juste · 15 pts')).toBeInTheDocument()
+    expect(within(region).getByText(/Score exact : 5 points/)).toBeInTheDocument()
   })
 
   it('classe une mêlée générale au clavier', async () => {

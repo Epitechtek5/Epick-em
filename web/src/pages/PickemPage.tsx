@@ -63,6 +63,8 @@ export default function PickemPage() {
     data?.tournament ?? { id: tournamentId, participant_type: 'solo' },
     valid,
   )
+  // Inscrits ajoutés (synchronisation, inscription) : relus sans masquer les questions.
+  useLiveUpdates(valid ? `tournament:${tournamentId}` : null, ['tournament.updated'], people.refresh)
   useDocumentTitle(data ? `${t('predictions.pickem.title')} · ${data.tournament.name}` : t('predictions.pickem.title'))
 
   const eligible = useMemo(

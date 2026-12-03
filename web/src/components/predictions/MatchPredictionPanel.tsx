@@ -35,6 +35,10 @@ const draftOf = (mine: MatchPrediction | null): Draft => ({
   loserGames: mine?.score?.loser_games ?? null,
 })
 
+// Points du bon vainqueur (backend) ; au-delà, le bonus de score exact a été attribué. Un résultat
+// officiel sans score ne donne que ces points, même avec un score pronostiqué.
+const WINNER_POINTS = 10
+
 const CHOICE =
   'flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-foreground/15 has-checked:bg-primary/5 has-checked:ring-2 has-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60'
 
@@ -217,7 +221,7 @@ export function MatchPredictionPanel({
               </ol>
             )}
             {mine.outcome === 'pending' ? <p className="text-muted-foreground">{t('predictions.outcome.pending')}</p> : null}
-            {mine.outcome === 'correct' && mine.score ? <p className="text-muted-foreground">{t('predictions.match.exactBonus')}</p> : null}
+            {mine.outcome === 'correct' && mine.score && mine.points > WINNER_POINTS ? <p className="text-muted-foreground">{t('predictions.match.exactBonus')}</p> : null}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">{t('predictions.match.none')}</p>

@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { createQuestion, deleteQuestion, listTemplates, updateQuestion } from '@/features/predictions/api'
 import { isLocked, predictionErrorKey, questionFieldErrors, type QuestionErrors, type QuestionField } from '@/features/predictions/errors'
-import { questionLabelKey } from '@/features/predictions/labels'
+import { questionLabelKey, templateReasonKey } from '@/features/predictions/labels'
 import type { PickemQuestionView, QuestionChanges, QuestionKind } from '@/features/predictions/types'
 import { POINTS_MAX, POINTS_MIN, toQuestionInput, validateQuestion, validPoints, type QuestionValues } from '@/features/predictions/validation'
 import type { Tournament } from '@/features/tournaments/types'
@@ -210,12 +210,11 @@ export function PickemBuilder({ tournament, onChanged }: { tournament: Tournamen
       {unavailable.length > 0 ? (
         <div className="grid gap-1 text-sm text-muted-foreground">
           <p className="font-medium">{t('predictions.builder.unavailable')}</p>
-          {/* Raison du serveur, affichée telle quelle. */}
           <ul className="list-disc pl-5">
             {unavailable.map((candidate) => (
               <li key={candidate.kind}>
                 {t(questionLabelKey(candidate.kind))}
-                {candidate.reason ? ` ${candidate.reason}` : null}
+                {candidate.reason ? ` ${t(templateReasonKey(candidate.reason))}` : null}
               </li>
             ))}
           </ul>

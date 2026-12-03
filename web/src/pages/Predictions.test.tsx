@@ -111,9 +111,13 @@ describe('Classements', () => {
     const mine = await screen.findByRole('rowheader', { name: /alice \(vous\)/ })
     expect(mine.closest('tr')).toHaveAttribute('aria-current', 'true')
     expect(screen.getAllByRole('row')).toHaveLength(26)
-    await user.click(screen.getByRole('button', { name: 'Page suivante' }))
+    const next = screen.getByRole('button', { name: 'Page suivante' })
+    await user.click(next)
     expect(await screen.findByRole('rowheader', { name: 'joueur25' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Page suivante' })).toBeDisabled()
+    // Le bouton reste dans le DOM pendant le chargement : il garde le focus clavier.
+    expect(screen.getByRole('button', { name: 'Page suivante' })).toBe(next)
+    expect(next).toHaveFocus()
+    expect(next).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('tournoi : se met à jour en direct et l’annonce une fois', async () => {
@@ -232,7 +236,7 @@ describe('Pick’em', () => {
     const { writes, state } = server({
       templates: [
         { kind: 'tournament_winner', default_points: 30, available: true, reason: null, steps: [] },
-        { kind: 'top_scorer', default_points: 20, available: false, reason: 'Pas de barème.', steps: [] },
+        { kind: 'top_scorer', default_points: 20, available: false, reason: "Le tournoi n'a pas de barème : personne ne marque de points.", steps: [] },
         { kind: 'step_qualifiers', default_points: 20, available: true, reason: null, steps: [{ step_id: STEP_POOLS.id, position: 1, expected: 4 }] },
       ],
       on: (_path, method) => {
@@ -246,7 +250,7 @@ describe('Pick’em', () => {
     const builder = await screen.findByRole('region', { name: 'Construire le Pick’em' })
     const select = await within(builder).findByLabelText('Modèle de question')
     expect(within(select).getAllByRole('option')).toHaveLength(2)
-    expect(within(builder).getByText(/Pas de barème/)).toBeInTheDocument()
+    expect(within(builder).getByText(/pas de barème/)).toBeInTheDocument()
     await user.selectOptions(select, 'step_qualifiers')
     const points = within(builder).getByLabelText('Points')
     expect(points).toHaveValue(20)

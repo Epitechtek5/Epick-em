@@ -610,6 +610,13 @@ export const en: Messages = {
       added: 'Question added.',
       none: 'No question template is available for this tournament.',
       unavailable: 'Unavailable templates',
+      reasons: {
+        over: 'The tournament is over.',
+        externalPoints: 'The imported tournament’s source does not provide points.',
+        noScoring: 'The tournament has no scoring rules: nobody scores points.',
+        noSteps: 'No upcoming stage qualifies participants.',
+        other: 'Not available for this tournament.',
+      },
       edit: 'Edit',
       editOf: 'Edit the question “{question}”',
       save: 'Save',

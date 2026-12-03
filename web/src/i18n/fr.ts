@@ -608,6 +608,13 @@ export const fr = {
       added: 'Question ajoutée.',
       none: 'Aucun modèle de question n’est disponible pour ce tournoi.',
       unavailable: 'Modèles indisponibles',
+      reasons: {
+        over: 'Le tournoi est terminé.',
+        externalPoints: 'Les points ne sont pas fournis par la source du tournoi importé.',
+        noScoring: 'Le tournoi n’a pas de barème : personne ne marque de points.',
+        noSteps: 'Aucune étape à venir ne qualifie de participants.',
+        other: 'Indisponible pour ce tournoi.',
+      },
       edit: 'Modifier',
       editOf: 'Modifier la question « {question} »',
       save: 'Enregistrer',
