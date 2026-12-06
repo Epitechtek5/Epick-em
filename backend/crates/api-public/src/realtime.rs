@@ -266,14 +266,10 @@ pub async fn handle_event(
             Ok(report)
         }
         // Pronostics et réponses partent avec le tournoi (clés étrangères).
-        EventKind::TournamentDeleted { tournament_id } => {
+        EventKind::TournamentDeleted { .. } => {
             broadcast(
                 live,
-                LiveMessage::new(
-                    topics::LEADERBOARD,
-                    live::LEADERBOARD_UPDATED,
-                    json!({"tournament_id": tournament_id}),
-                ),
+                LiveMessage::new(topics::LEADERBOARD, live::LEADERBOARD_UPDATED, json!({})),
             )
             .await;
             Ok(None)

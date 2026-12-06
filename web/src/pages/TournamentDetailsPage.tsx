@@ -6,6 +6,7 @@ import {
   Copy01Icon,
   Crown02Icon,
   Edit02Icon,
+  Flag02Icon,
   GameController03Icon,
   Globe02Icon,
   LegalDocument01Icon,
@@ -19,6 +20,8 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { ConfirmDeleteDialog } from '@/components/common/ConfirmDeleteDialog'
+import { CompetitionSection } from '@/components/external/CompetitionSection'
+import { SourceBadge } from '@/components/external/SourceBadge'
 import { StateMessage } from '@/components/games/StateMessage'
 import { InvitationsSection } from '@/components/invitations/InvitationsSection'
 import { TournamentPredictionNav } from '@/components/predictions/TournamentPredictionNav'
@@ -33,6 +36,9 @@ import { TournamentStatusBadge } from '@/components/tournaments/TournamentStatus
 import { FactTile } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
+import { formatUnix } from '@/features/external/format'
+import { competitionStateLabelKey } from '@/features/external/labels'
 import { getGame } from '@/features/games/api'
 import { readNotice } from '@/features/games/notice'
 import { isUuid } from '@/features/teams/validation'
@@ -67,11 +73,13 @@ import { useAuth } from '@/lib/auth/auth-context'
 // Fiche d'un tournoi (GET /tournaments/{id}) : informations, configuration, inscriptions,
 // étapes, barème et classements ; actions de gestion selon les droits fournis par le serveur
 // (GET /tournaments/{id}/access) : cycle de vie, modification, équipe d'organisation, doublon
-// et modèle, suppression (propriétaire).
+// et modèle, suppression (propriétaire). Un tournoi importé montre les données de sa source, sans
+// action de gestion ni inscription.
 export default function TournamentDetailsPage() {
   const { id = '' } = useParams()
   const { t, lang } = useI18n()
   const { refreshRole, isAdmin } = useAuth()
+  const { source, readOnly } = useTournamentSource()
   const navigate = useNavigate()
   const notice = readNotice(useLocation().state)
   const valid = isUuid(id)
@@ -194,10 +202,14 @@ export default function TournamentDetailsPage() {
               <div className="grid gap-4 p-6 pt-16 sm:p-8 sm:pt-28">
                 <div className="flex flex-wrap items-center gap-2">
                   <TournamentStatusBadge status={tournament.status} className="shadow-sm" />
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold ring-1 ring-white/25 ring-inset">
-                    <Icon icon={tournament.participant_type === 'team' ? UserGroupIcon : UserIcon} size={14} />
-                    {t(participantTypeLabelKey(tournament.participant_type))}
-                  </span>
+                  {source ? (
+                    <SourceBadge name={source.provider_name} className="shadow-sm" />
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold ring-1 ring-white/25 ring-inset">
+                      <Icon icon={tournament.participant_type === 'team' ? UserGroupIcon : UserIcon} size={14} />
+                      {t(participantTypeLabelKey(tournament.participant_type))}
+                    </span>
+                  )}
                 </div>
                 <h1 id="tournament-title" className="text-3xl font-bold tracking-tight break-words sm:text-5xl">
                   {tournament.name}
@@ -210,81 +222,101 @@ export default function TournamentDetailsPage() {
                       {gameName}
                     </Link>
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Icon icon={Calendar03Icon} />
-                    <span className="sr-only">{t('tournaments.dates')}{t('common.colon')}</span>
-                    {formatDateRange(lang, tournament.start_date, tournament.end_date)}
-                  </span>
+                  {/* Dates d'un tournoi importé : celles de la source, dans la fiche (jamais un repli). */}
+                  {source ? null : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icon icon={Calendar03Icon} />
+                      <span className="sr-only">{t('tournaments.dates')}{t('common.colon')}</span>
+                      {formatDateRange(lang, tournament.start_date, tournament.end_date)}
+                    </span>
+                  )}
                 </p>
-                {tournament.description ? (
+                {tournament.description && !source ? (
                   <p className="max-w-3xl whitespace-pre-line text-white/85">{tournament.description}</p>
                 ) : null}
               </div>
             </div>
 
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <FactTile icon={Calendar03Icon} label={t('tournaments.dates')}>
-                <span className="block">{t('tournaments.startDate')}{t('common.colon')} {formatDateTime(lang, tournament.start_date)}</span>
-                <span className="block">{t('tournaments.endDate')}{t('common.colon')} {formatDateTime(lang, tournament.end_date)}</span>
-              </FactTile>
-              <FactTile icon={Clock01Icon} label={t('tournaments.registrationWindow')}>
-                <span className="block">
-                  {t('tournaments.registrationOpen')}{t('common.colon')}{' '}
-                  {tournament.registration_open_at ? formatDateTime(lang, tournament.registration_open_at) : notSet}
-                </span>
-                <span className="block">
-                  {t('tournaments.registrationClose')}{t('common.colon')}{' '}
-                  {tournament.registration_close_at ? formatDateTime(lang, tournament.registration_close_at) : notSet}
-                </span>
-              </FactTile>
-              <FactTile icon={tournament.participant_type === 'team' ? UserGroupIcon : UserIcon} label={t('tournaments.format')}>
-                <span className="block">
-                  {teamFormat ? t(teamFormat.key, teamFormat.params) : t(participantTypeLabelKey(tournament.participant_type))}
-                </span>
-                {tournament.participant_type === 'team' ? (
+            {source ? (
+              <dl className="grid gap-3 sm:grid-cols-3">
+                <FactTile icon={Calendar03Icon} label={t('tournaments.dates')}>
+                  <span className="block">{t('tournaments.startDate')}{t('common.colon')} {formatUnix(lang, source.snapshot?.starts_at) ?? t('external.notProvided')}</span>
+                  <span className="block">{t('tournaments.endDate')}{t('common.colon')} {formatUnix(lang, source.snapshot?.ends_at) ?? t('external.notProvided')}</span>
+                </FactTile>
+                <FactTile icon={Flag02Icon} label={t('external.competition.state')}>
+                  {source.snapshot ? t(competitionStateLabelKey(source.snapshot.state)) : t('external.notProvided')}
+                </FactTile>
+                <FactTile icon={UserGroupIcon} label={t('external.competition.participants')}>
+                  {source.snapshot
+                    ? t('external.entrants', { count: source.snapshot.events.reduce((total, event) => total + event.entrants.length, 0) })
+                    : t('external.notProvided')}
+                </FactTile>
+              </dl>
+            ) : (
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <FactTile icon={Calendar03Icon} label={t('tournaments.dates')}>
+                  <span className="block">{t('tournaments.startDate')}{t('common.colon')} {formatDateTime(lang, tournament.start_date)}</span>
+                  <span className="block">{t('tournaments.endDate')}{t('common.colon')} {formatDateTime(lang, tournament.end_date)}</span>
+                </FactTile>
+                <FactTile icon={Clock01Icon} label={t('tournaments.registrationWindow')}>
                   <span className="block">
-                    {tournament.team_max_substitutes === null
-                      ? t('tournaments.substitutesUnlimited')
-                      : t('tournaments.substitutesMax', { count: tournament.team_max_substitutes })}
+                    {t('tournaments.registrationOpen')}{t('common.colon')}{' '}
+                    {tournament.registration_open_at ? formatDateTime(lang, tournament.registration_open_at) : notSet}
                   </span>
-                ) : null}
-                <span className="block">
-                  {t(
-                    tournament.participant_type === 'team' ? 'tournaments.capacityTeams' : 'tournaments.capacityPlayers',
-                    { count: tournament.max_participants },
-                  )}
-                </span>
-              </FactTile>
-              <FactTile icon={ChampionIcon} label={t('tournaments.teamScoringLabel')}>
-                {t(teamScoringLabelKey(tournament.team_scoring_mode))}
-                {tournament.team_scoring_n !== null ? ` (N = ${tournament.team_scoring_n})` : ''}
-              </FactTile>
-              <FactTile icon={Globe02Icon} label={t('tournaments.modeLabel')}>
-                <span className="block">{t(modeLabelKey(tournament.mode))}</span>
-                {tournament.location ? <span className="block font-normal">{tournament.location}</span> : null}
-              </FactTile>
-              <FactTile icon={Task01Icon} label={t('tournaments.policyLabel')}>
-                <span className="block">{t(policyLabelKey(tournament.registration_policy))}</span>
-                <span className="block font-normal">
-                  {t(tournament.waiting_list_enabled ? 'tournaments.participants.waitingListOn' : 'tournaments.participants.waitingListOff')}
-                </span>
-              </FactTile>
-              <FactTile icon={Link01Icon} label={t('tournaments.visibilityLabel')}>
-                {t(visibilityLabelKey(tournament.visibility))}
-              </FactTile>
-              <FactTile icon={Crown02Icon} label={t('tournaments.owner')}>
-                <span className="block">
-                  {tournament.owner_id ? (
-                    (ownerNames[tournament.owner_id] ?? '…')
-                  ) : (
-                    <span className="font-normal text-muted-foreground">{t('tournaments.management.noOwner')}</span>
-                  )}
-                </span>
-                {access.role ? (
-                  <span className="block font-normal">{t('tournaments.yourRole', { role: t(roleLabelKey(access.role)) })}</span>
-                ) : null}
-              </FactTile>
-            </dl>
+                  <span className="block">
+                    {t('tournaments.registrationClose')}{t('common.colon')}{' '}
+                    {tournament.registration_close_at ? formatDateTime(lang, tournament.registration_close_at) : notSet}
+                  </span>
+                </FactTile>
+                <FactTile icon={tournament.participant_type === 'team' ? UserGroupIcon : UserIcon} label={t('tournaments.format')}>
+                  <span className="block">
+                    {teamFormat ? t(teamFormat.key, teamFormat.params) : t(participantTypeLabelKey(tournament.participant_type))}
+                  </span>
+                  {tournament.participant_type === 'team' ? (
+                    <span className="block">
+                      {tournament.team_max_substitutes === null
+                        ? t('tournaments.substitutesUnlimited')
+                        : t('tournaments.substitutesMax', { count: tournament.team_max_substitutes })}
+                    </span>
+                  ) : null}
+                  <span className="block">
+                    {t(
+                      tournament.participant_type === 'team' ? 'tournaments.capacityTeams' : 'tournaments.capacityPlayers',
+                      { count: tournament.max_participants },
+                    )}
+                  </span>
+                </FactTile>
+                <FactTile icon={ChampionIcon} label={t('tournaments.teamScoringLabel')}>
+                  {t(teamScoringLabelKey(tournament.team_scoring_mode))}
+                  {tournament.team_scoring_n !== null ? ` (N = ${tournament.team_scoring_n})` : ''}
+                </FactTile>
+                <FactTile icon={Globe02Icon} label={t('tournaments.modeLabel')}>
+                  <span className="block">{t(modeLabelKey(tournament.mode))}</span>
+                  {tournament.location ? <span className="block font-normal">{tournament.location}</span> : null}
+                </FactTile>
+                <FactTile icon={Task01Icon} label={t('tournaments.policyLabel')}>
+                  <span className="block">{t(policyLabelKey(tournament.registration_policy))}</span>
+                  <span className="block font-normal">
+                    {t(tournament.waiting_list_enabled ? 'tournaments.participants.waitingListOn' : 'tournaments.participants.waitingListOff')}
+                  </span>
+                </FactTile>
+                <FactTile icon={Link01Icon} label={t('tournaments.visibilityLabel')}>
+                  {t(visibilityLabelKey(tournament.visibility))}
+                </FactTile>
+                <FactTile icon={Crown02Icon} label={t('tournaments.owner')}>
+                  <span className="block">
+                    {tournament.owner_id ? (
+                      (ownerNames[tournament.owner_id] ?? '…')
+                    ) : (
+                      <span className="font-normal text-muted-foreground">{t('tournaments.management.noOwner')}</span>
+                    )}
+                  </span>
+                  {access.role ? (
+                    <span className="block font-normal">{t('tournaments.yourRole', { role: t(roleLabelKey(access.role)) })}</span>
+                  ) : null}
+                </FactTile>
+              </dl>
+            )}
 
             {tournament.rules ? (
               <details className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-foreground/10">
@@ -297,10 +329,12 @@ export default function TournamentDetailsPage() {
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2">
-              <Link to={`/tournaments/${tournament.id}/teams`} className={buttonVariants()}>
-                <Icon icon={UserGroupIcon} />
-                {t('tournaments.teamsLink')}
-              </Link>
+              {source ? null : (
+                <Link to={`/tournaments/${tournament.id}/teams`} className={buttonVariants()}>
+                  <Icon icon={UserGroupIcon} />
+                  {t('tournaments.teamsLink')}
+                </Link>
+              )}
               <Button variant="outline" onClick={reload}>
                 <Icon icon={RefreshIcon} />
                 {t('tournaments.refreshTournament')}
@@ -379,65 +413,75 @@ export default function TournamentDetailsPage() {
             {deleteError ? <StateMessage kind="error">{t(deleteError)}</StateMessage> : null}
           </article>
 
-          <TournamentLifecycle
-            tournament={tournament}
-            canManage={canManage}
-            onChanged={(value) => loaded && setLocal({ base: loaded, value })}
-          />
+          {source ? (
+            <>
+              <CompetitionSection source={source} />
+              <StepsSection tournament={tournament} canManage={false} />
+            </>
+          ) : (
+            <>
+              <TournamentLifecycle
+                tournament={tournament}
+                canManage={canManage}
+                onChanged={(value) => loaded && setLocal({ base: loaded, value })}
+              />
 
-          {teamsState.state.status === 'error' ? (
-            <StateMessage
-              kind="error"
-              action={
-                <Button variant="outline" size="sm" onClick={teamsState.reload}>
-                  {t('common.retry')}
-                </Button>
-              }
-            >
-              {t('tournaments.errors.teamsUnavailable')}
-            </StateMessage>
-          ) : null}
+              {teamsState.state.status === 'error' ? (
+                <StateMessage
+                  kind="error"
+                  action={
+                    <Button variant="outline" size="sm" onClick={teamsState.reload}>
+                      {t('common.retry')}
+                    </Button>
+                  }
+                >
+                  {t('tournaments.errors.teamsUnavailable')}
+                </StateMessage>
+              ) : null}
 
-          <ParticipantsSection
-            key={tournament.status}
-            tournament={tournament}
-            teams={teams}
-            teamsReady={teamsState.state.status === 'success'}
-            access={access}
-            onChanged={() => setRankingVersion((v) => v + 1)}
-            onTournamentChanged={(value) => loaded && setLocal({ base: loaded, value })}
-          />
-          {canManage ? (
-            <ManagementSection
-              tournament={tournament}
-              access={access}
-              onOwnershipChanged={() => {
-                reload()
-                reloadAccess()
-              }}
-            />
-          ) : null}
-          {/* Invitations au tournoi : administrateurs globaux, tournoi solo encore ouvert aux inscrits. */}
-          {isAdmin &&
-          tournament.participant_type === 'solo' &&
-          (tournament.status === 'draft' || tournament.status === 'registration') ? (
-            <InvitationsSection
-              type="tournament"
-              resourceId={tournament.id}
-              resourceName={tournament.name}
-              hint={t('invitations.manage.tournamentHint')}
-              loadExcluded={(signal) =>
-                listAllParticipants(tournament.id, signal).then((participants) =>
-                  participants.flatMap((participant) =>
-                    participant.user_id && participant.status !== 'withdrawn' ? [participant.user_id] : [],
-                  ),
-                )
-              }
-            />
-          ) : null}
-          <StepsSection tournament={tournament} canManage={canManage} />
-          <ScoringRulesSection tournament={tournament} canManage={canManage} />
-          <RankingSection tournament={tournament} teams={teams} version={rankingVersion} />
+              <ParticipantsSection
+                key={tournament.status}
+                tournament={tournament}
+                teams={teams}
+                teamsReady={teamsState.state.status === 'success'}
+                access={access}
+                onChanged={() => setRankingVersion((v) => v + 1)}
+                onTournamentChanged={(value) => loaded && setLocal({ base: loaded, value })}
+              />
+              {canManage ? (
+                <ManagementSection
+                  tournament={tournament}
+                  access={access}
+                  onOwnershipChanged={() => {
+                    reload()
+                    reloadAccess()
+                  }}
+                />
+              ) : null}
+              {/* Invitations au tournoi : administrateurs globaux, tournoi solo encore ouvert aux inscrits. */}
+              {isAdmin &&
+              !readOnly &&
+              tournament.participant_type === 'solo' &&
+              (tournament.status === 'draft' || tournament.status === 'registration') ? (
+                <InvitationsSection
+                  type="tournament"
+                  resourceId={tournament.id}
+                  resourceName={tournament.name}
+                  hint={t('invitations.manage.tournamentHint')}
+                  loadExcluded={(signal) =>
+                    listAllParticipants(tournament.id, signal).then((participants) =>
+                      participants.flatMap((participant) =>
+                        participant.user_id && participant.status !== 'withdrawn' ? [participant.user_id] : [],
+                      ),
+                    )
+                  }
+                />
+              ) : null}
+              <StepsSection tournament={tournament} canManage={canManage} />
+              <ScoringRulesSection tournament={tournament} canManage={canManage} />
+              <RankingSection tournament={tournament} teams={teams} version={rankingVersion} />
+            </>
+          )}
         </>
       ) : null}
     </div>

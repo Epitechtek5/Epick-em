@@ -12,6 +12,7 @@ const CODES: Record<string, MessageKey> = {
   already_team_member: 'teams.errors.alreadyMember',
   team_already_registered: 'teams.errors.alreadyRegistered',
   player_already_registered: 'teams.errors.playerRegistered',
+  externally_managed: 'external.errors.readOnly',
 }
 
 // Champs détaillés d'un 400 (`errors`) : le plus précis l'emporte.

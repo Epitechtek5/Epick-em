@@ -1,9 +1,0 @@
-com.epickem.localauth.local-google-auth-pngs-0 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\build\generated\res\pngs\release
-com.epickem.localauth.local-google-auth-updated_navigation_xml-1 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\build\generated\updated_navigation_xml\release
-com.epickem.localauth.local-google-auth-mergeReleaseResources-2 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
-com.epickem.localauth.local-google-auth-mergeReleaseResources-3 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
-com.epickem.localauth.local-google-auth-release-4 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\build\intermediates\merged_res\release\mergeReleaseResources
-com.epickem.localauth.local-google-auth-release-5 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\build\intermediates\packaged_res\release\packageReleaseResources
-com.epickem.localauth.local-google-auth-main-6 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\src\main\res
-com.epickem.localauth.local-google-auth-release-7 C:\Users\Bapti\projects\Epick-em\mobile\modules\local-google-auth\android\src\release\res
-gradleHome-0 C:\Users\Bapti\.gradle

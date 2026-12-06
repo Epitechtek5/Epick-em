@@ -54,3 +54,6 @@ example
 docs/evidence/
 
 /binaries/
+
+# Generated output from the local Android Google Auth module
+/modules/local-google-auth/android/build/

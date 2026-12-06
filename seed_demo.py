@@ -4,11 +4,19 @@
 Uses real API authorization, Argon2 password hashing, registration, scoring and
 match lifecycle logic. Requires a backend containing Tournament, Step and Match.
 
-Run against a fresh local database with migration 0016 applied, RESEND_API_KEY
-unset and PUSH_ENABLED=false. Fixture addresses use example.test and cannot
-receive real email. Register real push tokens by signing in on a physical device.
-The manifest records settings and profile pictures for manual verification.
-Example: python3 seed_demo.py --bootstrap-admin
+Run against a fresh local database with migration 0016 applied, RESEND_API_KEY unset and
+PUSH_ENABLED=false. Fixture addresses use example.test and cannot receive real email. Register
+real push tokens by signing in on a physical device. The manifest records settings and profile
+pictures for manual verification.
+Example: python3 seed_demo.py --bootstrap-admin   (or simply: make demo)
+
+Re-running is safe: an already seeded database is detected and left untouched; a partially
+seeded one is reported (reset it with `make reset`).
+
+Account bootstrap (e-mail verification, admin role) runs SQL through a command prefix:
+`docker exec -i <container>` by default, or any prefix given with --exec, e.g.
+`--exec "kubectl exec -i -n epickem-demo statefulset/epickem-postgres --"` for an online demo.
+A non-localhost API is refused unless --demo-environment is given: never seed production.
 """
 from __future__ import annotations
 
@@ -18,6 +26,7 @@ import hashlib
 import json
 import os
 import secrets
+import shlex
 import subprocess
 import sys
 import urllib.error
@@ -113,7 +122,7 @@ class TournamentData:
     game_id: str
 
 
-def bootstrap_account(api: Api, container: str, user_id: str, email: str, admin: bool) -> None:
+def bootstrap_account(api: Api, exec_prefix: list[str], user_id: str, email: str, admin: bool) -> None:
     """Claim only the registration token of this newly created local fixture."""
     token = secrets.token_hex(32)
     digest = hashlib.sha256(token.encode("ascii")).hexdigest()
@@ -130,7 +139,7 @@ def bootstrap_account(api: Api, container: str, user_id: str, email: str, admin:
     """
     def run_sql(statement: str) -> None:
         result = subprocess.run(
-            ["docker", "exec", "-i", container, "sh", "-c",
+            [*exec_prefix, "sh", "-c",
              'exec psql -XqAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"',
              "psql", "-v", f"id={UUID(user_id)}", "-v", f"email={email}", "-v", f"digest={digest}"],
             input=statement, text=True, capture_output=True, check=False,
@@ -149,14 +158,14 @@ def iso(hours: int = 0) -> str:
     return value.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def create_users(api: Api, admin_name: str, container: str) -> dict[str, dict[str, str]]:
+def create_users(api: Api, admin_name: str, exec_prefix: list[str]) -> dict[str, dict[str, str]]:
     created: dict[str, dict[str, str]] = {}
     for username in [admin_name, *USERS]:
         email = f"{username.lower()}@example.test"
         data = api.request("POST", "/register", {
             "username": username, "email": email, "password": PASSWORD
         }, expected=(201,))
-        bootstrap_account(api, container, data["id"], email, admin=username == admin_name)
+        bootstrap_account(api, exec_prefix, data["id"], email, admin=username == admin_name)
         created[username] = {"id": data["id"], "email": email, "token": api.login(email)}
         print(f"  user: {username} ({email})")
     return created
@@ -524,6 +533,38 @@ def seed_completed_duel(api: Api, admin: str, users: dict[str, dict[str, str]],
     return TournamentData(tid, [step], registrations, game_id)
 
 
+# Every DEMO tournament the seed creates, in creation order. The last one is written last of all:
+# a seed counts as complete only when all of them exist, the final one included.
+DEMO_TOURNAMENTS = (
+    "DEMO - CS2 Teams (active)",
+    "DEMO - TFT FFA (live)",
+    "DEMO - TFT FFA (registration)",
+    "DEMO - Single elimination",
+    "DEMO - Double elimination",
+    "DEMO - Swiss tournament",
+    "DEMO - Completed duel",
+    "DEMO - Registration management",
+    "DEMO - Cancelled tournament",
+    "DEMO - Draft tournament",
+)
+
+
+def seed_state(api: Api, admin_name: str) -> str:
+    """`fresh`, `seeded` (admin and every DEMO tournament present) or `partial`."""
+    try:
+        token = api.login(f"{admin_name.lower()}@example.test")
+    except ApiFailure as exc:
+        # 401 : compte inconnu. Tout autre refus (compte non vérifié…) trahit un seed interrompu.
+        return "fresh" if "HTTP 401" in str(exc) else "partial"
+    tournaments = api.get("/tournaments?limit=100&offset=0", token)
+    names = {t.get("name", "") for t in tournaments}
+    # An interrupted seed leaves some DEMO tournaments (or one without its steps and matches,
+    # followed by none of the next ones): only the full set, written in order, means done.
+    if all(name in names for name in DEMO_TOURNAMENTS):
+        return "seeded"
+    return "partial"
+
+
 def seed_registration_management(
     api: Api,
     admin: str,
@@ -640,6 +681,10 @@ def main() -> int:
     parser.add_argument("--bootstrap-admin", action="store_true", required=True,
                         help="Allow local fixture email verification and admin promotion via docker exec")
     parser.add_argument("--postgres-container", default="epickem-postgres-1")
+    parser.add_argument("--exec", dest="exec_prefix",
+                        help="Command prefix that runs `sh -c` next to PostgreSQL (default: docker exec -i <container>)")
+    parser.add_argument("--demo-environment", action="store_true",
+                        help="Allow a non-localhost API: only for a designated demo environment, never production")
     parser.add_argument("--output", default="epickem-seed-manifest.json")
     parser.add_argument("--refresh-demo-labels", action="store_true",
                         help="Translate existing demo rules and field labels without resetting registrations")
@@ -647,8 +692,10 @@ def main() -> int:
 
     if args.admin in USERS:
         parser.error("--admin must differ from the fixture usernames")
-    if urllib.parse.urlsplit(args.url).hostname not in ("localhost", "127.0.0.1", "::1"):
-        parser.error("This seed script is restricted to localhost development APIs")
+    local = urllib.parse.urlsplit(args.url).hostname in ("localhost", "127.0.0.1", "::1")
+    if not local and not args.demo_environment:
+        parser.error("Non-local API: pass --demo-environment, and only for a designated demo environment")
+    exec_prefix = shlex.split(args.exec_prefix) if args.exec_prefix else ["docker", "exec", "-i", args.postgres_container]
     api = Api(args.url)
     api.request("GET", "/health")
     if args.refresh_demo_labels:
@@ -686,14 +733,19 @@ def main() -> int:
             if method not in spec.get("paths", {}).get(path, {}):
                 raise RuntimeError(f"Running backend is missing required route {method.upper()} {path}")
 
-    # Refuse partial/duplicate runs. The script is intended for a fresh DB only.
-    # Games can be present from Liquibase's seed migration, so check tournament names.
-    existing = api.request("GET", "/tournaments", expected=(200, 401))
-    if isinstance(existing, list) and any(t.get("name", "").startswith("DEMO - ") for t in existing):
-        raise RuntimeError("DEMO tournaments already exist: reset the local DB before reseeding")
+    # Re-runs are safe: a seeded database is left as is; a partial seed is reported.
+    state = seed_state(api, args.admin)
+    if state == "seeded":
+        print("Demo data already present: nothing to do (reset with `make reset`).")
+        return 0
+    if state == "partial":
+        raise RuntimeError(
+            f"Account {args.admin} exists but some DEMO tournaments are missing: partial seed. "
+            "Reset the local database (`make reset`) and seed again."
+        )
 
     print("Creating accounts via /register (backend hashes passwords)...")
-    users = create_users(api, args.admin, args.postgres_container)
+    users = create_users(api, args.admin, exec_prefix)
     admin = users[args.admin]["token"]
 
     print("Configuring account settings and profile pictures...")
@@ -762,6 +814,7 @@ def main() -> int:
             for key, value in created.items()
         },
     }
+    os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as output:
         json.dump(manifest, output, indent=2, ensure_ascii=False)
         output.write("\n")

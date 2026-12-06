@@ -19,14 +19,16 @@
 //! `4001`, le client se reconnecte avec un jeton rafraîchi) ou sans réponse aux pings.
 
 use crate::auth::{AppState, Claims, decode_access_token};
+use crate::tournaments::visible_tournament;
 use actix_web::{HttpRequest, HttpResponse, web};
 use actix_ws::{AggregatedMessage, AggregatedMessageStream, CloseCode, CloseReason, Session};
 use domain::events::{LiveMessage, topics};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast::error::RecvError;
+use uuid::Uuid;
 
 /// Chemin du WebSocket.
 pub const WS_PATH: &str = "/ws";
@@ -115,6 +117,22 @@ fn expiry(claims: &Claims) -> tokio::time::Instant {
     tokio::time::Instant::now() + Duration::from_secs(claims.exp.saturating_sub(now))
 }
 
+/// Les sujets de tournoi reprennent les mêmes droits que l'API HTTP.
+async fn can_subscribe(state: &AppState, claims: &Claims, topic: &str) -> bool {
+    if topic == topics::LEADERBOARD {
+        return true;
+    }
+    let Some(tournament_id) = topic
+        .strip_prefix("tournament:")
+        .and_then(|id| id.parse::<Uuid>().ok())
+    else {
+        return false;
+    };
+    visible_tournament(state, claims, tournament_id)
+        .await
+        .is_ok()
+}
+
 /// Ajoute le message à envoyer, sauf s'il y est déjà.
 fn queue(pending: &mut Vec<LiveMessage>, message: LiveMessage) {
     if let Some(previous) = pending
@@ -181,7 +199,7 @@ async fn run(
                     Some(Ok(AggregatedMessage::Text(text))) => {
                         match serde_json::from_str::<ClientMessage>(&text) {
                             Ok(ClientMessage::Subscribe { topic }) => {
-                                if !topics::is_valid(&topic) {
+                                if !can_subscribe(&state, &claims, &topic).await {
                                     json!({ "type": "error", "message": "sujet inconnu" })
                                 } else if topics_of.len() >= MAX_TOPICS && !topics_of.contains(&topic) {
                                     json!({ "type": "error", "message": "trop d'abonnements" })
@@ -237,7 +255,22 @@ async fn run(
             },
             _ = flush.tick() => {
                 let mut sent = true;
+                let mut authorization = HashMap::new();
+                let mut resync = false;
                 for message in pending.drain(..) {
+                    let allowed = match authorization.get(&message.topic) {
+                        Some(&allowed) => allowed,
+                        None => {
+                            let allowed = can_subscribe(&state, &claims, &message.topic).await;
+                            authorization.insert(message.topic.clone(), allowed);
+                            allowed
+                        }
+                    };
+                    if !allowed {
+                        topics_of.remove(&message.topic);
+                        resync = true;
+                        continue;
+                    }
                     let value = json!({
                         "type": "event", "topic": message.topic,
                         "event": message.event, "data": message.data,
@@ -247,7 +280,7 @@ async fn run(
                         break;
                     }
                 }
-                if !sent {
+                if !sent || (resync && !send(&mut session, json!({ "type": "resync" })).await) {
                     break None;
                 }
             }

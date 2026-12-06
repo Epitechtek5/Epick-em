@@ -5,9 +5,11 @@ import { Link } from 'react-router'
 import { BracketPrediction } from '@/components/predictions/MatchPredictionToggle'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
+import { sourceScore } from '@/features/external/format'
 import { bracketLabelKey, matchStatusLabelKey, resultLabelKey } from '@/features/matches/labels'
 import { feeders, isBye, isFinalReset, layoutBracket, openSlots, orderedParticipants } from '@/features/matches/organize'
-import type { Match } from '@/features/matches/types'
+import type { Match, MatchParticipant } from '@/features/matches/types'
 import { matchCapacity } from '@/features/matches/validation'
 import type { Step } from '@/features/steps/types'
 import { formatPoints } from '@/features/tournaments/format'
@@ -28,6 +30,7 @@ const clampZoom = (value: number) => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM
 // focalisable) et zoom ; chaque match ouvre son détail. L'alternative textuelle est la liste par tour.
 export function MatchBracket({ step, matches, display }: { step: Step; matches: readonly Match[]; display: MatchDisplay }) {
   const { t, lang } = useI18n()
+  const { source } = useTournamentSource()
   const viewport = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
   const capacity = matchCapacity(step)
@@ -40,15 +43,25 @@ export function MatchBracket({ step, matches, display }: { step: Step; matches: 
     if (width > 0) setZoom(clampZoom(width / layout.width))
   }
 
+  // Score affiché : celui de la source pour un tournoi importé, sinon les points du serveur.
+  function shownScore(participant: MatchParticipant): string | null {
+    if (source) {
+      const score = sourceScore(participant)
+      return score === null ? null : formatPoints(lang, score)
+    }
+    return participant.rank !== null || participant.result !== null || participant.points !== 0
+      ? formatPoints(lang, participant.points)
+      : null
+  }
+
   // Description complète du match pour les lecteurs d'écran (le visuel reste lisible seul).
   function describe(match: Match) {
     const number = display.numbers.get(match.id) ?? 0
     const people = orderedParticipants(match).map((participant) => {
       const parts = [display.identity(participant.participant_id).name]
       if (participant.rank !== null) parts.push(t('matches.rankValue', { rank: participant.rank }))
-      if (participant.rank !== null || participant.result !== null || participant.points !== 0) {
-        parts.push(`${formatPoints(lang, participant.points)} ${t('matches.pointsUnit')}`)
-      }
+      const score = shownScore(participant)
+      if (score !== null) parts.push(source ? `${t('external.competition.score')} ${score}` : `${score} ${t('matches.pointsUnit')}`)
       if (participant.result) parts.push(t(resultLabelKey(participant.result)))
       return parts.join(', ')
     })
@@ -211,8 +224,8 @@ export function MatchBracket({ step, matches, display }: { step: Step; matches: 
                           {line.participant.rank !== null ? `#${line.participant.rank}` : ''}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{display.identity(line.participant.participant_id).name}</span>
-                        {line.participant.rank !== null || line.participant.result !== null || line.participant.points !== 0 ? (
-                          <span className="shrink-0 font-mono text-xs tabular-nums">{formatPoints(lang, line.participant.points)}</span>
+                        {shownScore(line.participant) !== null ? (
+                          <span className="shrink-0 font-mono text-xs tabular-nums">{shownScore(line.participant)}</span>
                         ) : null}
                         {line.participant.result ? <ResultBadge result={line.participant.result} className="px-1.5 text-[0.65rem]" /> : null}
                       </span>

@@ -51,7 +51,10 @@ message publié par une instance (ou par api-internal) atteint donc tous les cli
 | `tournament:<id>`, `leaderboard` | `leaderboard.updated` | une résolution a changé des données du classement |
 
 Les messages ne portent que des identifiants : le client relit l'API (les droits restent ceux
-de l'API REST).
+de l'API REST). Le serveur vérifie la visibilité du tournoi à l'abonnement puis avant de délivrer
+chaque lot. Si le tournoi est devenu inaccessible ou a été supprimé, il retire l'abonnement et
+demande au client de relire ses données avec un message `resync`. Les invalidations du classement
+général sont sans identifiant de tournoi.
 
 ## WebSocket `GET /ws`
 

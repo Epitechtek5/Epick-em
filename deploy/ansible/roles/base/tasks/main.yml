@@ -1,0 +1,138 @@
+- name: Paquets de base
+  ansible.builtin.apt:
+    name: [curl, ufw, unattended-upgrades, open-iscsi]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Mises à jour de sécurité automatiques
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Compte d'administration {{ admin_user }}
+  when: admin_user | length > 0
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+    create_home: true
+
+- name: Compte d'administration — sudo sans mot de passe (connexion par clé uniquement)
+  when: admin_user | length > 0
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/90-{{ admin_user }}
+    content: "{{ admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Compte d'administration — dossier .ssh
+  when: admin_user | length > 0
+  ansible.builtin.file:
+    path: /home/{{ admin_user }}/.ssh
+    state: directory
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: "0700"
+
+# Copie unique des clés de l'utilisateur de connexion (root sur Scaleway), sans écraser des clés
+# déjà posées. Garde-fou : on ne coupe l'accès root que si le compte a bien une clé.
+- name: Compte d'administration — clés SSH autorisées (copie de celles de la connexion)
+  when: admin_user | length > 0
+  ansible.builtin.copy:
+    src: /root/.ssh/authorized_keys
+    dest: /home/{{ admin_user }}/.ssh/authorized_keys
+    remote_src: true
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: "0600"
+    force: false
+
+- name: Compte d'administration — une clé est bien installée
+  when: admin_user | length > 0
+  ansible.builtin.command: test -s /home/{{ admin_user }}/.ssh/authorized_keys
+  changed_when: false
+
+- name: SSH par clé uniquement, pas de root
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-epickem.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin {{ 'no' if admin_user | length > 0 else 'prohibit-password' }}
+    mode: "0644"
+  notify: Recharger sshd
+
+- name: Pare-feu — ports publics
+  ansible.builtin.command: ufw allow {{ item }}/tcp
+  loop: "{{ firewall_public_ports }}"
+  register: ufw_public
+  changed_when: "'Skipping' not in ufw_public.stdout"
+
+- name: Pare-feu — API Kubernetes réservée aux adresses autorisées
+  ansible.builtin.command: ufw allow from {{ item }} to any port 6443 proto tcp
+  loop: "{{ kube_api_allowed_cidrs }}"
+  register: ufw_api
+  changed_when: "'Skipping' not in ufw_api.stdout"
+
+- name: Pare-feu — trafic interne du cluster k3s (pods et services)
+  ansible.builtin.command: ufw allow from {{ item }}
+  loop: [10.42.0.0/16, 10.43.0.0/16]
+  register: ufw_cluster
+  changed_when: "'Skipping' not in ufw_cluster.stdout"
+
+- name: État du pare-feu
+  ansible.builtin.command: ufw status
+  register: ufw_status
+  changed_when: false
+
+- name: Pare-feu — activé, entrant refusé par défaut
+  when: "'inactive' in ufw_status.stdout"
+  ansible.builtin.command: ufw --force enable
+  changed_when: true
+
+- name: Fichier d'échange de {{ swap_size_mb }} Mo
+  when: swap_size_mb | int > 0
+  ansible.builtin.command: fallocate -l {{ swap_size_mb }}M /swapfile
+  args:
+    creates: /swapfile
+  register: swapfile_created
+
+- name: Fichier d'échange — droits, formatage et activation
+  when: swap_size_mb | int > 0 and swapfile_created is changed
+  ansible.builtin.shell: |
+    set -e
+    chmod 600 /swapfile
+    mkswap /swapfile
+    swapon /swapfile
+  changed_when: true
+
+- name: Fichier d'échange — monté au démarrage
+  when: swap_size_mb | int > 0
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: /swapfile none swap sw 0 0
+    regexp: '^/swapfile '
+
+- name: Swappiness {{ swappiness }}
+  when: swap_size_mb | int > 0
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-epickem.conf
+    content: "vm.swappiness={{ swappiness }}\n"
+    mode: "0644"
+  register: swappiness_conf
+
+- name: Swappiness — appliqué
+  when: swappiness_conf is changed
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/99-epickem.conf
+  changed_when: true
+
+- name: Clé SSH du CD — tunnel vers l'API Kubernetes uniquement
+  when: ci_ssh_public_key | length > 0 and admin_user | length > 0
+  ansible.builtin.lineinfile:
+    path: /home/{{ admin_user }}/.ssh/authorized_keys
+    line: 'restrict,port-forwarding,permitopen="127.0.0.1:6443" {{ ci_ssh_public_key }}'
+    regexp: '{{ ci_ssh_public_key.split()[1] | regex_escape }}'

@@ -343,8 +343,9 @@ export function PasswordForm({ profile }: { profile: SelfProfile }) {
     setSubmitting(true)
     form.clear()
     try {
+      let secondFactor = false
       try {
-        await loginRequest({ email, password: values.current })
+        secondFactor = (await loginRequest({ email, password: values.current })).kind === 'second_factor'
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           form.fail({ current: 'account.passwordForm.currentInvalid' })
@@ -353,6 +354,11 @@ export function PasswordForm({ profile }: { profile: SelfProfile }) {
         throw error
       }
       await updatePassword(values.password)
+      if (secondFactor) {
+        // Double authentification : une nouvelle session demande un code, donc une reconnexion.
+        endSession('passwordChanged')
+        return
+      }
       try {
         await login({ email, password: values.password })
       } catch {

@@ -51,7 +51,10 @@ jobs:
               - '.github/workflows/ci.yml'
             deploy:
               - 'deploy/**'
+              - 'scripts/deploy/**'
               - '.github/workflows/deploy.yml'
+              - '.github/workflows/deploy-environment.yml'
+              - '.github/workflows/cd.yml'
 
   # Scan the full checked-out history, excluding unrelated branches, to enforce ADR-007.
   gitleaks:

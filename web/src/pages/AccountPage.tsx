@@ -7,6 +7,7 @@ import {
   UserEdit01Icon,
 } from '@hugeicons/core-free-icons'
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
 
 import {
   DeleteAccount,
@@ -17,12 +18,15 @@ import {
 } from '@/components/account/AccountForms'
 import { PageHero, SectionCard } from '@/components/common/page-blocks'
 import { StateMessage } from '@/components/games/StateMessage'
+import { SecuritySection } from '@/components/security/SecuritySection'
+import { SetPasswordNotice } from '@/components/security/SetPasswordNotice'
 import { SettingsSections } from '@/components/settings/SettingsSections'
 import { Button } from '@/components/ui/button'
 import { UserAvatar } from '@/components/users/UserAvatar'
 import { getMe, type SelfProfile } from '@/features/account/api'
 import { useSettings } from '@/features/settings/context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
+import { useSecurityStatus } from '@/hooks/use-security-status'
 import { useI18n } from '@/i18n/context'
 import { useAuth } from '@/lib/auth/auth-context'
 
@@ -32,7 +36,7 @@ type Load =
   | { status: 'ready'; profile: SelfProfile }
 
 // Compte connecté (GET /me) : profil (nom d'utilisateur, photo), adresse e-mail, mot de passe,
-// réglages (apparence, langue, notifications : GET/PATCH /me/settings) et suppression du
+// sécurité (Google, double authentification : GET /account/security), réglages (apparence, langue, notifications : GET/PATCH /me/settings) et suppression du
 // compte. Seul le compte connecté voit son adresse. Un 401 est géré par le client API
 // (renouvellement, sinon retour à la connexion).
 export default function AccountPage() {
@@ -42,6 +46,8 @@ export default function AccountPage() {
   useDocumentTitle(t('account.title'))
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const security = useSecurityStatus()
+  const googleLinked = (useLocation().state as { googleLinked?: boolean } | null)?.googleLinked === true
 
   useEffect(() => {
     const controller = new AbortController()
@@ -139,9 +145,23 @@ export default function AccountPage() {
             title={t('account.passwordForm.title')}
             subtitle={t('account.passwordForm.description')}
           >
-            <PasswordForm profile={profile} />
+            {security.status?.password_set === false && profile.email ? (
+              <SetPasswordNotice email={profile.email} />
+            ) : (
+              <PasswordForm profile={profile} />
+            )}
           </SectionCard>
         </div>
+      ) : null}
+
+      {profile ? (
+        <SecuritySection
+          key={profile.id}
+          status={security.status}
+          failed={security.failed}
+          onReload={security.reload}
+          googleLinked={googleLinked}
+        />
       ) : null}
 
       <SettingsSections />

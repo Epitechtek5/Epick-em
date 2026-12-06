@@ -67,7 +67,7 @@ describe('Équipes de tournoi', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Équipes du tournoi' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Karmine Corp' })).toHaveAttribute('href', `/tournament-teams/${TT_MINE.id}`)
     expect(screen.getByRole('link', { name: 'Solo' })).toBeInTheDocument()
-    expect(fetchMock.mock.calls[0][0]).toBe(`/api/tournaments/${TOURNAMENT_ID}/teams?limit=13&offset=0`)
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(`/api/tournaments/${TOURNAMENT_ID}/teams?limit=13&offset=0`)
   })
 
   it('refuse un identifiant de tournoi invalide sans requête', () => {

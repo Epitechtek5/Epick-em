@@ -226,14 +226,35 @@ async fn websocket_requires_a_token_first() {
 async fn websocket_relays_subscribed_topics_once() {
     let store = Arc::new(MemoryStore::new());
     let (events, live) = (Arc::new(MemoryBus::new()), Arc::new(MemoryLive::new()));
-    let state = state(store, events, live.clone());
+    let state = state(store.clone(), events, live.clone());
+    let api = test::init_service(app(state.clone())).await;
+    logged_in_as(&api, "root", "secret123").await;
+    store.set_role("root", Role::Admin);
+    let (_, admin) = login(&api, "root", "secret123").await;
+    let admin = access(&admin);
+    let fan = logged_in_as(&api, "fan", "secret123").await;
+    let (_, game) = call(
+        &api,
+        request(TestRequest::post(), "/games", Some(admin)).set_json(json!({ "name": "TFT" })),
+    )
+    .await;
+    let (status, tournament) = call(
+        &api,
+        request(TestRequest::post(), "/tournaments", Some(admin)).set_json(json!({
+            "game_id": game["id"], "name": "Open", "start_date": "2026-11-20T18:00:00Z",
+            "end_date": "2026-11-21T18:00:00Z", "participant_type": "solo",
+            "max_participants": 8,
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let watched: Uuid = tournament["id"].as_str().unwrap().parse().unwrap();
+    let other = Uuid::new_v4();
     let mut srv = actix_test::start(move || app(state.clone()));
     let mut conn = srv.ws_at("/ws").await.unwrap();
-    say(&mut conn, json!({ "type": "auth", "token": token(600) })).await;
+    say(&mut conn, json!({ "type": "auth", "token": access(&fan) })).await;
     let ready = next_text(&mut conn, Duration::from_secs(2)).await.unwrap();
     assert_eq!(ready["type"], "ready");
-
-    let (watched, other) = (Uuid::new_v4(), Uuid::new_v4());
     say(&mut conn, json!({ "type": "subscribe", "topic": "users" })).await;
     assert_eq!(
         next_text(&mut conn, Duration::from_secs(2)).await.unwrap()["type"],
@@ -303,6 +324,90 @@ async fn websocket_relays_subscribed_topics_once() {
             .await
             .is_none()
     );
+
+    let subscribe = json!({ "type": "subscribe", "topic": topics::tournament(watched) });
+    say(&mut conn, subscribe.clone()).await;
+    assert_eq!(
+        next_text(&mut conn, Duration::from_secs(2)).await.unwrap()["type"],
+        "subscribed"
+    );
+    let path = format!("/tournaments/{watched}");
+    let (status, _) = call(
+        &api,
+        request(TestRequest::patch(), &path, Some(admin))
+            .set_json(json!({ "visibility": "invitation_only" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        next_text(&mut conn, Duration::from_secs(2)).await.unwrap(),
+        json!({ "type": "resync" })
+    );
+    let (status, _) = call(&api, request(TestRequest::get(), &path, Some(access(&fan)))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    say(&mut conn, subscribe.clone()).await;
+    let denied = next_text(&mut conn, Duration::from_secs(2)).await.unwrap();
+    say(
+        &mut conn,
+        json!({ "type": "subscribe", "topic": topics::tournament(other) }),
+    )
+    .await;
+    assert_eq!(denied["type"], "error");
+    assert_eq!(
+        next_text(&mut conn, Duration::from_secs(2)).await.unwrap(),
+        denied
+    );
+
+    let (status, _) = call(
+        &api,
+        request(TestRequest::post(), &format!("{path}/status"), Some(admin))
+            .set_json(json!({ "status": "registration" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = call(
+        &api,
+        request(
+            TestRequest::post(),
+            &format!("{path}/participants"),
+            Some(admin),
+        )
+        .set_json(json!({ "user_id": ready["user_id"] })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    say(&mut conn, subscribe.clone()).await;
+    assert_eq!(
+        next_text(&mut conn, Duration::from_secs(2)).await.unwrap()["type"],
+        "subscribed"
+    );
+
+    let mut admin_conn = srv.ws_at("/ws").await.unwrap();
+    say(&mut admin_conn, json!({ "type": "auth", "token": admin })).await;
+    assert_eq!(
+        next_text(&mut admin_conn, Duration::from_secs(2))
+            .await
+            .unwrap()["type"],
+        "ready"
+    );
+    say(&mut admin_conn, subscribe).await;
+    assert_eq!(
+        next_text(&mut admin_conn, Duration::from_secs(2))
+            .await
+            .unwrap()["type"],
+        "subscribed"
+    );
+    live.broadcast(&update).await.unwrap();
+    assert_eq!(
+        next_text(&mut conn, Duration::from_secs(2)).await.unwrap()["event"],
+        "tournament.updated"
+    );
+    assert_eq!(
+        next_text(&mut admin_conn, Duration::from_secs(2))
+            .await
+            .unwrap()["event"],
+        "tournament.updated"
+    );
 }
 
 #[actix_web::test]
@@ -341,6 +446,7 @@ async fn deletion_invalidates_global_scores_even_after_an_update_in_the_same_bat
     let message = messages.recv().await.unwrap();
     assert_eq!(message.topic, topics::LEADERBOARD);
     assert_eq!(message.event, "leaderboard.updated");
+    assert_eq!(message.data, json!({}));
     assert!(messages.try_recv().is_err());
     assert_eq!(events.in_flight(), 0);
 }

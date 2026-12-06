@@ -43,10 +43,30 @@ describe('login', () => {
     const fetchMock = mockFetch(jsonResponse(200, { access_token: 'a', refresh_token: 'r' }))
 
     await expect(login({ email: 'alice@example.com', password: 'secret123' })).resolves.toEqual({
-      accessToken: 'a',
-      refreshToken: 'r',
+      kind: 'tokens',
+      tokens: { accessToken: 'a', refreshToken: 'r' },
     })
     expect(lastCall(fetchMock).body).toEqual({ email: 'alice@example.com', password: 'secret123' })
+  })
+
+  it('rend un défi, sans jeton, quand la double authentification est active', async () => {
+    mockFetch(jsonResponse(200, { mfa_required: true, mfa_token: 'challenge', expires_in: 300 }))
+
+    const result = await login({ email: 'alice@example.com', password: 'secret123' })
+    expect(result).toEqual({
+      kind: 'second_factor',
+      challenge: { mfaToken: 'challenge', expiresAt: expect.any(Number) },
+    })
+  })
+
+  it.each([
+    { mfa_required: true, mfa_token: '', expires_in: 300 },
+    { mfa_required: true, mfa_token: 'x', expires_in: 0 },
+    { mfa_required: false, access_token: 'a', refresh_token: 'r' },
+  ])('refuse un défi mal formé : %j', async (body) => {
+    mockFetch(jsonResponse(200, body))
+
+    await expect(login({ email: 'alice@example.com', password: 'secret123' })).rejects.toThrow()
   })
 
   it('refuse une réponse sans access_token', async () => {

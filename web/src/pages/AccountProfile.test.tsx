@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 
 import { tokenStore } from '@/lib/auth/token-store'
 import { makeJwt } from '@/test/jwt'
-import { jsonResponse, renderApp, routeFetch, signInAs } from '@/test/render'
+import { jsonResponse, renderApp, routeFetch, SECURITY, signInAs } from '@/test/render'
 import { chooseLanguage } from '@/test/language'
 
 const PROFILE = {
@@ -24,12 +24,14 @@ interface Call {
 
 // Serveur simulé du compte : GET /me, PATCH /me/update, DELETE /me/delete, POST /login
 // (mot de passe « old-password » puis le nouveau après changement) et POST /refresh.
-function serve() {
+function serve(options: { secondFactor?: boolean; security?: Partial<typeof SECURITY> } = {}) {
   const state = { profile: { ...PROFILE }, password: 'old-password', calls: [] as Call[] }
   routeFetch((path, init) => {
     const method = init.method ?? 'GET'
     const body = init.body ? JSON.parse(String(init.body)) : undefined
     state.calls.push({ path, method, body })
+    if (path === '/account/security') return jsonResponse(200, { ...SECURITY, ...options.security })
+    if (path === '/forgot-password') return jsonResponse(204)
     if (path === '/me' && method === 'GET') return jsonResponse(200, state.profile)
     if (path === '/me/update' && method === 'PATCH') {
       if (body.username === 'bob') return jsonResponse(409, { error: 'username_taken' })
@@ -39,6 +41,9 @@ function serve() {
     }
     if (path === '/me/delete' && method === 'DELETE') return jsonResponse(204)
     if (path === '/login') {
+      if (options.secondFactor && body.password === state.password) {
+        return jsonResponse(200, { mfa_required: true, mfa_token: 'challenge', expires_in: 300 })
+      }
       return body.password === state.password
         ? jsonResponse(200, { access_token: makeJwt('user', state.profile.username), refresh_token: 'refresh-login' })
         : jsonResponse(401, { error: 'unauthorized' })
@@ -107,6 +112,35 @@ describe('Mon compte : profil et sécurité', () => {
     expect(calls(state, '/me/update')[0].body).toEqual({ password: 'new-password-1' })
     expect(tokenStore.get()?.refreshToken).toBe('refresh-login')
     expect(screen.getByLabelText('Mot de passe actuel')).toHaveValue('')
+  })
+
+  it('double authentification : change le mot de passe puis demande une reconnexion', async () => {
+    const state = serve({ secondFactor: true, security: { two_factor_enabled: true } })
+    signInAs('user')
+    const user = userEvent.setup()
+    renderApp('/account')
+
+    await user.type(await screen.findByLabelText('Mot de passe actuel'), 'old-password')
+    await user.type(screen.getByLabelText('Nouveau mot de passe'), 'new-password-1')
+    await user.type(screen.getByLabelText('Confirmation du nouveau mot de passe'), 'new-password-1')
+    await user.click(screen.getByRole('button', { name: 'Changer le mot de passe' }))
+
+    expect(await screen.findByText(/Mot de passe changé. Reconnectez-vous/)).toBeInTheDocument()
+    expect(state.password).toBe('new-password-1')
+    expect(calls(state, '/login')).toHaveLength(1)
+  })
+
+  it('compte Google sans mot de passe : envoie le lien de réinitialisation', async () => {
+    const state = serve({ security: { password_set: false, google_linked: true } })
+    signInAs('user')
+    const user = userEvent.setup()
+    renderApp('/account')
+
+    await user.click(await screen.findByRole('button', { name: 'Recevoir un lien par e-mail' }))
+
+    expect(await screen.findByText(/a été envoyé à alice@example.com/)).toBeInTheDocument()
+    expect(calls(state, '/forgot-password')[0].body).toEqual({ email: 'alice@example.com' })
+    expect(screen.queryByLabelText('Mot de passe actuel')).not.toBeInTheDocument()
   })
 
   it('refuse un mot de passe actuel incorrect sans rien changer', async () => {

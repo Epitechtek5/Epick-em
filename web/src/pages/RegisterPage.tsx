@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router'
 
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton'
 import { ErrorSummary } from '@/components/form/ErrorSummary'
 import { TextField } from '@/components/form/TextField'
 import { useFormErrors } from '@/components/form/use-form-errors'
@@ -167,6 +168,7 @@ export default function RegisterPage() {
           <Button type="submit" disabled={submitting}>
             {submitting ? t('auth.register.submitting') : t('auth.register.submit')}
           </Button>
+          <GoogleSignInButton from={from} disabled={submitting} />
           <p className="text-center text-sm text-muted-foreground">
             {t('auth.register.hasAccount')}{' '}
             <Link to="/login" state={{ from }} className="text-primary underline underline-offset-2">

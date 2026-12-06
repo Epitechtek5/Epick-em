@@ -82,6 +82,9 @@ pub struct GoogleConfig {
     /// URL de retour enregistrée chez Google : page du front qui renvoie `code` et `state` à
     /// `POST /auth/google/callback` (ou `/account/google/link`).
     pub redirect_uri: String,
+    /// URL de retour du front web, distincte de celle que l'application mobile intercepte (App
+    /// Links) ; sans elle, le web utilise aussi `redirect_uri`.
+    pub web_redirect_uri: Option<String>,
 }
 
 impl fmt::Debug for GoogleConfig {
@@ -90,6 +93,7 @@ impl fmt::Debug for GoogleConfig {
             .field("client_id", &self.client_id)
             .field("client_secret", &"<masqué>")
             .field("redirect_uri", &self.redirect_uri)
+            .field("web_redirect_uri", &self.web_redirect_uri)
             .finish()
     }
 }
@@ -168,10 +172,18 @@ impl SecurityConfig {
                 if !valid_redirect_uri(&redirect_uri) {
                     return Err(ConfigError::Invalid("GOOGLE_REDIRECT_URI"));
                 }
+                let web_redirect_uri = get("GOOGLE_WEB_REDIRECT_URI");
+                if web_redirect_uri
+                    .as_deref()
+                    .is_some_and(|uri| !valid_redirect_uri(uri))
+                {
+                    return Err(ConfigError::Invalid("GOOGLE_WEB_REDIRECT_URI"));
+                }
                 Some(GoogleConfig {
                     client_id,
                     client_secret,
                     redirect_uri,
+                    web_redirect_uri,
                 })
             }
             (None, ..) => return Err(ConfigError::Missing("GOOGLE_CLIENT_ID")),
@@ -310,6 +322,29 @@ mod tests {
         assert_eq!(
             security(&[("TOTP_ENCRYPTION_KEY", "court")]).unwrap_err(),
             ConfigError::Invalid("TOTP_ENCRYPTION_KEY")
+        );
+    }
+
+    #[test]
+    fn the_web_redirect_uri_is_optional_and_validated() {
+        let with = |uri: &str| {
+            security(&[
+                ("GOOGLE_CLIENT_ID", "id"),
+                ("GOOGLE_CLIENT_SECRET", "chut"),
+                (
+                    "GOOGLE_REDIRECT_URI",
+                    "https://epickem.app/auth/google/callback",
+                ),
+                ("GOOGLE_WEB_REDIRECT_URI", uri),
+            ])
+        };
+        let web = "https://epickem.app/auth/google/web-callback";
+        let uri = |value| with(value).unwrap().google.unwrap().web_redirect_uri;
+        assert_eq!(uri(web).as_deref(), Some(web));
+        assert_eq!(uri(""), None);
+        assert_eq!(
+            with("http://epickem.app/auth/google/web-callback").unwrap_err(),
+            ConfigError::Invalid("GOOGLE_WEB_REDIRECT_URI")
         );
     }
 

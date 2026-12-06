@@ -1,11 +1,10 @@
 (() => {
   if (
-    location.protocol !== 'http:' ||
     !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ||
-    location.pathname !== '/auth/google/callback' ||
-    !/\bAndroid\b/.test(navigator.userAgent)
+    location.pathname !== '/auth/google/callback'
   ) return
 
+  const androidAppCallback = location.protocol === 'http:' && /\bAndroid\b/.test(navigator.userAgent)
   const pendingStateKey = 'epickem-google-auth-tab-state'
   const returnUrl = `${location.origin}${location.pathname}`
   const search = location.search
@@ -13,7 +12,7 @@
   const launch = new URLSearchParams(location.hash.slice(1)).getAll('authorize')
   history.replaceState(null, '', location.pathname)
 
-  if (!search && launch.length === 1) {
+  if (androidAppCallback && !search && launch.length === 1) {
     let authorization
     try { authorization = new URL(launch[0]) } catch { return }
     const state = authorization.searchParams.get('state')
@@ -41,6 +40,18 @@
   const callback = new URLSearchParams({ state: states[0] })
   if (hasCode) callback.set('code', codes[0])
   else callback.set('error', errors[0])
+
+  // On Android Chrome, the same loopback URI can also belong to a web sign-in.
+  // Leave the pending state untouched for the web callback to consume once.
+  let startedOnWeb = false
+  try {
+    const webPending = JSON.parse(sessionStorage.getItem('epickem.oauth') ?? 'null')
+    startedOnWeb = webPending?.state === states[0]
+  } catch { /* The native flow stores its state separately. */ }
+  if (!androidAppCallback || startedOnWeb) {
+    location.replace(`/auth/google/web-callback?${callback}`)
+    return
+  }
 
   const link = document.getElementById('open-app')
   const path = `/auth/google/callback?${callback}`

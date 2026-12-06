@@ -1,3 +1,4 @@
+import type { Authorization } from '@/lib/auth/google-flow'
 import type { AuthTokens } from '@/lib/auth/token-store'
 import { ApiError, httpRequest } from './http'
 
@@ -43,11 +44,74 @@ function toTokens(data: TokenResponse | undefined): AuthTokens {
   }
 }
 
-// POST /login -> 200 { access_token, refresh_token, token_type, expires_in } | 400 | 401
+// Défi de second facteur : aucun jeton n'est émis avant POST /login/2fa.
+export interface MfaChallenge {
+  mfaToken: string
+  expiresAt: number
+}
+
+export type LoginResult =
+  | { kind: 'tokens'; tokens: AuthTokens }
+  | { kind: 'second_factor'; challenge: MfaChallenge }
+
+interface LoginResponse extends TokenResponse {
+  mfa_required?: unknown
+  mfa_token?: unknown
+  expires_in?: unknown
+}
+
+function toLoginResult(data: LoginResponse | undefined): LoginResult {
+  if (data?.mfa_required === undefined) return { kind: 'tokens', tokens: toTokens(data) }
+  const { mfa_required, mfa_token, expires_in } = data
+  if (
+    mfa_required !== true ||
+    typeof mfa_token !== 'string' ||
+    mfa_token.length === 0 ||
+    typeof expires_in !== 'number' ||
+    !(expires_in > 0)
+  ) {
+    throw new Error('Défi de second facteur invalide')
+  }
+  return {
+    kind: 'second_factor',
+    challenge: { mfaToken: mfa_token, expiresAt: Date.now() + expires_in * 1000 },
+  }
+}
+
+// POST /login -> 200 { access_token, refresh_token, token_type, expires_in }, ou
+// { mfa_required, mfa_token, expires_in } si la double authentification est active | 400 | 401
 // | 403 (`email_unverified` : adresse pas encore confirmée).
-export async function login(credentials: Credentials): Promise<AuthTokens> {
+export async function login(credentials: Credentials): Promise<LoginResult> {
+  return toLoginResult(
+    await httpRequest<LoginResponse>('/login', { method: 'POST', body: credentials }),
+  )
+}
+
+// POST /login/2fa -> 200 (mêmes jetons que /login) | 401 (`invalid_second_factor` : code
+// refusé ; `unauthorized` : défi inconnu, expiré ou épuisé) | 429.
+export async function loginSecondFactor(mfaToken: string, code: string): Promise<AuthTokens> {
   return toTokens(
-    await httpRequest<TokenResponse>('/login', { method: 'POST', body: credentials }),
+    await httpRequest<TokenResponse>('/login/2fa', {
+      method: 'POST',
+      body: { mfa_token: mfaToken, code: code.trim() },
+    }),
+  )
+}
+
+// POST /auth/google/authorize?client=web -> 200 { authorization_url, state } | 429 | 503.
+export function authorizeGoogle(): Promise<Authorization> {
+  return httpRequest<Authorization>('/auth/google/authorize?client=web', { method: 'POST' })
+}
+
+// POST /auth/google/callback -> 200 (jetons ou défi, comme /login) | 400
+// (`invalid_oauth_state`) | 401 | 403 (`provider_email_unverified`) | 409 (`account_exists`)
+// | 429 | 502 | 503. Crée le compte si l'identité Google est inconnue.
+export async function googleCallback(callback: { code: string; state: string }): Promise<LoginResult> {
+  return toLoginResult(
+    await httpRequest<LoginResponse>('/auth/google/callback', {
+      method: 'POST',
+      body: { code: callback.code, state: callback.state },
+    }),
   )
 }
 

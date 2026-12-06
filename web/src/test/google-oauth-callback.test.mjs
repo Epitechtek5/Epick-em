@@ -63,6 +63,27 @@ it.each([
   expect(navigate).not.toHaveBeenCalled()
 })
 
+it.each(['Chrome on Windows', 'Chrome on Android'])('returns a pending web sign-in to the web callback on %s', (userAgent) => {
+  const pending = JSON.stringify({ state: 'web-state' })
+  const storage = new Map([['epickem.oauth', pending]])
+  const { link, navigate, replaceState } = renderCallback(
+    `${callbackUrl}?state=web-state&code=a%26b&scope=extra`, userAgent, storage,
+  )
+
+  expect(replaceState).toHaveBeenCalledWith(null, '', '/auth/google/callback')
+  expect(navigate).toHaveBeenCalledExactlyOnceWith('/auth/google/web-callback?state=web-state&code=a%26b')
+  expect(link.hidden).toBe(true)
+  expect(storage.get('epickem.oauth')).toBe(pending)
+})
+
+it('keeps the web and Android OAuth states separate', () => {
+  const storage = new Map([['epickem.oauth', JSON.stringify({ state: 'web-state' })]])
+  const { link, navigate } = renderCallback(`${callbackUrl}?state=app-state&code=code`, undefined, storage)
+
+  expect(navigate).not.toHaveBeenCalled()
+  expect(link.getAttribute('href')).toBe(`intent:///auth/google/callback?state=app-state&code=code${intentSuffix}`)
+})
+
 it('returns Google cancellation to the app', () => {
   const { link } = renderCallback(`${callbackUrl}?state=state&error=access_denied`)
 

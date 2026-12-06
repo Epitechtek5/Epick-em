@@ -6,7 +6,7 @@ let inFlight: Promise<AuthTokens> | null = null
 
 // Motif de la dernière fermeture de session, affiché par l'écran de connexion. Il est
 // effacé à la connexion suivante.
-export type SignOutReason = 'expired' | 'accountDeleted' | 'passwordChanged'
+export type SignOutReason = 'expired' | 'accountDeleted' | 'passwordChanged' | 'securityChanged'
 let signOutReason: SignOutReason | null = null
 
 export function getSignOutReason(): SignOutReason | null {

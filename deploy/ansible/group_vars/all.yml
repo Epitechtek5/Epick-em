@@ -1,0 +1,50 @@
+# Versions épinglées : une mise à jour est un changement relu, pas une surprise.
+k3s_version: v1.33.5+k3s1
+cert_manager_version: v1.19.1
+helm_version: v3.19.0
+
+# Adresse de contact Let's Encrypt (avis d'expiration). À renseigner dans l'inventaire.
+acme_email: ""
+# `letsencrypt-staging` pour essayer sans consommer le quota de production.
+acme_server: https://acme-v02.api.letsencrypt.org/directory
+
+# Ports ouverts au monde : SSH, HTTP (challenge ACME + redirection) et HTTPS. L'API
+# Kubernetes (6443) n'est ouverte qu'aux adresses listées (runner CI, poste d'admin).
+firewall_public_ports: [22, 80, 443]
+kube_api_allowed_cidrs: []
+
+# Environnements : namespace, nom du Secret attendu par le chart, valeurs secrètes.
+# Les valeurs viennent d'un fichier chiffré (ansible-vault), jamais du dépôt en clair :
+#   ansible-vault create group_vars/epickem/vault.yml   (voir docs/exploitation/deploiement.md)
+epickem_environments:
+  - name: demo
+    namespace: epickem-demo
+    secret_name: epickem-demo-secrets
+    secrets: "{{ vault_epickem_secrets.demo | default({}) }}"
+  - name: production
+    namespace: epickem
+    secret_name: epickem-secrets
+    secrets: "{{ vault_epickem_secrets.production | default({}) }}"
+
+# Déploiement manuel facultatif du chart (le CD le fait normalement).
+epickem_deploy_tag: ""
+
+# Noms ou adresses supplémentaires du certificat de l'API Kubernetes (l'hôte de l'inventaire y est
+# toujours). Utile si le kubeconfig du CD vise une IP publique alors que l'inventaire utilise un nom.
+k3s_tls_sans: []
+
+# Compte d'administration créé au premier passage (clés SSH copiées de celles de l'utilisateur de
+# connexion, typiquement `root` sur une instance Scaleway neuve). Vide : aucun compte créé.
+# Une fois créé, relancer le playbook avec `ansible_user=<ce compte>` : root n'a alors plus accès.
+admin_user: deploy
+
+# Composants k3s désactivés pour économiser la RAM (le chart n'utilise pas d'HPA).
+k3s_disabled_components: [metrics-server]
+
+# Fichier d'échange : filet de sécurité sur un petit serveur (2 Go de RAM). 0 = aucun.
+swap_size_mb: 2048
+swappiness: 10
+
+# Clé publique SSH réservée au CD : ne peut qu'ouvrir un tunnel vers l'API Kubernetes locale
+# (127.0.0.1:6443), jamais un terminal. Évite d'exposer 6443 sur Internet. Vide : pas de clé CD.
+ci_ssh_public_key: ""

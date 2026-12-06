@@ -34,6 +34,8 @@ import { StepStatusBadge } from '@/components/steps/StepBadges'
 import { Avatar, FactTile, PageHero, SectionCard } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useTournamentSource } from '@/features/external/source-context'
+import { sourceScore } from '@/features/external/format'
 import { readNotice } from '@/features/games/notice'
 import { deleteMatch, getMatch, listMatches, saveResults, setMatchStatus } from '@/features/matches/api'
 import { isConflict, matchErrorDetail, matchErrorKey } from '@/features/matches/errors'
@@ -90,7 +92,9 @@ export default function MatchDetailsPage() {
   const { tournamentId = '', stepId = '', matchId = '' } = useParams()
   const { t, lang } = useI18n()
   // Les parties ne s'écrivent que par un administrateur global (api-public/match_games.rs).
-  const { refreshRole, isAdmin: globalAdmin } = useAuth()
+  const { refreshRole, isAdmin } = useAuth()
+  const { source, readOnly } = useTournamentSource()
+  const globalAdmin = isAdmin && !readOnly
   const navigate = useNavigate()
   const notice = readNotice(useLocation().state)
   const valid = isUuid(tournamentId) && isUuid(stepId) && isUuid(matchId)
@@ -122,7 +126,7 @@ export default function MatchDetailsPage() {
   // Droits fournis par le serveur : organisation (modifier, supprimer) et arbitrage (statut,
   // résultats).
   const { access } = useTournamentAccess(tournament)
-  const isAdmin = access.can_manage
+  const canManage = access.can_manage
   const canReferee = access.can_referee
   // Spectateurs : le match suit le temps réel. Un arbitre garde sa saisie en cours (« Actualiser »).
   useLiveUpdates(valid ? `tournament:${tournamentId}` : null, ['tournament.updated'], () => {
@@ -394,13 +398,13 @@ export default function MatchDetailsPage() {
                 <Icon icon={RefreshIcon} />
                 {t('matches.refreshMatch')}
               </Button>
-              {isAdmin && canEditMatch(step, match) ? (
+              {canManage && canEditMatch(step, match) ? (
                 <Link to={`${matchPath(match)}/edit`} className={buttonVariants({ variant: 'outline' })}>
                   <Icon icon={Edit02Icon} />
                   {t('matches.edit')}
                 </Link>
               ) : null}
-              {isAdmin && canDeleteMatch(step, match) ? (
+              {canManage && canDeleteMatch(step, match) ? (
                 <ConfirmDeleteDialog
                   label={t('matches.delete')}
                   busyLabel={t('matches.deleting')}
@@ -411,7 +415,7 @@ export default function MatchDetailsPage() {
                 />
               ) : null}
             </div>
-            {isAdmin && step.status !== 'ongoing' ? (
+            {canManage && step.status !== 'ongoing' ? (
               <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-500/30 ring-inset dark:bg-amber-500/15 dark:text-amber-50">
                 <Icon icon={LockedIcon} size={18} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" />
                 {t(step.status === 'pending' ? 'matches.lockedPending' : 'matches.lockedFinished')}
@@ -419,8 +423,11 @@ export default function MatchDetailsPage() {
             ) : null}
           </article>
 
-          <MatchWorkflowPanel tournamentId={tournamentId} match={match} identity={identity} onChanged={reload} stats={stats} />
-          <SectionCard id="match-participants-title" icon={UserMultipleIcon} title={t('matches.participants')} subtitle={t('matches.serverValues')}>
+          {/* Rapports, horaires et litiges : des écritures, donc jamais sur un tournoi en lecture seule. */}
+          {readOnly ? null : (
+            <MatchWorkflowPanel tournamentId={tournamentId} match={match} identity={identity} onChanged={reload} stats={stats} />
+          )}
+          <SectionCard id="match-participants-title" icon={UserMultipleIcon} title={t('matches.participants')} subtitle={source ? undefined : t('matches.serverValues')}>
             {people.state.status === 'error' ? (
               <StateMessage
                 kind="error"
@@ -443,9 +450,9 @@ export default function MatchDetailsPage() {
                     <tr className="border-b bg-muted/60">
                       <th scope="col" className="px-3 py-2 font-medium">{t('matches.rankLabel')}</th>
                       <th scope="col" className="px-3 py-2 font-medium">{t('matches.participant')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-medium">{t('matches.points')}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{t(source ? 'external.competition.score' : 'matches.points')}</th>
                       <th scope="col" className="px-3 py-2 font-medium">{t('matches.resultLabel')}</th>
-                      <th scope="col" className="px-3 py-2 font-medium">{t('matches.stats')}</th>
+                      {source ? null : <th scope="col" className="px-3 py-2 font-medium">{t('matches.stats')}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -463,13 +470,17 @@ export default function MatchDetailsPage() {
                               </span>
                             </span>
                           </th>
-                          <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">{formatPoints(lang, participant.points)}</td>
+                          <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
+                            {source ? (sourceScore(participant) ?? '–') : formatPoints(lang, participant.points)}
+                          </td>
                           <td className="px-3 py-2">
                             {participant.result ? <ResultBadge result={participant.result} /> : <span className="text-muted-foreground">–</span>}
                           </td>
-                          <td className="px-3 py-2">
-                            <StatsCell stats={participant.stats} statOf={statOf} />
-                          </td>
+                          {source ? null : (
+                            <td className="px-3 py-2">
+                              <StatsCell stats={participant.stats} statOf={statOf} />
+                            </td>
+                          )}
                         </tr>
                       )
                     })}
@@ -486,72 +497,83 @@ export default function MatchDetailsPage() {
                 </table>
               </div>
             )}
-            {statKeys.length > 0 && scoring.state.status === 'error' ? (
+            {!source && statKeys.length > 0 && scoring.state.status === 'error' ? (
               <p className="text-sm text-muted-foreground">{t('matches.statsUnavailable')}</p>
             ) : null}
-            <p className="text-sm text-muted-foreground">{t('matches.pointsLegend')}</p>
-          </SectionCard>
-
-          <SectionCard
-            id="match-lifecycle-title"
-            icon={Flag02Icon}
-            title={t('matches.lifecycle.title')}
-            subtitle={canReferee ? t('matches.lifecycle.hint') : undefined}
-          >
-            {match.status === 'finished' ? (
-              <p className="flex items-start gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900 dark:bg-sky-500/15 dark:text-sky-100">
-                <Icon icon={CheckmarkCircle02Icon} size={18} className="mt-0.5 shrink-0" />
-                {t('matches.lifecycle.isFinished')}
-              </p>
-            ) : match.status === 'cancelled' ? (
-              <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium">
-                <Icon icon={Cancel01Icon} size={18} className="mt-0.5 shrink-0" />
-                {t('matches.lifecycle.isCancelled')}
+            {source ? (
+              <p className="text-sm text-muted-foreground">
+                {t('external.competition.matchDetails')}{' '}
+                <Link to={`/tournaments/${tournament.id}`} className="font-medium text-primary underline underline-offset-4 dark:text-violet-300">
+                  {tournament.name}
+                </Link>
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">{t('matches.lifecycle.flow')}</p>
+              <p className="text-sm text-muted-foreground">{t('matches.pointsLegend')}</p>
             )}
-            {canReferee && transitions.length > 0 ? (
-              <div className="grid gap-3 border-t pt-4">
-                {problem && transitions.some((target) => target !== 'cancelled') ? (
-                  <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                    <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
-                    {t(problem, { max: matchCapacity(step), count: match.participants.length })}
-                  </p>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  {transitions.map((target) => {
-                    const action = STATUS_ACTIONS[target]
-                    const blocked = target !== 'cancelled' && problem !== null
-                    if (target === 'ongoing') {
-                      return (
-                        <Button key={target} disabled={busy !== null || blocked} onClick={() => void changeStatus(target)}>
-                          <Icon icon={action.icon} />
-                          {busy === target ? t(action.busy) : t(action.label)}
-                        </Button>
-                      )
-                    }
-                    return (
-                      <ConfirmDialog
-                        key={target}
-                        icon={action.icon}
-                        variant={target === 'cancelled' ? 'destructive' : 'default'}
-                        label={t(action.label)}
-                        busyLabel={t(action.busy)}
-                        title={t(target === 'finished' ? 'matches.lifecycle.confirmFinishTitle' : 'matches.lifecycle.confirmCancelTitle', { number })}
-                        description={t(target === 'finished' ? 'matches.lifecycle.confirmFinish' : 'matches.lifecycle.confirmCancel')}
-                        busy={busy === target}
-                        disabled={busy !== null || blocked}
-                        onConfirm={() => void changeStatus(target)}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-            ) : null}
           </SectionCard>
 
-          {isSeries(match) || (globalAdmin && startProblem(step, match) === null) ? (
+          {source ? null : (
+            <SectionCard
+              id="match-lifecycle-title"
+              icon={Flag02Icon}
+              title={t('matches.lifecycle.title')}
+              subtitle={canReferee ? t('matches.lifecycle.hint') : undefined}
+            >
+              {match.status === 'finished' ? (
+                <p className="flex items-start gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900 dark:bg-sky-500/15 dark:text-sky-100">
+                  <Icon icon={CheckmarkCircle02Icon} size={18} className="mt-0.5 shrink-0" />
+                  {t('matches.lifecycle.isFinished')}
+                </p>
+              ) : match.status === 'cancelled' ? (
+                <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium">
+                  <Icon icon={Cancel01Icon} size={18} className="mt-0.5 shrink-0" />
+                  {t('matches.lifecycle.isCancelled')}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t('matches.lifecycle.flow')}</p>
+              )}
+              {canReferee && transitions.length > 0 ? (
+                <div className="grid gap-3 border-t pt-4">
+                  {problem && transitions.some((target) => target !== 'cancelled') ? (
+                    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                      <Icon icon={InformationCircleIcon} size={18} className="mt-0.5 shrink-0" />
+                      {t(problem, { max: matchCapacity(step), count: match.participants.length })}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    {transitions.map((target) => {
+                      const action = STATUS_ACTIONS[target]
+                      const blocked = target !== 'cancelled' && problem !== null
+                      if (target === 'ongoing') {
+                        return (
+                          <Button key={target} disabled={busy !== null || blocked} onClick={() => void changeStatus(target)}>
+                            <Icon icon={action.icon} />
+                            {busy === target ? t(action.busy) : t(action.label)}
+                          </Button>
+                        )
+                      }
+                      return (
+                        <ConfirmDialog
+                          key={target}
+                          icon={action.icon}
+                          variant={target === 'cancelled' ? 'destructive' : 'default'}
+                          label={t(action.label)}
+                          busyLabel={t(action.busy)}
+                          title={t(target === 'finished' ? 'matches.lifecycle.confirmFinishTitle' : 'matches.lifecycle.confirmCancelTitle', { number })}
+                          description={t(target === 'finished' ? 'matches.lifecycle.confirmFinish' : 'matches.lifecycle.confirmCancel')}
+                          busy={busy === target}
+                          disabled={busy !== null || blocked}
+                          onConfirm={() => void changeStatus(target)}
+                        />
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </SectionCard>
+          )}
+
+          {(isSeries(match) && !source) || (globalAdmin && startProblem(step, match) === null) ? (
             <MatchSeriesSection
               match={match}
               step={step}
