@@ -6,6 +6,7 @@ import { StateMessage } from '@/components/games/StateMessage'
 import { MatchBoard } from '@/components/matches/MatchBoard'
 import { MatchBracket } from '@/components/matches/MatchBracket'
 import type { MatchDisplay } from '@/components/matches/MatchCard'
+import { StepPredictionsProvider } from '@/components/predictions/StepPredictionsProvider'
 import { StepStatusBadge } from '@/components/steps/StepBadges'
 import { EmptyState, PageHero, SectionCard } from '@/components/tournaments/ui'
 import { Button } from '@/components/ui/button'
@@ -35,7 +36,7 @@ export default function StepBracketPage() {
   const valid = isUuid(tournamentId) && isUuid(stepId)
   const [view, setView] = useState<'graph' | 'list'>('graph')
 
-  const { state, reload } = useAsyncResource(
+  const { state, reload, refresh } = useAsyncResource(
     async (signal) => {
       if (!valid) throw new ApiError(404, undefined)
       const [tournament, steps, matches, groups] = await Promise.all([
@@ -138,36 +139,40 @@ export default function StepBracketPage() {
           )}
           {data.matches.length === 0 ? (
             <EmptyState icon={SwordIcon}>{t('matches.empty')}</EmptyState>
-          ) : elimination ? (
-            <>
-              <div role="group" aria-label={t('matches.viewLabel')} className="inline-flex w-fit rounded-lg bg-muted p-1">
-                {(
-                  [
-                    ['graph', HierarchyIcon, 'matches.viewGraph'],
-                    ['list', ListViewIcon, 'matches.viewList'],
-                  ] as const
-                ).map(([value, icon, label]) => (
-                  <Button
-                    key={value}
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={view === value}
-                    className={cn(view === value && 'bg-background shadow-sm')}
-                    onClick={() => setView(value)}
-                  >
-                    <Icon icon={icon} />
-                    {t(label)}
-                  </Button>
-                ))}
-              </div>
-              {view === 'graph' ? (
-                <MatchBracket step={data.step} matches={data.matches} display={display} />
+          ) : (
+            <StepPredictionsProvider tournamentId={tournamentId} matchType={data.step.match_type} onTournamentUpdate={refresh}>
+              {elimination ? (
+                <>
+                  <div role="group" aria-label={t('matches.viewLabel')} className="inline-flex w-fit rounded-lg bg-muted p-1">
+                    {(
+                      [
+                        ['graph', HierarchyIcon, 'matches.viewGraph'],
+                        ['list', ListViewIcon, 'matches.viewList'],
+                      ] as const
+                    ).map(([value, icon, label]) => (
+                      <Button
+                        key={value}
+                        variant="ghost"
+                        size="sm"
+                        aria-pressed={view === value}
+                        className={cn(view === value && 'bg-background shadow-sm')}
+                        onClick={() => setView(value)}
+                      >
+                        <Icon icon={icon} />
+                        {t(label)}
+                      </Button>
+                    ))}
+                  </div>
+                  {view === 'graph' ? (
+                    <MatchBracket step={data.step} matches={data.matches} display={display} />
+                  ) : (
+                    <MatchBoard step={data.step} matches={data.matches} groups={data.groups} display={display} />
+                  )}
+                </>
               ) : (
                 <MatchBoard step={data.step} matches={data.matches} groups={data.groups} display={display} />
               )}
-            </>
-          ) : (
-            <MatchBoard step={data.step} matches={data.matches} groups={data.groups} display={display} />
+            </StepPredictionsProvider>
           )}
         </SectionCard>
       ) : null}

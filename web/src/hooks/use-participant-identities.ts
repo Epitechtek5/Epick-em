@@ -42,5 +42,5 @@ export function useParticipantIdentities(tournament: Pick<Tournament, 'id' | 'pa
     return { name: teamName ?? t('matches.unknownParticipant'), teamId }
   }
 
-  return { state: resource.state, reload: resource.reload, participants, names, identity }
+  return { state: resource.state, reload: resource.reload, refresh: resource.refresh, participants, names, identity }
 }

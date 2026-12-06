@@ -25,6 +25,7 @@ mod tournaments;
 
 pub use self::competition::*;
 pub use self::games::{Game, GameInput, GameUpdate};
+pub(crate) use self::imported::local_id as imported_id;
 pub use self::imported::{ImportedSummary, ImportedTournament, Imports};
 pub use self::imports::{
     Entrant, EntryPlan, GamePlan, ImportPlan, MatchPlan, MemberPlan, ParticipantPlan, StepPlan,
@@ -43,8 +44,8 @@ pub use self::matches::{
 };
 pub use self::memory::MemoryStore;
 pub use self::pickem::{
-    Answer, AnswerInput, LeaderboardEntry, PickOutcome, PickemStore, Prediction, PredictionInput,
-    Question, QuestionInput, QuestionKind, QuestionUpdate, Resolved,
+    Answer, AnswerInput, DuelScore, LeaderboardEntry, PickOutcome, PickemStore, Prediction,
+    PredictionInput, Question, QuestionInput, QuestionKind, QuestionUpdate, Resolved,
 };
 pub use self::postgres::PgStore;
 pub use self::projection::{

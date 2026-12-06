@@ -762,6 +762,15 @@ struct TournamentSource {
     capabilities: Capabilities,
     #[schema(value_type = Option<Object>)]
     snapshot: Option<serde_json::Value>,
+    /// Projected match routes keyed by external event and match ID.
+    match_routes:
+        Option<std::collections::HashMap<String, std::collections::HashMap<String, MatchRoute>>>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct MatchRoute {
+    step_id: Uuid,
+    match_id: Uuid,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -803,6 +812,46 @@ async fn tournament_source(
         .get(&record.provider)
         .map(|c| c.display_name().to_string())
         .unwrap_or_else(|| record.provider.clone());
+    let match_routes = record
+        .snapshot
+        .as_ref()
+        .filter(|_| query.details)
+        .map(|snapshot| {
+            snapshot
+                .events
+                .iter()
+                .map(|event| {
+                    let event_id = &event.reference.external_id;
+                    let phases: std::collections::HashMap<_, _> = event
+                        .phases
+                        .iter()
+                        .flat_map(|phase| {
+                            phase
+                                .groups
+                                .iter()
+                                .map(move |group| (group.external_id.as_str(), &phase.external_id))
+                        })
+                        .collect();
+                    let matches = event
+                        .matches
+                        .iter()
+                        .filter_map(|external| {
+                            let phase_id = phases.get(external.group_id.as_deref()?)?;
+                            let step_key = format!("{event_id}:{phase_id}");
+                            let match_key = format!("{step_key}:{}", external.external_id);
+                            Some((
+                                external.external_id.clone(),
+                                MatchRoute {
+                                    step_id: crate::store::imported_id(*id, "step", &step_key),
+                                    match_id: crate::store::imported_id(*id, "match", &match_key),
+                                },
+                            ))
+                        })
+                        .collect();
+                    (event_id.clone(), matches)
+                })
+                .collect()
+        });
     Ok(HttpResponse::Ok().json(TournamentSource {
         id: record.id,
         capabilities: record.capabilities,
@@ -816,6 +865,7 @@ async fn tournament_source(
         } else {
             None
         },
+        match_routes,
         stale: record.is_stale(),
         provider: record.provider,
         provider_name,

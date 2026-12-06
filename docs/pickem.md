@@ -52,13 +52,14 @@ an explicit event. The worker revisits all tournaments with predictions or quest
 
 ## Limites actuelles
 
-- Pas encore de diffusion temps réel (`live.*` sur WebSocket) : le bus d'événements et le
-  serveur WebSocket d'ADR-002 n'existent pas encore. Les clients relisent pronostics et
-  classements.
-- La résolution passe à intervalle fixe (30 s par défaut), sans être déclenchée par la fin
-  d'un match.
-- Pas de score exact pronostiqué : les matchs n'ont pas de score de manches dans ce modèle (les
-  manches arrivent avec #185).
+- Les messages [temps réel](temps-reel.md) signalent aux clients quand relire les pronostics
+  et les classements. Le recalcul périodique (30 s par défaut) prend le relais si un
+  événement métier n'a pas pu être publié.
+- The winner of a duel earns a prediction 10 points. A duel with a recorded best-of-three
+  or best-of-five format accepts an optional `score` with `winner_games` and `loser_games`.
+  The exact official series score adds 5 points. Older winner-only predictions still earn
+  10 points for a correct winner. Incorrect picks earn zero, and official corrections recalculate
+  the leaderboard. The API uses recorded games won to award the score bonus.
 - Le classement général additionne tous les tournois, sans saison ni groupe privé.
 
 ## Write guards and live updates
@@ -67,4 +68,4 @@ Migration `0020-pickem-write-guards.yaml` serializes local prediction writes wit
 
 Questions accept an optional `opens_at` (default: server time). Answers are accepted only during `[opens_at, locks_at)`. Points and closing time may be edited, and a question deleted, only before `opens_at`, even if nobody has answered yet. Existing questions retain their original creation time as opening time. PostgreSQL enforces the opening/closing checks at write time; resolution can still update outcomes after closing.
 
-api-internal publishes `predictions.updated` when lock states change and `leaderboard.updated` on tournament and global topics when outcomes or points change. A fresh worker sends one conservative lock invalidation. Pure clock transitions are detected at the next periodic pass (`RESOLVE_INTERVAL_SECS`, default 30 seconds), even with no result change. The bus schema and transport are shared with the WebSocket PR; messages contain no spectator choices.
+api-internal publishes `predictions.updated` when lock states change and `pickem.resolved` when a prediction or answer outcome or score changes. It publishes `leaderboard.updated` on tournament and global topics. A fresh worker sends one initial lock invalidation. Clock-only transitions are detected on a periodic pass (`RESOLVE_INTERVAL_SECS`, default 30 seconds). Messages contain only identifiers.

@@ -340,9 +340,9 @@ async fn games_are_unique_whatever_the_case_and_seeded() {
     assert!(updated.images.is_empty());
     assert_eq!(store.find_game(created.id).await.unwrap(), Some(updated));
 
-    // Les jeux initiaux de la migration 0006 sont présents.
+    // La base de test est partagée : les jeux initiaux peuvent être après la première page.
     let names: Vec<_> = store
-        .list_games(100, 0)
+        .list_games(i64::MAX, 0)
         .await
         .unwrap()
         .into_iter()
@@ -4637,6 +4637,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
             match_id: found.id,
             winner_id: Some(participant.id),
             ranking: None,
+            score: None,
         })
         .await
         .unwrap();
@@ -4764,6 +4765,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
                 match_id: found.id,
                 winner_id: Some(participant.id),
                 ranking: None,
+                score: None,
             })
             .await,
         Err(StoreError::PredictionLocked)
@@ -4817,6 +4819,7 @@ async fn prediction_writes_recheck_status_and_clock_after_waiting() {
         match_id,
         winner_id: Some(winner),
         ranking: None,
+        score: None,
     };
     store
         .pickem()
@@ -5148,7 +5151,7 @@ async fn apply_import_is_one_transaction_with_seeds_and_lock() {
 #[tokio::test]
 #[ignore = "requires migrated PostgreSQL"]
 async fn import_rechecks_after_a_concurrent_scoring_update() {
-    let store = Arc::new(store().await);
+    let store = store().await;
     let game_id = game(&store).await;
     let name = unique("ConcurrentImport");
     let saved = store
@@ -5184,18 +5187,46 @@ async fn import_rechecks_after_a_concurrent_scoring_update() {
     let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
         .await
         .unwrap();
+    let importer_pool = sqlx::PgPool::connect_with(
+        pool.connect_options()
+            .as_ref()
+            .clone()
+            .application_name(&name),
+    )
+    .await
+    .unwrap();
+    let importer = PgStore::new(CachedDb::new(importer_pool, Arc::new(MemoryCache::new())));
     let mut writer = pool.begin().await.unwrap();
     sqlx::query("UPDATE scoring_rule SET coefficient = 9 WHERE id = $1")
         .bind(rule.id)
         .execute(&mut *writer)
         .await
         .unwrap();
-    let importer = store.clone();
     let task = tokio::spawn(async move { importer.apply_import(plan).await });
-    // The old implementation reads the old digest, then waits on DELETE and loses this update.
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    // Let the importer try to lock the tables while the writer holds scoring_rule.
+    tokio::time::timeout(Duration::from_secs(3), async {
+        while !sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = $1 \
+             AND (wait_event_type = 'Lock' OR query = 'ROLLBACK'))",
+        )
+        .bind(&name)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the import should attempt to lock the tables before the writer commits");
+    // Take the lock a write to tournaments would need, in the opposite order to the import.
+    sqlx::query("LOCK TABLE tournaments IN ROW EXCLUSIVE MODE")
+        .execute(&mut *writer)
+        .await
+        .unwrap();
     writer.commit().await.unwrap();
-    assert!(matches!(task.await.unwrap(), Err(StoreError::ImportStale)));
+    let result = task.await.unwrap();
+    assert!(matches!(result, Err(StoreError::ImportStale)), "{result:?}");
     assert_eq!(
         store
             .find_scoring_rule(rule.id)

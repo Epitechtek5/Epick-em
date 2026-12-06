@@ -14,7 +14,7 @@ use crate::store::{
     Question, QuestionKind, Resolved, Step, StepParticipantStatus, StepStatus, StoreError,
     Tournament, TournamentStatus,
 };
-use domain::pickem::{MatchState, Score, score_pick, score_ranking, score_set, score_winner};
+use domain::pickem::{MatchState, Score, score_duel, score_pick, score_ranking, score_set};
 use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -59,9 +59,32 @@ pub fn match_state(found: Option<&Match>, participants: &[MatchParticipant]) -> 
 }
 
 /// Note un pronostic de match.
-pub fn score_prediction(prediction: &Prediction, state: &MatchState<Uuid>) -> Score {
+pub fn score_prediction(
+    prediction: &Prediction,
+    state: &MatchState<Uuid>,
+    participants: &[MatchParticipant],
+) -> Score {
     match (&prediction.winner_id, &prediction.ranking) {
-        (Some(winner), _) => score_winner(winner, state),
+        (Some(winner), _) => {
+            let actual = if let [first, second] = participants {
+                let (winning, losing) = if first.participant_id == *winner {
+                    (first, second)
+                } else {
+                    (second, first)
+                };
+                winning.games_won.zip(losing.games_won)
+            } else {
+                None
+            };
+            score_duel(
+                winner,
+                state,
+                prediction
+                    .score
+                    .map(|score| (score.winner_games, score.loser_games)),
+                actual,
+            )
+        }
         (None, Some(ranking)) => score_ranking(ranking, state),
         (None, None) => Score::VOID,
     }
@@ -198,7 +221,7 @@ pub fn score_answer(answer: &Answer, question: &Question, facts: &TournamentFact
     }
 }
 
-async fn facts(
+pub(crate) async fn facts(
     store: &dyn AuthStore,
     tournament: Tournament,
 ) -> Result<TournamentFacts, StoreError> {
@@ -285,14 +308,12 @@ pub async fn resolve_tournament(
     let resolved_predictions: Vec<Resolved> = predictions
         .iter()
         .map(|prediction| {
-            let state = match_state(
-                matches.get(&prediction.match_id),
-                participants
-                    .get(&prediction.match_id)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default(),
-            );
-            let score = score_prediction(prediction, &state);
+            let entries = participants
+                .get(&prediction.match_id)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            let state = match_state(matches.get(&prediction.match_id), entries);
+            let score = score_prediction(prediction, &state, entries);
             all_final &= score.outcome.is_final();
             resolved(prediction.id, score)
         })

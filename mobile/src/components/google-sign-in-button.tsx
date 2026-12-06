@@ -27,9 +27,12 @@ export function GoogleSignInButton({
     try {
       if (!linking) await clearSession();
       const callback = await startGoogle(linking ? (user?.id ?? null) : null);
-      // Android already delivers the App Link to Expo Router. Navigating again
-      // remounts the callback screen and tries to consume the same state twice.
-      if (callback && Platform.OS !== 'android')
+      // Android HTTPS App Links already reach Expo Router. Auth Tab returns the
+      // local callback directly to this button instead of issuing an App Link.
+      if (
+        callback &&
+        (Platform.OS !== 'android' || callback.startsWith('epickem:'))
+      )
         router.replace({
           pathname: '/auth/google/callback',
           params: { callback },

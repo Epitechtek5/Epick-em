@@ -33,16 +33,21 @@ pub async fn announce(bus: &dyn LiveBus, report: &ResolutionReport) {
     }
     drop(states);
     if report.changed > 0 {
-        for topic in [
-            topics::tournament(report.tournament_id),
-            topics::LEADERBOARD.into(),
+        crate::realtime::broadcast(
+            bus,
+            LiveMessage::new(
+                topics::tournament(report.tournament_id),
+                live::PICKEM_RESOLVED,
+                data.clone(),
+            ),
+        )
+        .await;
+        for (topic, data) in [
+            (topics::tournament(report.tournament_id), data),
+            (topics::LEADERBOARD.into(), json!({})),
         ] {
             if let Err(err) = bus
-                .broadcast(&LiveMessage::new(
-                    topic,
-                    live::LEADERBOARD_UPDATED,
-                    data.clone(),
-                ))
+                .broadcast(&LiveMessage::new(topic, live::LEADERBOARD_UPDATED, data))
                 .await
             {
                 eprintln!("pickem leaderboard notification failed: {err}");
@@ -78,5 +83,18 @@ mod tests {
         );
         announce(&bus, &report).await;
         assert!(receiver.try_recv().is_err());
+
+        report.changed = 1;
+        announce(&bus, &report).await;
+        assert_eq!(receiver.recv().await.unwrap().event, live::PICKEM_RESOLVED);
+        let tournament = receiver.recv().await.unwrap();
+        assert_eq!(tournament.topic, topics::tournament(report.tournament_id));
+        assert_eq!(
+            tournament.data,
+            json!({ "tournament_id": report.tournament_id })
+        );
+        let global = receiver.recv().await.unwrap();
+        assert_eq!(global.topic, topics::LEADERBOARD);
+        assert_eq!(global.data, json!({}));
     }
 }

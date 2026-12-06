@@ -89,6 +89,20 @@ it.each(['android', 'ios'] as const)(
     else expect(router.replace).toHaveBeenCalledTimes(1);
   },
 );
+it('navigates once on Android when Auth Tab returns the local callback directly', async () => {
+  Platform.OS = 'android';
+  const callback = 'epickem:///auth/google/callback?state=test&code=test';
+  jest.mocked(startGoogle).mockResolvedValue(callback);
+
+  await render(<GoogleSignInButton />);
+  await fireEvent.press(screen.getByLabelText('Continue with Google'));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledTimes(1));
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/auth/google/callback',
+    params: { callback },
+  });
+});
+
 it('automatically links without showing a second-factor form when 2FA is disabled', async () => {
   jest
     .mocked(authenticatedRequest)

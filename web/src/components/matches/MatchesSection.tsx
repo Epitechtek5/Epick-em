@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { StateMessage } from '@/components/games/StateMessage'
+import { StepPredictionsProvider } from '@/components/predictions/StepPredictionsProvider'
 import { EmptyState, SectionCard } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -218,7 +219,16 @@ export function MatchesSection({
               {shown.length === 0 ? (
                 <EmptyState icon={FilterIcon}>{t('matches.emptyFiltered')}</EmptyState>
               ) : (
-                <MatchBoard step={step} matches={shown} all={data.matches} groups={data.groups} display={display} />
+                <StepPredictionsProvider
+                  tournamentId={tournament.id}
+                  matchType={step.match_type}
+                  onTournamentUpdate={() => {
+                    base.refresh()
+                    subset.refresh()
+                  }}
+                >
+                  <MatchBoard step={step} matches={shown} all={data.matches} groups={data.groups} display={display} />
+                </StepPredictionsProvider>
               )}
             </>
           ) : null}
