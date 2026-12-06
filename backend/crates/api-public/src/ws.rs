@@ -298,6 +298,21 @@ async fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batches_identical_updates_once() {
+        let update = LiveMessage::new(
+            "tournament:a",
+            "tournament.updated",
+            json!({"tournament_id":"a", "match_id":"one"}),
+        );
+        let mut pending = vec![];
+        for _ in 0..3 {
+            queue(&mut pending, update.clone());
+        }
+        assert_eq!(pending, [update]);
+    }
+
     #[test]
     fn batches_by_topic_and_event_without_losing_scope() {
         let mut pending = vec![];

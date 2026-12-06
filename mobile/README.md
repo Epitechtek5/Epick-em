@@ -17,7 +17,7 @@ Use a compatible Expo Go client for a quick preview, or generate a native develo
 - [Docker](docs/docker.md)
 - [Android and iOS builds](docs/builds.md)
 - [CI/CD and release assets](docs/ci-cd.md)
-- [Security and unresolved upstream advisories](docs/security.md)
+- [Dependency security and audit history](docs/security.md)
 
 ```sh
 npm run validate
@@ -25,7 +25,7 @@ npm audit --audit-level=moderate
 npm audit --omit=dev --audit-level=moderate
 ```
 
-Raw npm audits still report an upstream picomatch vulnerability. The CI policy temporarily accepts only that advisory until December 1, 2026 (UTC); consult the security document for its exact scope and remaining risk. `npm run build` exports JavaScript bundles; native artifacts require the platform build scripts.
+Run `node scripts/audit-security.mjs` to apply the CI audit policy to both dependency trees. `npm run build` exports JavaScript bundles; native artifacts require the platform build scripts.
 
 ## External tournament discovery and consultation
 

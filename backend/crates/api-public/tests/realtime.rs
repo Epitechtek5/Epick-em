@@ -223,7 +223,7 @@ async fn websocket_requires_a_token_first() {
 }
 
 #[actix_web::test]
-async fn websocket_relays_subscribed_topics_once() {
+async fn websocket_relays_only_subscribed_topics() {
     let store = Arc::new(MemoryStore::new());
     let (events, live) = (Arc::new(MemoryBus::new()), Arc::new(MemoryLive::new()));
     let state = state(store.clone(), events, live.clone());
@@ -249,7 +249,7 @@ async fn websocket_relays_subscribed_topics_once() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     let watched: Uuid = tournament["id"].as_str().unwrap().parse().unwrap();
-    let other = Uuid::new_v4();
+    let unknown = Uuid::new_v4();
     let mut srv = actix_test::start(move || app(state.clone()));
     let mut conn = srv.ws_at("/ws").await.unwrap();
     say(&mut conn, json!({ "type": "auth", "token": access(&fan) })).await;
@@ -275,31 +275,25 @@ async fn websocket_relays_subscribed_topics_once() {
         "pong"
     );
 
-    // Trois fois le même message en rafale : un seul envoi. Rien pour un autre tournoi.
+    // Publish the unwatched update first so the next frame proves it was filtered out.
     let update = LiveMessage::new(
         topics::tournament(watched),
         "tournament.updated",
         json!({ "tournament_id": watched }),
     );
-    for _ in 0..3 {
-        live.broadcast(&update).await.unwrap();
-    }
     live.broadcast(&LiveMessage::new(
-        topics::tournament(other),
-        "tournament.updated",
-        json!({ "tournament_id": other }),
+        topics::LEADERBOARD,
+        "leaderboard.updated",
+        json!({}),
     ))
     .await
     .unwrap();
+    live.broadcast(&update).await.unwrap();
     let event = next_text(&mut conn, Duration::from_secs(2)).await.unwrap();
     assert_eq!(event["type"], "event");
+    assert_eq!(event["topic"], topics::tournament(watched));
     assert_eq!(event["event"], "tournament.updated");
     assert_eq!(event["data"]["tournament_id"], watched.to_string());
-    assert!(
-        next_text(&mut conn, Duration::from_millis(600))
-            .await
-            .is_none()
-    );
 
     // Pub/Sub reconnection control bypasses topic filters and tells the same socket to reload.
     live.broadcast(&LiveMessage::resync()).await.unwrap();
@@ -349,7 +343,7 @@ async fn websocket_relays_subscribed_topics_once() {
     let denied = next_text(&mut conn, Duration::from_secs(2)).await.unwrap();
     say(
         &mut conn,
-        json!({ "type": "subscribe", "topic": topics::tournament(other) }),
+        json!({ "type": "subscribe", "topic": topics::tournament(unknown) }),
     )
     .await;
     assert_eq!(denied["type"], "error");
