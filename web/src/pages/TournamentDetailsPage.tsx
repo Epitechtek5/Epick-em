@@ -21,6 +21,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ConfirmDeleteDialog } from '@/components/common/ConfirmDeleteDialog'
 import { StateMessage } from '@/components/games/StateMessage'
 import { InvitationsSection } from '@/components/invitations/InvitationsSection'
+import { TournamentPredictionNav } from '@/components/predictions/TournamentPredictionNav'
 import { StepsSection } from '@/components/steps/StepsSection'
 import { CopyTournamentDialog } from '@/components/tournaments/CopyTournamentDialog'
 import { ManagementSection } from '@/components/tournaments/ManagementSection'
@@ -178,6 +179,7 @@ export default function TournamentDetailsPage() {
 
       {tournament ? (
         <>
+          <TournamentPredictionNav tournamentId={tournament.id} />
           <article aria-labelledby="tournament-title" className="grid gap-5">
             <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-violet-700 via-violet-800 to-fuchsia-800 text-white shadow-lg">
               {gameImage ? (

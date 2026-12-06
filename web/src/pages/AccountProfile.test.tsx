@@ -167,7 +167,7 @@ describe('traductions', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Bonjour, alice' })).toBeInTheDocument()
     await chooseLanguage(user, 'es')
     expect(screen.getByRole('heading', { level: 1, name: 'Hola, alice' })).toBeInTheDocument()
-    expect(screen.getAllByText('Próximamente')).toHaveLength(4)
+    expect(screen.getAllByText('Próximamente')).toHaveLength(2)
     await chooseLanguage(user, 'en')
     expect(screen.getByRole('heading', { level: 1, name: 'Hello, alice' })).toBeInTheDocument()
     await chooseLanguage(user, 'fr')

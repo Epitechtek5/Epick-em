@@ -2,6 +2,7 @@ import { FitToScreenIcon, ZoomInAreaIcon, ZoomOutAreaIcon } from '@hugeicons/cor
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
+import { BracketPrediction } from '@/components/predictions/MatchPredictionToggle'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { bracketLabelKey, matchStatusLabelKey, resultLabelKey } from '@/features/matches/labels'
@@ -226,6 +227,17 @@ export function MatchBracket({ step, matches, display }: { step: Step; matches: 
                 </Link>
               )
             })}
+            {layout.nodes.map((node) => (
+              <BracketPrediction
+                key={node.match.id}
+                match={node.match}
+                number={display.numbers.get(node.match.id) ?? 0}
+                nameOf={(id) => display.identity(id).name}
+                left={node.x}
+                top={node.y + node.height + 2}
+                width={node.width}
+              />
+            ))}
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { ArrowRight01Icon, Calendar03Icon } from '@hugeicons/core-free-icons'
 import { Link } from 'react-router'
 
+import { MatchCardPrediction } from '@/components/predictions/MatchPredictionToggle'
 import { Avatar } from '@/components/tournaments/ui'
 import { Icon } from '@/components/ui/icon'
 import { isBye, isFinalReset, orderedParticipants, type Slot } from '@/features/matches/organize'
@@ -134,6 +135,7 @@ export function MatchCard({
       {loserNext !== undefined ? <p className="text-xs text-muted-foreground">{t('matches.loserGoesTo', { number: loserNext })}</p> : null}
       {isFinalReset(match) ? <p className="text-xs text-muted-foreground">{t('matches.resetHint')}</p> : null}
       {isBye(match) ? <p className="text-xs text-muted-foreground">{t('matches.byeHint')}</p> : null}
+      <MatchCardPrediction match={match} number={number} nameOf={(id) => display.identity(id).name} />
     </article>
   )
 }
