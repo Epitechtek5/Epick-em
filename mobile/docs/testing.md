@@ -7,6 +7,7 @@ npm run format
 npm run format:check
 npm run typecheck
 npm test -- --watch=false
+npm run test:coverage
 npm run test:watch
 npm run config:check
 npm run build
@@ -17,7 +18,7 @@ ESLint uses the SDK 58 Expo flat configuration across source, tests and tooling.
 
 TypeScript extends Expo's configuration with strict checking and the `@/` source alias. Jest 30 and `jest-expo` 58 mock native modules without a simulator. React Native Testing Library 14 uses async rendering. Tests run serially for predictable resource use and never call external services.
 
-The starter screen test checks its accessible heading and development-state message. The tooling regression test exercises YAML coverage configuration loading to validate the scoped security override. No snapshots or artificial coverage targets are used. Add behavior-focused component and unit tests as actual logic is introduced; keep tests outside `src/app/`.
+The starter screen test checks its accessible heading and development-state message. The tooling regression test exercises YAML coverage configuration loading to validate the scoped security override. CI requires at least 90% line coverage across application JavaScript and TypeScript in `src/`, including files that no test imports. The denominator excludes TypeScript declarations and the generated API client. Run `npm run test:coverage` to reproduce the check. Reports are written to `coverage/lcov.info` and `coverage/coverage-summary.json`. Keep behavior-focused tests outside `src/app/`.
 
 `npm run build` exports both native JavaScript bundles and assets. This catches bundler resolution problems but does not validate Gradle, CocoaPods, Xcode or application installation. Native build results must be reported separately.
 
@@ -45,6 +46,7 @@ npm run lint
 npm run format:check
 npm run typecheck
 npm test -- --watch=false
+npm run test:coverage
 npx expo install --check
 node scripts/audit-security.mjs
 npm run build

@@ -510,6 +510,7 @@ d'ensemble : [modele-de-donnees.md](modele-de-donnees.md).
 | `tournament_id` | uuid | non | Tournoi → `tournaments` |
 | `match_id` | uuid | non | Match (sans clé étrangère : il peut être importé) |
 | `winner_id` | uuid | oui | Vainqueur pronostiqué (duel) |
+| `score` | jsonb | oui | Score exact pronostiqué en BO3 ou BO5 (`winner_games`, `loser_games`) |
 | `ranking` | jsonb | oui | Classement pronostiqué (FFA) |
 | `outcome` | varchar(16) | non | pending, correct, partial, incorrect ou void |
 | `points` | double precision | non | Points |

@@ -77,10 +77,14 @@ export interface TournamentSource {
   stale: boolean;
   capabilities: Capabilities;
   snapshot: (ExternalReference & { events: ExternalEvent[] }) | null;
+  match_routes?: Record<
+    string,
+    Record<string, { step_id: string; match_id: string }>
+  > | null;
 }
 export interface ExternalImport extends Omit<
   TournamentSource,
-  'provider_name' | 'snapshot'
+  'provider_name' | 'snapshot' | 'match_routes'
 > {
   snapshot?: TournamentSource['snapshot'];
   name: string;

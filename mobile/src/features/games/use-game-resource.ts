@@ -30,8 +30,18 @@ export function useGameResource<T>(
   }, [token]);
 
   const reload = useCallback(
-    (refresh = false): Promise<void> => {
-      if (pending.current) return pending.current;
+    function reloadResource(
+      refresh = false,
+      afterPending = false,
+    ): Promise<void> {
+      if (pending.current) {
+        if (!afterPending) return pending.current;
+        const requestGeneration = generation.current;
+        return pending.current.then(() => {
+          if (generation.current === requestGeneration)
+            return reloadResource(refresh);
+        });
+      }
       const requestGeneration = generation.current;
       const accessToken = tokenRef.current;
       if (!accessToken) return Promise.resolve();

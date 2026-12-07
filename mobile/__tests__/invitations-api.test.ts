@@ -3,6 +3,9 @@ import {
   actOnInvitation,
   createInvitation,
   invitationErrorKey,
+  invitationNames,
+  getInvitation,
+  type Invitation,
   listInvitations,
   resolveInvitationLink,
 } from '../src/features/invitations/api';
@@ -99,4 +102,55 @@ it.each([
   expect(
     invitationErrorKey(new ApiError(Number(code), 'private backend text')),
   ).toBe(`invitations.errors.${key}`);
+});
+
+it.each([
+  ['team', '/teams/'],
+  ['tournament_team', '/tournament-teams/'],
+  ['tournament', '/tournaments/'],
+] as const)(
+  'resolves %s invitation names even when a user profile is unavailable',
+  async (type, resourcePrefix) => {
+    const sender = '33333333-3333-4333-8333-333333333333';
+    const invitation = {
+      id,
+      type,
+      resource_id: id,
+      inviter_id: sender,
+      recipient_id: null,
+    } as Invitation;
+    globalThis.fetch = jest.fn(async (request: URL | RequestInfo) => {
+      const { pathname } = new URL(String(request));
+      if (pathname === '/invitations/' + id)
+        return {
+          ok: true,
+          status: 200,
+          json: async () => invitation,
+        } as Response;
+      if (pathname === resourcePrefix + id)
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ name: 'Spring Cup' }),
+        } as Response;
+      throw new Error('profile unavailable');
+    });
+    const result = await getInvitation('access', id);
+    expect(await invitationNames('access', result)).toEqual({
+      resource: 'Spring Cup',
+      inviter: undefined,
+      recipient: undefined,
+    });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  },
+);
+
+it.each([
+  [401, 'errors.unauthorized'],
+  [400, 'invitations.errors.validation'],
+  [500, 'invitations.errors.network'],
+])('provides a user-facing error for status %s', (status, key) => {
+  expect(
+    invitationErrorKey(new ApiError(Number(status), 'server message')),
+  ).toBe(key);
 });

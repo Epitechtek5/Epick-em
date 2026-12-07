@@ -1,17 +1,32 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { router } from 'expo-router';
+import TeamCopyScreen from '@/screens/teams/TeamCopyScreen';
+import TournamentTeamsScreen from '@/screens/teams/TournamentTeamsScreen';
+import TeamTransferScreen from '@/screens/teams/TeamTransferScreen';
+import * as nativeFiles from '@/features/games/files';
 import { useAuth } from '../src/features/auth/session';
 import * as gameApi from '../src/features/games/api';
 import * as teamApi from '../src/features/teams/api';
 import * as userApi from '../src/features/users/api';
-import { TeamDetailsScreen } from '../src/screens/teams/TeamDetailsScreen';
+import {
+  TeamDetailsScreen,
+  TournamentTeamDetailsScreen,
+} from '../src/screens/teams/TeamDetailsScreen';
 import { TeamMembersScreen } from '../src/screens/teams/TeamMembersScreen';
 import i18n from '../src/i18n';
+
+jest.mock('@/features/games/files', () => ({
+  ...jest.requireActual('@/features/games/files'),
+  pickAndImportFile: jest.fn(),
+  saveExportFile: jest.fn(),
+}));
 
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
@@ -23,7 +38,10 @@ jest.mock('../src/features/teams/api');
 jest.mock('../src/features/users/api');
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
-  useLocalSearchParams: () => ({ id: '33333333-3333-4333-8333-333333333333' }),
+  useLocalSearchParams: () => ({
+    id: '33333333-3333-4333-8333-333333333333',
+    tournamentId: 'tournament',
+  }),
   useFocusEffect: (callback: () => void) => {
     const { useEffect } = jest.requireActual<typeof import('react')>('react');
     useEffect(callback, [callback]);
@@ -275,3 +293,187 @@ it('localizes member headings and searchable selection in French', async () => {
     screen.getByLabelText('Rechercher un nom d’utilisateur'),
   ).toBeOnTheScreen();
 });
+
+const enrolledTeam = {
+  ...team,
+  id: 'enrolled',
+  tournament_id: 'tournament',
+  team_id: team.id,
+};
+
+it.each([true, false])(
+  'copies an owned team with a custom selection: %s',
+  async (custom) => {
+    jest
+      .mocked(teamApi.listTeams)
+      .mockResolvedValue([
+        team,
+        { ...team, id: 'foreign', name: 'Another team', owner_id: newUserId },
+      ]);
+    jest.mocked(teamApi.createTournamentTeam).mockResolvedValue(enrolledTeam);
+    jest
+      .mocked(userApi.getUser)
+      .mockImplementation(async (_token, id) =>
+        account(id, id === otherUserId ? 'Bob' : 'Eve'),
+      );
+    await render(<TeamCopyScreen />);
+    expect(screen.queryByText('Another team')).toBeNull();
+    await fireEvent.press(await screen.findByText(team.name));
+    const bob = await screen.findByText('Bob');
+    if (custom) await fireEvent.press(bob);
+    await fireEvent.press(screen.getByText(i18n.t('teams.copy')));
+    expect(teamApi.createTournamentTeam).toHaveBeenCalledWith(
+      session.token,
+      'tournament',
+      custom
+        ? { team_id: team.id, member_ids: [selectedUserId] }
+        : { team_id: team.id },
+    );
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/(authenticated)/tournament-teams/[id]',
+      params: { id: 'enrolled' },
+    });
+  },
+);
+
+it('opens tournament-specific team actions and pages back to the original roster', async () => {
+  const fullPage = Array.from({ length: 20 }, (_, i) => ({
+    ...enrolledTeam,
+    id: String(i),
+    name: 'Team ' + i,
+  }));
+  jest
+    .mocked(teamApi.listTournamentTeams)
+    .mockImplementation(async (_token, _id, query) =>
+      query?.offset ? [enrolledTeam] : fullPage,
+    );
+  await render(<TournamentTeamsScreen />);
+  await screen.findByText('Team 0', { exact: true });
+  await fireEvent.press(screen.getByText(i18n.t('teams.create')));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/(authenticated)/tournaments/[tournamentId]/teams/create',
+    params: { tournamentId: 'tournament' },
+  });
+  await fireEvent.press(screen.getByText(i18n.t('teams.copy')));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/(authenticated)/tournaments/[tournamentId]/teams/copy',
+    params: { tournamentId: 'tournament' },
+  });
+  await fireEvent.press(screen.getByText(i18n.t('users.next')));
+  await fireEvent.press(await screen.findByText(enrolledTeam.name));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/(authenticated)/tournament-teams/[id]',
+    params: { id: 'enrolled' },
+  });
+  await fireEvent.press(screen.getByText(i18n.t('users.previous')));
+  expect(await screen.findByText('Team 0', { exact: true })).toBeOnTheScreen();
+});
+
+it('imports and exports team files using the selected format and opens the updated catalog', async () => {
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ ...session, user: { ...session.user, role: 'admin' } });
+  jest
+    .mocked(nativeFiles.pickAndImportFile)
+    .mockResolvedValue({ created: 3, updated: 1 });
+  await render(<TeamTransferScreen />);
+  await fireEvent.press(screen.getByText(i18n.t('games.chooseFile')));
+  expect(
+    await screen.findByText(
+      i18n.t('teams.importResult', { created: 3, updated: 1 }),
+    ),
+  ).toBeOnTheScreen();
+  expect(nativeFiles.pickAndImportFile).toHaveBeenCalledWith(
+    session.token,
+    teamApi.importTeams,
+    'teams',
+  );
+  await fireEvent.press(screen.getByText('CSV'));
+  for (const [action, message, share] of [
+    ['games.saveFile', 'teams.exportSaved', false],
+    ['games.shareFile', 'teams.shareClosed', true],
+  ] as const) {
+    await fireEvent.press(screen.getByText(i18n.t(action)));
+    expect(await screen.findByText(i18n.t(message))).toBeOnTheScreen();
+    expect(nativeFiles.saveExportFile).toHaveBeenLastCalledWith(
+      session.token,
+      'csv',
+      share,
+      i18n.t('teams.transfer'),
+      expect.stringMatching(/^teams-\d+$/),
+      teamApi.exportTeams,
+      'teams',
+    );
+  }
+  await fireEvent.press(screen.getByText(i18n.t('teams.returnToCatalog')));
+  expect(router.replace).toHaveBeenCalledWith('/(authenticated)/(tabs)/teams');
+});
+
+it('distinguishes an import cancellation from a transfer error and allows retry', async () => {
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ ...session, user: { ...session.user, role: 'admin' } });
+  jest
+    .mocked(nativeFiles.pickAndImportFile)
+    .mockRejectedValueOnce(
+      new nativeFiles.GameFileError('games.transferCanceled'),
+    )
+    .mockRejectedValueOnce(new Error('offline'));
+  await render(<TeamTransferScreen />);
+  await fireEvent.press(screen.getByText(i18n.t('games.chooseFile')));
+  expect(
+    await screen.findByText(i18n.t('games.transferCanceled')),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('games.chooseFile')));
+  expect(await screen.findByText(i18n.t('errors.network'))).toBeOnTheScreen();
+  expect(screen.queryByText(i18n.t('games.transferCanceled'))).toBeNull();
+});
+
+it.each([false, true])(
+  'deletes only the selected team and returns to the correct catalog, tournament scoped: %s',
+  async (tournament) => {
+    jest
+      .mocked(teamApi.getTournamentTeam)
+      .mockResolvedValue({ ...team, team_id: teamId, tournament_id: 'cup' });
+    const remove = tournament
+      ? teamApi.deleteTournamentTeam
+      : teamApi.deleteTeam;
+    jest
+      .mocked(remove)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      await render(
+        tournament ? <TournamentTeamDetailsScreen /> : <TeamDetailsScreen />,
+      );
+      await fireEvent.press(await screen.findByText(i18n.t('teams.delete')));
+      expect(remove).not.toHaveBeenCalled();
+      await act(() =>
+        alert.mock.lastCall?.[2]
+          ?.find((button) => button.style === 'destructive')
+          ?.onPress?.(),
+      );
+      expect(
+        await screen.findByText(i18n.t('errors.network')),
+      ).toBeOnTheScreen();
+      await fireEvent.press(screen.getByText(i18n.t('teams.delete')));
+      await act(() =>
+        alert.mock.lastCall?.[2]
+          ?.find((button) => button.style === 'destructive')
+          ?.onPress?.(),
+      );
+      expect(remove).toHaveBeenLastCalledWith(session.token, team.id);
+      expect(router.replace).toHaveBeenLastCalledWith(
+        tournament
+          ? {
+              pathname: '/(authenticated)/tournaments/[tournamentId]/teams',
+              params: { tournamentId: 'cup' },
+            }
+          : '/(authenticated)/(tabs)/teams',
+      );
+    } finally {
+      alert.mockRestore();
+    }
+  },
+);

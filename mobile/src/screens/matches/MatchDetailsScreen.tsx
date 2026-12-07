@@ -1,5 +1,6 @@
 import { useTournamentSource } from '@/features/tournaments/source-context';
 import { MatchGames } from '@/components/matches/MatchGames';
+import { MatchPredictionPanel } from '@/components/matches/MatchPredictionPanel';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
@@ -104,6 +105,15 @@ export default function MatchDetailsScreen() {
       {notice ? <FormMessage success>{t(notice)}</FormMessage> : null}
 
       <MatchScoreboard match={match} data={data} />
+      <View className="rounded-lg border border-border bg-card p-4">
+        <MatchPredictionPanel
+          key={match.id}
+          tournamentId={tournamentId}
+          match={match}
+          type={data.step.match_type}
+          names={data.names}
+        />
+      </View>
       {!source ? (
         <Button
           onPress={() =>

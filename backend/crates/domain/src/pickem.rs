@@ -10,6 +10,8 @@
 
 /// Points d'un vainqueur de duel bien pronostiqué.
 pub const WINNER_POINTS: f64 = 10.0;
+/// Additional points for the exact score of a duel.
+pub const EXACT_SCORE_BONUS: f64 = 5.0;
 /// Points d'un participant placé au rang exact dans un classement pronostiqué (FFA).
 pub const EXACT_RANK_POINTS: f64 = 5.0;
 /// Points d'un participant placé à un rang près dans un classement pronostiqué (FFA).
@@ -118,6 +120,30 @@ pub fn score_winner<P: PartialEq>(predicted: &P, state: &MatchState<P>) -> Score
             };
             Score::of(earned, WINNER_POINTS)
         }
+    }
+}
+
+/// Award an exact-score bonus when the series has an official score.
+pub fn score_duel<P: PartialEq>(
+    winner: &P,
+    state: &MatchState<P>,
+    predicted: Option<(i32, i32)>,
+    actual: Option<(i32, i32)>,
+) -> Score {
+    let winner_score = score_winner(winner, state);
+    match (winner_score.outcome, predicted, actual) {
+        (Outcome::Correct, Some(predicted), Some(actual)) => {
+            let max = WINNER_POINTS + EXACT_SCORE_BONUS;
+            Score::of(
+                if predicted == actual {
+                    max
+                } else {
+                    WINNER_POINTS
+                },
+                max,
+            )
+        }
+        _ => winner_score,
     }
 }
 

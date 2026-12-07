@@ -22,6 +22,18 @@ server {
         try_files $uri =404;
     }
 
+    location = /api/ws {
+        resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+        set $api_upstream "${API_UPSTREAM}";
+        proxy_pass http://$api_upstream/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # /api/* -> api-public, sans le préfixe /api (même origine : pas de CORS).
     # Le nom est résolu à la requête : le front démarre même si l'API est absente.
     location /api/ {
@@ -52,6 +64,15 @@ server {
         add_header Referrer-Policy no-referrer always;
         add_header Cache-Control no-store always;
         try_files /index.html =404;
+    }
+
+    location = /auth/google/callback {
+        access_log off;
+        default_type text/html;
+        add_header Cache-Control no-store always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+        try_files /google-oauth-callback.html =404;
     }
 
     # Liens reçus par e-mail (<PUBLIC_URL>/reset-password?token=…, /verify-email?token=…) et

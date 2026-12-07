@@ -48,6 +48,22 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
+        name="predictions"
+        options={{ title: t('predictions.history') }}
+      />
+      <Stack.Screen
+        name="leaderboard"
+        options={{ title: t('predictions.globalLeaderboard') }}
+      />
+      <Stack.Screen
+        name="tournaments/[tournamentId]/leaderboard"
+        options={{ title: t('predictions.leaderboard') }}
+      />
+      <Stack.Screen
+        name="tournaments/[tournamentId]/pickem"
+        options={{ title: t('predictions.pickem') }}
+      />
+      <Stack.Screen
         name="invitations/index"
         options={{ title: t('invitations.title') }}
       />

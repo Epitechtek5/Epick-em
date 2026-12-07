@@ -64,8 +64,7 @@ web `components/ui/` et `components/common/page-blocks.tsx` (`PageHero`, `Sectio
 ![Détail d'un match, thème sombre : tuiles d'informations et suivi du match](captures/match-double-dark.png)
 
 **Tableau de bord** — l'accueil connecté (`HomePage`, `DashboardSection`) : raccourcis puis blocs
-« En direct », « Pronostics », « Classement », « Groupes ». Ces quatre blocs affichent « Bientôt
-disponible » tant que leurs écrans ne sont pas livrés. Le tableau de bord plein écran pour projection
+« En direct », « Pronostics », « Classement », « Groupes ». Les blocs Pronostics et Classement affichent les données du compte et se mettent à jour en direct. Les blocs En direct et Groupes affichent encore « Bientôt disponible ». Le tableau de bord plein écran pour projection
 (#247) **n'existe pas encore** : il reprendra ces jetons, en thème sombre, texte d'au moins 24 px,
 sans information portée par la seule animation.
 

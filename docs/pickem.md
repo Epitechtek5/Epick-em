@@ -52,14 +52,10 @@ jamais une correction ultérieure.
 8. **Tests :** un cas dans `tests/predictions.rs` (création refusée quand le modèle n'est pas
    résoluble, réponse, résolution, classement).
 
-## Limites actuelles
+## Mise à jour et barème
 
-- Pas encore de temps réel chez les clients : api-internal diffuse sur Redis, mais le serveur
-  WebSocket d'ADR-002 n'existe pas ([état](architecture/temps-reel.md)). Les clients relisent
-  pronostics et classements.
-- La résolution passe à intervalle fixe (30 s par défaut), sans être déclenchée par la fin
-  d'un match.
-- Pas de score exact pronostiqué, bien que les séries aient désormais des parties.
+- Les abonnés reçoivent par WebSocket une invitation à relire les pronostics et les classements. Un événement de résultat déclenche le recalcul. Le passage périodique le reprend si un événement a été manqué. [Fonctionnement du temps réel](architecture/temps-reel.md)
+- Un duel rapporte 10 points pour le bon vainqueur. En BO3 ou BO5, le spectateur peut aussi pronostiquer le nombre de parties gagnées par chaque côté. Le score officiel exact ajoute 5 points. Un choix de vainqueur seul reste valable et une correction officielle entraîne un nouveau calcul.
 - Le classement général additionne tous les tournois, sans saison ni groupe privé.
 
 ## Protection des écritures et annonces
@@ -74,7 +70,4 @@ Une question accepte `opens_at` (par défaut : l'heure du serveur). Les réponse
 `opens_at`, même sans réponse. Les questions existantes gardent leur date de création comme ouverture.
 PostgreSQL vérifie ces bornes à l'écriture ; la résolution peut encore changer les issues ensuite.
 
-api-internal publie `predictions.updated` quand un verrouillage change et `leaderboard.updated` (sujets du
-tournoi et général) quand une issue ou des points changent. Au démarrage, il annonce une fois chaque
-tournoi. Un verrouillage dû à la seule horloge est vu au passage suivant (`RESOLVE_INTERVAL_SECS`, 30 s).
-Les messages ne contiennent aucun choix de spectateur.
+api-internal publie `predictions.updated` quand un verrouillage change et `pickem.resolved` quand une issue ou des points changent. Il annonce les changements de classement sur le sujet du tournoi et sur le sujet général avec `leaderboard.updated`. Au démarrage, il invalide une première fois l’état des verrous. Le passage périodique (`RESOLVE_INTERVAL_SECS`, 30 s par défaut) détecte aussi les échéances atteintes par le seul écoulement du temps. Les messages ne contiennent que des identifiants.

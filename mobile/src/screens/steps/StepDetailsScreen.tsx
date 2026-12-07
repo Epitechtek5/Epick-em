@@ -232,7 +232,6 @@ export default function StepDetailsScreen() {
             </Text>
           )}
           <Button
-            variant="outline"
             onPress={() =>
               router.push({
                 pathname:

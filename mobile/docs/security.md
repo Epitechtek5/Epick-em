@@ -1,16 +1,12 @@
 # Dependency security
 
+## Dependency updates: 2026-12-06
+
+The Expo compatibility updates stay on SDK 58. The lockfile uses patched releases of `cross-spawn`, `terser`, and `ws` within their parent dependency ranges. Existing modern `glob` and `minimatch` overrides now use patched releases. The `test-exclude` 6.0.0 override adopts 7.0.2 so the older Babel coverage plugin can use the maintained `glob` API through `test-exclude`.
+
 ## Temporary picomatch acceptance: 2026-11-17
 
-At the user's explicit request, the CI policy temporarily accepts only `picomatch` [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf), with the exact high severity and affected range `<=4.0.7`. The exception expires at **2026-12-01 00:00 UTC**; the same finding blocks CI again from that instant. Its expiration and the fact that the vulnerability remains unfixed are printed in audit logs and the GitHub job summary.
-
-The registry still publishes 4.0.7 as the latest version at verification time. This ReDoS advisory propagates through the existing Expo/Metro/Jest/Tailwind dependency tree. Untrusted glob patterns can exhaust Node.js processing time; passing the CI policy does not remediate this vulnerability or establish that the shipped application is unaffected. Review build inputs and do not expose development tooling publicly.
-
-Both full-tree and production audits still execute. Other advisories (including on picomatch), changed ranges or severity, malformed reports, registry failures and timeouts remain blocking. Raw `npm audit` still reports the vulnerability and exits nonzero. No workflow-wide `continue-on-error`, audit removal, dependency downgrade or forced upgrade was introduced.
-
-The Expo compatibility updates (expo 58.1.0, expo-crypto 58.0.9, expo-file-system 58.0.15, expo-notifications 58.1.10, expo-router 58.0.33, expo-sharing 58.0.24, expo-splash-screen 58.0.15 and jest-expo 58.0.16) keep SDK 58 compatibility. No SDK downgrade or broad audit fix is applied.
-
-Remove this exception when a compatible upstream fix becomes available, update the lockfile, and rerun both audit trees and Expo compatibility checks. If no fix exists by the deadline, the risk requires a fresh explicit review rather than automatic renewal. Earlier snapshots below are historical.
+GitHub withdrew the [picomatch advisory](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) on November 18, 2026. Before the withdrawal, the audit reported this advisory in both dependency trees through Expo, Metro, Jest, and Tailwind. The temporary policy exception applied only to that advisory and expired on December 1, 2026 at 00:00 UTC.
 
 ## npm advisory range correction: 2026-11-03
 

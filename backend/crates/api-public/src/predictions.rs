@@ -21,8 +21,8 @@ fn write_error(err: crate::store::StoreError) -> ApiError {
 use crate::auth::{AppState, Claims};
 use crate::error::{ApiError, ErrorResponse};
 use crate::store::{
-    LeaderboardEntry, Match, MatchParticipant, MatchStatus, MatchType, Prediction, PredictionInput,
-    Step, Tournament, now_rfc3339,
+    DuelScore, LeaderboardEntry, Match, MatchParticipant, MatchStatus, MatchType, Prediction,
+    PredictionInput, Step, Tournament, now_rfc3339,
 };
 use crate::tournaments::find_tournament;
 use actix_web::{HttpResponse, delete, get, put, web};
@@ -64,6 +64,8 @@ struct PredictionRequest {
     /// Inscrits du match dans l'ordre pronostiqué, du premier au dernier (FFA) ; au moins un,
     /// distincts.
     ranking: Option<Vec<Uuid>>,
+    /// Optional exact score for a duel with a recorded series format.
+    score: Option<DuelScore>,
 }
 
 /// Un pronostic avec l'état du match.
@@ -81,6 +83,8 @@ struct PredictionView {
 struct MatchPredictions {
     locked: bool,
     count: usize,
+    /// Number of games the winner must win for an exact score to be available.
+    score_wins_required: Option<i32>,
     /// Nombre de pronostics par vainqueur choisi (duel), ou par premier du classement (FFA) ;
     /// vide avant le verrouillage.
     #[schema(value_type = Object, example = json!({"7c0e…": 12}))]
@@ -102,6 +106,29 @@ struct NamedPrediction {
 struct MyPredictionsQuery {
     /// Ne renvoie que les pronostics de ce tournoi.
     tournament_id: Option<Uuid>,
+    /// Include current lock and navigation metadata.
+    #[serde(default)]
+    include_context: bool,
+}
+
+#[derive(Serialize, ToSchema)]
+struct PredictionHistory {
+    #[serde(flatten)]
+    #[schema(inline)]
+    prediction: Prediction,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    context: Option<PredictionContext>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct PredictionContext {
+    tournament_name: String,
+    locked: bool,
+    step_id: Option<Uuid>,
+    match_number: Option<i32>,
+    scheduled_at: Option<String>,
+    #[schema(value_type = Object)]
+    names: HashMap<Uuid, String>,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -229,6 +256,25 @@ fn validate(
     }
 }
 
+fn score_wins_required(found: &Match, step: &Step) -> Option<i32> {
+    (step.match_type == MatchType::Duel && matches!(found.best_of, 3 | 5))
+        .then_some(found.best_of / 2 + 1)
+}
+
+fn validate_score(score: Option<DuelScore>, found: &Match, step: &Step) -> Result<(), ApiError> {
+    if let Some(score) = score
+        && !score_wins_required(found, step).is_some_and(|wins| {
+            score.winner_games == wins && (0..wins).contains(&score.loser_games)
+        })
+    {
+        return Err(ApiError::Validation(vec![(
+            "score",
+            "The score must be valid for the duel's series format.".into(),
+        )]));
+    }
+    Ok(())
+}
+
 /// Mon pronostic sur un match.
 #[utoipa::path(
     get,
@@ -299,7 +345,10 @@ async fn put_prediction(
     if locked(&state, &found, &tournament).await? {
         return Err(ApiError::PredictionLocked);
     }
-    let (winner_id, ranking) = validate(body.into_inner(), &step, &participants)?;
+    let request = body.into_inner();
+    let score = request.score;
+    let (winner_id, ranking) = validate(request, &step, &participants)?;
+    validate_score(score, &found, &step)?;
     let prediction = state
         .store
         .pickem()
@@ -309,6 +358,7 @@ async fn put_prediction(
             match_id,
             winner_id,
             ranking,
+            score,
         })
         .await
         .map_err(write_error)?;
@@ -384,7 +434,7 @@ async fn match_predictions(
 ) -> Result<HttpResponse, ApiError> {
     let (tournament_id, match_id) = path.into_inner();
     let tournament = find_tournament(&state, tournament_id).await?;
-    let (found, _, _) = tournament_match(&state, tournament_id, match_id).await?;
+    let (found, step, _) = tournament_match(&state, tournament_id, match_id).await?;
     let all = state
         .store
         .pickem()
@@ -393,10 +443,12 @@ async fn match_predictions(
         .map_err(write_error)?;
     let locked = locked(&state, &found, &tournament).await?;
     let count = all.len();
+    let score_wins_required = score_wins_required(&found, &step);
     if !locked {
         return Ok(HttpResponse::Ok().json(MatchPredictions {
             locked,
             count,
+            score_wins_required,
             distribution: HashMap::new(),
             predictions: Vec::new(),
         }));
@@ -421,6 +473,7 @@ async fn match_predictions(
     Ok(HttpResponse::Ok().json(MatchPredictions {
         locked,
         count,
+        score_wins_required,
         distribution,
         predictions,
     }))
@@ -434,7 +487,7 @@ async fn match_predictions(
     security(("bearer" = [])),
     params(MyPredictionsQuery),
     responses(
-        (status = 200, description = "Mes pronostics", body = Vec<Prediction>),
+        (status = 200, description = "Mes pronostics", body = Vec<PredictionHistory>),
         (status = 400, description = "Paramètres invalides", body = ErrorResponse),
         (status = 401, description = "Jeton d'accès refusé", body = ErrorResponse),
     ),
@@ -451,7 +504,92 @@ async fn my_predictions(
         .list_user_predictions(claims.sub, query.tournament_id)
         .await
         .map_err(write_error)?;
-    Ok(HttpResponse::Ok().json(predictions))
+    if !query.include_context {
+        return Ok(HttpResponse::Ok().json(predictions));
+    }
+
+    let mut tournaments = HashMap::new();
+    let mut names = HashMap::new();
+    let mut history = Vec::with_capacity(predictions.len());
+    for prediction in predictions {
+        let tournament = match tournaments.entry(prediction.tournament_id) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                let tournament = find_tournament(&state, prediction.tournament_id).await?;
+                entry.insert(tournament)
+            }
+        };
+        let found = state
+            .store
+            .find_match(prediction.match_id)
+            .await
+            .map_err(write_error)?;
+        let locked = match &found {
+            Some(found) => locked(&state, found, tournament).await?,
+            None => true,
+        };
+        let mut chosen_names = HashMap::new();
+        for id in prediction
+            .winner_id
+            .iter()
+            .chain(prediction.ranking.iter().flatten())
+        {
+            let name = match names.entry(*id) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    entry.insert(participant_name(&state, *id).await?)
+                }
+            };
+            if let Some(name) = name {
+                chosen_names.insert(*id, name.clone());
+            }
+        }
+        history.push(PredictionHistory {
+            context: Some(PredictionContext {
+                tournament_name: tournament.name.clone(),
+                locked,
+                step_id: found.as_ref().map(|found| found.step_id),
+                match_number: found
+                    .as_ref()
+                    .and_then(|found| found.number.or(found.round)),
+                scheduled_at: found.and_then(|found| found.scheduled_at),
+                names: chosen_names,
+            }),
+            prediction,
+        });
+    }
+    Ok(HttpResponse::Ok().json(history))
+}
+
+async fn participant_name(state: &AppState, id: Uuid) -> Result<Option<String>, ApiError> {
+    let Some(participant) = state
+        .store
+        .find_participant(id)
+        .await
+        .map_err(write_error)?
+    else {
+        return Ok(None);
+    };
+    if let Some(name) = participant.display_name {
+        return Ok(Some(name));
+    }
+    if let Some(user_id) = participant.user_id {
+        return Ok(state
+            .store
+            .find_profile(user_id)
+            .await
+            .map_err(write_error)?
+            .map(|profile| profile.username));
+    }
+    if let Some(team_id) = participant.tournament_team_id {
+        return Ok(state
+            .store
+            .find_tournament_team(team_id)
+            .await
+            .map_err(write_error)?
+            .map(|team| team.name));
+    }
+    Ok(None)
 }
 
 /// Classement des spectateurs d'un tournoi : points des pronostics et du Pick'em.

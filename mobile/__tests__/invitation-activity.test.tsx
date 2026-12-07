@@ -5,6 +5,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import i18n from '../src/i18n';
 import { Pressable, Text } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
@@ -14,10 +16,15 @@ import {
   type Invitation,
 } from '../src/features/invitations/api';
 import {
+  InvitationActivityBanner,
   InvitationActivityProvider,
   useInvitationActivity,
 } from '../src/features/invitations/activity';
 
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('../src/features/auth/session', () => ({ useAuth: jest.fn() }));
 jest.mock('../src/features/invitations/api', () => ({
   listInvitations: jest.fn(),
@@ -214,4 +221,57 @@ it('hides the previous account activity while the next account is loading', asyn
   expect(SecureStore.getItemAsync).toHaveBeenCalledWith(
     `epickem.invitation-activity.${other}`,
   );
+});
+
+it('opens an activity banner once and keeps the pending badge when the banner is dismissed', async () => {
+  await render(
+    <InvitationActivityProvider>
+      <InvitationActivityBanner />
+      <Probe />
+    </InvitationActivityProvider>,
+  );
+  const title = i18n.t('invitations.receivedNotice');
+  await fireEvent.press(await screen.findByText(title));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/invitations/[id]',
+    params: { id: item.id },
+  });
+  expect(screen.queryByText(title)).toBeNull();
+  expect(screen.getByTestId('count')).toHaveTextContent('1');
+  await fireEvent.press(screen.getByLabelText('refresh'));
+  expect(screen.queryByText(title)).toBeNull();
+});
+
+it('reads responses from earlier outgoing pages and orders the banner by last change', async () => {
+  const older = {
+    ...item,
+    inviter_id: account,
+    updated_at: '2026-01-01T10:00:00Z',
+  };
+  const reply = {
+    ...older,
+    status: 'declined' as const,
+    updated_at: '2026-11-18T10:00:00Z',
+  };
+  jest.mocked(listInvitations).mockImplementation(async (_token, query) => {
+    if (query.direction === 'incoming')
+      return { items: [item], total: 1, offset: 0, limit: 20 };
+    return {
+      items: query.offset ? [reply] : Array(20).fill(older),
+      total: 21,
+      limit: 20,
+      offset: query.offset ?? 0,
+    };
+  });
+  await render(
+    <InvitationActivityProvider>
+      <InvitationActivityBanner />
+      <Probe />
+    </InvitationActivityProvider>,
+  );
+  await screen.findByText(i18n.t('invitations.declinedNotice'));
+  expect(screen.getByTestId('count')).toHaveTextContent('2');
+  await fireEvent.press(screen.getByLabelText(i18n.t('invitations.dismiss')));
+  expect(screen.getByTestId('notice')).toHaveTextContent('none');
+  expect(screen.getByTestId('count')).toHaveTextContent('2');
 });

@@ -40,13 +40,19 @@ export function jsonResponse(status: number, body?: unknown) {
   })
 }
 
+// Blocs du tableau de bord, vides : ils se chargent dès l'arrivée sur /app.
+export function emptyDashboard(path: string): Response | null {
+  return /^\/(predictions\?include_context|leaderboard\?)/.test(path) ? jsonResponse(200, []) : null
+}
+
+// Réponses servies dans l'ordre ; le tableau de bord, vide, n'en consomme aucune.
 export function mockFetch(...responses: Array<Response | Error>) {
   const fetchMock = vi.fn()
   for (const response of responses) {
     if (response instanceof Error) fetchMock.mockRejectedValueOnce(response)
     else fetchMock.mockResolvedValueOnce(response)
   }
-  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => emptyDashboard(url.replace(/^\/api/, '')) ?? fetchMock(url, init))
   return fetchMock
 }
 

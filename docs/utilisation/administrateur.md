@@ -58,5 +58,4 @@ fermés ne rouvrent jamais.
 
 ## Pick'em
 
-Les questions (vainqueur, meilleur marqueur, qualifiés d'une étape) se gèrent **par l'API** ; l'écran
-n'est pas encore livré (#202, #203).
+Sur le web, ouvrez le Pick’em du tournoi pour créer une question sur le vainqueur, le meilleur marqueur ou les qualifiés d’une étape. L’écran propose les modèles compatibles avec les données du tournoi. Vous pouvez modifier ou supprimer une question avant son heure d’ouverture.

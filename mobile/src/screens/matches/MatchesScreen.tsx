@@ -183,6 +183,7 @@ export default function MatchesScreen() {
                 key={match.id}
                 match={match}
                 context={data}
+                prediction={{ tournamentId, type: data.step.match_type }}
                 onPress={() => open(match.id)}
               />
             ))}

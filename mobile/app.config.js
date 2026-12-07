@@ -10,10 +10,16 @@ const linkHost = validatePublicUrl(process.env, {
   required: process.env.EPICKEM_BUILD_PROFILE === 'production',
 });
 
+const googleCallbackPath = '/auth/google/callback';
+
 module.exports = ({ config }) => ({
   ...config,
   extra: {
     ...config.extra,
+    buildProfile: profile,
+    googleRedirectUri: linkHost
+      ? `https://${linkHost}${googleCallbackPath}`
+      : undefined,
     eas: {
       ...config.extra?.eas,
       ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID
@@ -44,7 +50,7 @@ module.exports = ({ config }) => ({
             ...[
               '/reset-password',
               '/verify-email',
-              '/auth/google/callback',
+              googleCallbackPath,
               '/invite/',
               '/invitations/',
             ].map((path) => ({
@@ -54,9 +60,9 @@ module.exports = ({ config }) => ({
                 {
                   scheme: 'https',
                   host: linkHost,
-                  ...(path !== '/verify-email'
-                    ? { pathPrefix: path }
-                    : { path }),
+                  ...(path === '/verify-email' || path === googleCallbackPath
+                    ? { path }
+                    : { pathPrefix: path }),
                 },
               ],
               category: ['BROWSABLE', 'DEFAULT'],
@@ -72,6 +78,9 @@ module.exports = ({ config }) => ({
     'expo-localization',
     'expo-notifications',
     '@react-native-community/datetimepicker',
+    ...(process.platform === 'win32'
+      ? ['./plugins/with-android-build-resources']
+      : []),
     ['./plugins/with-android-network-security', { profile }],
   ],
 });

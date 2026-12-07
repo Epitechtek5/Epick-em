@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { id, session, tournament } from './fixtures/tournament';
 import { router } from 'expo-router';
 import TournamentsScreen from '../src/screens/tournaments/TournamentsScreen';
 import TournamentDetailsScreen from '../src/screens/tournaments/TournamentDetailsScreen';
@@ -43,53 +44,6 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-
-const id = '22222222-2222-4222-8222-222222222222';
-const tournament = {
-  id,
-  game_id: '33333333-3333-4333-8333-333333333333',
-  name: 'Open',
-  description: null,
-  start_date: '2026-11-14T18:00:00Z',
-  end_date: '2026-11-15T18:00:00Z',
-  registration_open_at: null,
-  registration_close_at: null,
-  participant_type: 'solo',
-  mode: 'online',
-  location: null,
-  visibility: 'public',
-  rules: null,
-  team_min_starters: null,
-  team_max_starters: null,
-  team_max_substitutes: null,
-  registration_policy: 'open',
-  waiting_list_enabled: false,
-  registration_fields: [],
-  check_in_open_at: null,
-  check_in_close_at: null,
-  max_participants: 32,
-  team_scoring_mode: 'none',
-  team_scoring_n: null,
-  status: 'draft',
-  owner_id: null,
-  is_template: false,
-  check_in_settled_at: null,
-  created_at: '',
-  updated_at: '',
-};
-const session = {
-  user: { id, username: 'alice', role: 'user' as 'user' | 'admin' },
-  token: 'token',
-  initializing: false,
-  secondFactorRequired: false,
-  verifySecondFactor: jest.fn(),
-  completeGoogle: jest.fn(),
-  signIn: jest.fn(),
-  logout: jest.fn(),
-  refreshUser: jest.fn(),
-  updateCurrentUser: jest.fn(),
-  clearSession: jest.fn(),
-};
 
 beforeEach(async () => {
   jest.clearAllMocks();

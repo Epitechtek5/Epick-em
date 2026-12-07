@@ -36,6 +36,7 @@ pub mod projection;
 pub mod public_api;
 pub mod push;
 pub mod ranking;
+pub mod realtime;
 pub mod resolution;
 pub mod router;
 pub mod security;
@@ -59,6 +60,7 @@ pub mod tournament_templates;
 pub mod tournaments;
 pub mod users;
 mod verification;
+pub mod ws;
 
 pub use auth::AppState;
 pub use router::app;

@@ -14,7 +14,7 @@ Plateforme de tournois et de pronostics (Pick'em) : web, mobile et API.
 
 **En ligne :** l'adresse prévue est `epickem.eu`, mais elle **n'est pas encore opérationnelle** (vérifiée le 30 novembre 2026 : réponse 404 et certificat par défaut de Traefik ; suivi : [#192](https://github.com/Epitechtek5/Epick-em/issues/192)). Utilisez la démo locale.
 
-**Pas encore livré :** écrans de pronostics et de Pick'em (l'API existe), mise à jour en direct par WebSocket, tableau de bord plein écran, simulateur.
+Sur le web et sur mobile, les spectateurs peuvent pronostiquer un match, répondre au Pick’em d’un tournoi et consulter les classements mis à jour en direct. Le tableau de bord de projection plein écran et le simulateur restent à livrer.
 
 **Documentation :** [sommaire](docs/README.md) · guides [administrateur](docs/utilisation/administrateur.md), [joueur](docs/utilisation/joueur.md), [spectateur](docs/utilisation/spectateur.md) · [architecture](docs/architecture/README.md) · [design](docs/guide-design.md) · [accessibilité](docs/accessibilite/audit.md)
 
@@ -61,7 +61,7 @@ Chaque merge sur `main` dont la CI est verte est déployé automatiquement sur l
 
 ## Versions
 
-Les versions sont calculées automatiquement par [semantic-release](https://semantic-release.gitbook.io) à partir des messages de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)) : `fix:` → patch, `feat:` → minor, `feat!:` ou `BREAKING CHANGE:` → major. Une release se lance **manuellement** (*Actions → Release → Run workflow*, ou `gh workflow run release.yml`) : le workflow [`release.yml`](.github/workflows/release.yml) met à jour [`CHANGELOG.md`](CHANGELOG.md) et les versions de `backend/Cargo.toml` et du chart Helm (commit `chore(release)` signé `semantic-release-bot`), crée le tag `vX.Y.Z` et la [GitHub Release](../../releases) correspondante, puis publie les images avec la version. Sans release, chaque push sur `main` publie les images taguées avec le SHA du commit et `latest`.
+Les versions sont calculées automatiquement par [semantic-release](https://semantic-release.gitbook.io) à partir des messages de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)) : `fix:` → patch, `feat:` → minor, `feat!:` ou `BREAKING CHANGE:` → major. Une release se lance **manuellement** (*Actions → Release → Run workflow*, ou `gh workflow run release.yml`) : le workflow [`release.yml`](.github/workflows/release.yml) met à jour [`CHANGELOG.md`](CHANGELOG.md) et les versions de `backend/Cargo.toml` et du chart Helm (commit `chore(release)` signé `semantic-release-bot`), crée le tag `vX.Y.Z` et la [GitHub Release](https://github.com/Epitechtek5/Epick-em/releases) correspondante, puis publie les images avec la version. Sans release, chaque push sur `main` publie les images taguées avec le SHA du commit et `latest`.
 
 ## Contribuer
 

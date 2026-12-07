@@ -12,11 +12,17 @@ Install JDK 17 and Android SDK command line tools/Android Studio. Configure `JAV
 
 ```sh
 npm ci
-npm run build:android
-adb install -r build/epickem-android-demo.apk
+npm run build:apk
+adb install -r binaries/epickem.apk
 ```
 
+The command creates `binaries/` under `mobile/` and prints the path to `binaries/epickem.apk` when the build succeeds. Use `npm run build:android` to generate the CI demo artifact at `build/epickem-android-demo.apk`.
+
+On Windows, both commands copy the app and installed dependencies into a temporary build directory. Expo can regenerate Android there while the checkout's `android/` directory is open in Android Studio or another terminal. The Windows build also uses shorter CMake object paths for the Ninja bundled with Android SDK CMake 3.30.5. Allow disk space for the temporary copy and native build outputs.
+
 The script generates Android configuration and runs Gradle `assembleRelease`, producing a self-contained APK with bundled JavaScript. Expo's generated release configuration uses its development/debug signing key by default. This is suitable for a demonstration, not store distribution. A newly generated debug key can differ between runs: uninstall an older demo if Android rejects an update for mismatched signatures. No private production key is stored in the repository or Docker image.
+
+On Windows, Expo prebuild writes a 3 GiB Gradle heap limit, a 1.5 GiB Metaspace limit and a four-worker limit from `plugins/with-android-build-resources.js`. These settings survive clean prebuilds and leave room for Kotlin when it compiles inside the Gradle JVM. Gradle user-home properties take precedence over project properties, so check for older `org.gradle.jvmargs` or `org.gradle.workers.max` overrides there if the same error recurs.
 
 An emulator or physical device must be visible to `adb devices`; a device needs USB debugging enabled. For interactive source development, use `npx expo run:android` with the SDK configured, then Metro. `npm run android` compiles and launches the native development app. Emulators do not need to run in Docker.
 
@@ -59,7 +65,7 @@ No native compilation or installation success is implied by a successful JavaScr
 
 ## API profiles and Android transport
 
-`build:android` and `build:apk` retain their commands and output paths. They validate the API URL before prebuild/Gradle. Locally, the Android demo script selects `demo-emulator` automatically for the root `.env` emulator URL; otherwise it selects `demo`. No extra development flag is needed. CI must explicitly provide a profile and URL; local `.env` files are ignored there.
+`build:android` and `build:apk` validate the API URL before prebuild/Gradle. Locally, the Android demo script selects `demo-emulator` automatically for the root `.env` emulator URL; otherwise it selects `demo`. No extra development flag is needed. CI must explicitly provide a profile and URL; local `.env` files are ignored there.
 
 | Profile         | Release policy                              | API URL                                               |
 | --------------- | ------------------------------------------- | ----------------------------------------------------- |

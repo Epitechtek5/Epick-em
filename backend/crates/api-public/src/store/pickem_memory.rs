@@ -45,6 +45,7 @@ impl PickemStore for MemoryStore {
             {
                 found.winner_id = input.winner_id;
                 found.ranking = input.ranking;
+                found.score = input.score;
                 found.outcome = PickOutcome::Pending;
                 found.points = 0.0;
                 found.updated_at = now;
@@ -57,6 +58,7 @@ impl PickemStore for MemoryStore {
                 match_id: input.match_id,
                 winner_id: input.winner_id,
                 ranking: input.ranking,
+                score: input.score,
                 outcome: PickOutcome::Pending,
                 points: 0.0,
                 created_at: now.clone(),

@@ -7,11 +7,11 @@ sont signalés.
 
 ```mermaid
 flowchart LR
-  web["Web (React, nginx)"] -- "HTTP /api" --> pub
-  mob["Mobile (Expo)"] -- HTTP --> pub
+  web["Web (React, nginx)"] <-->|HTTP et WebSocket| pub
+  mob["Mobile (Expo)"] <-->|HTTP et WebSocket| pub
   pub["api-public (actix-web)"] --> pg[("PostgreSQL")]
   pub --> redis[("Redis")]
-  int["api-internal (tâches périodiques)"] --> pg
+  int["api-internal (événements et tâches périodiques)"] --> pg
   int --> redis
   int -- "synchronise" --> sgg["start.gg"]
   pub -- "recherche, import" --> sgg
@@ -45,10 +45,14 @@ sequenceDiagram
   P->>P: ronde suisse suivante ou clôture de l'étape si tout est joué
   P-->>A: match terminé
   P-)A: notifications (e-mail, push)
-  loop toutes les 30 s
-    I->>D: relit l'état, recalcule pronostics et Pick'em
-    I->>D: écrit seulement ce qui change
-  end
+  participant R as Redis
+  P->>R: publie l’événement du tournoi
+  R->>I: livre l’événement
+  I->>D: recalcule les issues et écrit les changements
+  I->>R: publie les invalidations
+  R->>P: diffuse aux instances abonnées
+  P-->>A: WebSocket, puis relecture HTTP
+  Note over I,D: Un passage périodique rattrape les événements manqués
 ```
 
 ## Flux : tournoi importé

@@ -33,7 +33,7 @@ use argon2::password_hash::rand_core::{OsRng, RngCore};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use connectors::ConnectorRegistry;
 use connectors::sync::{MemorySyncStore, SyncPolicy, SyncService};
-use infra::{Cache, MemoryCache};
+use infra::{Cache, EventBus, LiveBus, MemoryBus, MemoryCache, MemoryLive};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -95,6 +95,8 @@ pub struct AppState {
     pub(crate) retry_delay: std::time::Duration,
     /// Événements d'inscription et de pointage ; par défaut ignorés (voir [`crate::events`]).
     pub(crate) events: Arc<dyn EventSink>,
+    pub(crate) event_bus: Arc<dyn EventBus>,
+    pub(crate) live: Arc<dyn LiveBus>,
     /// Sources externes et synchronisation ([`external`](crate::external)). Par défaut aucune
     /// source et un état en mémoire.
     pub(crate) sync: Arc<SyncService>,
@@ -126,6 +128,8 @@ impl AppState {
             catalog: Arc::new(Catalog::builtin()),
             retry_delay: DEFAULT_RETRY_DELAY,
             events: Arc::new(NoopEvents),
+            event_bus: Arc::new(MemoryBus::new()),
+            live: Arc::new(MemoryLive::new()),
             sync: Arc::new(SyncService::new(
                 ConnectorRegistry::new(),
                 Arc::new(MemorySyncStore::new()),
@@ -155,6 +159,12 @@ impl AppState {
     /// Branche la destination des événements d'inscription et de pointage.
     pub fn with_events(mut self, events: Arc<dyn EventSink>) -> Self {
         self.events = events;
+        self
+    }
+
+    pub fn with_bus(mut self, events: Arc<dyn EventBus>, live: Arc<dyn LiveBus>) -> Self {
+        self.event_bus = events;
+        self.live = live;
         self
     }
 

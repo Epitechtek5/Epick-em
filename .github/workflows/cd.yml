@@ -34,6 +34,7 @@ on:
 permissions:
   contents: read
   checks: read
+  packages: read # docker manifest inspect sur ghcr.io (images publiées par Release)
 
 jobs:
   prepare:

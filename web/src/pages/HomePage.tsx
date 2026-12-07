@@ -13,6 +13,7 @@ import { Link } from 'react-router'
 
 import { PageHero } from '@/components/common/page-blocks'
 import { DashboardSection } from '@/components/home/DashboardSection'
+import { DashboardLeaderboard, DashboardPredictions } from '@/components/predictions/DashboardPredictions'
 import { Icon } from '@/components/ui/icon'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useI18n, type MessageKey } from '@/i18n/context'
@@ -26,8 +27,8 @@ const SHORTCUTS: Array<{ to: string; label: MessageKey; description: MessageKey;
 ]
 
 // Page principale de la zone authentifiée (/app) : point d'entrée après connexion.
-// Raccourcis vers les rubriques, puis blocs à état vide tant que les API de pronostics,
-// classements et groupes ne sont pas livrées.
+// Raccourcis vers les rubriques, pronostics et classement général, puis blocs à état vide tant que
+// les API correspondantes (tournois en direct, groupes) ne sont pas livrées.
 export default function HomePage() {
   const { t } = useI18n()
   useDocumentTitle(t('nav.home'))
@@ -81,14 +82,18 @@ export default function HomePage() {
           title={t('home.predictions.title')}
           description={t('home.predictions.description')}
           emptyMessage={t('home.predictions.empty')}
-        />
+        >
+          <DashboardPredictions />
+        </DashboardSection>
         <DashboardSection
           id="leaderboard"
           icon={RankingIcon}
           title={t('home.leaderboard.title')}
           description={t('home.leaderboard.description')}
           emptyMessage={t('home.leaderboard.empty')}
-        />
+        >
+          <DashboardLeaderboard />
+        </DashboardSection>
         <DashboardSection
           id="my-groups"
           icon={UserMultiple02Icon}

@@ -61,7 +61,7 @@ impl ImportedSummary {
     }
 }
 
-fn local_id(tournament_id: Uuid, kind: &str, key: &str) -> Uuid {
+pub(crate) fn local_id(tournament_id: Uuid, kind: &str, key: &str) -> Uuid {
     Uuid::new_v5(&tournament_id, format!("{kind}:{key}").as_bytes())
 }
 

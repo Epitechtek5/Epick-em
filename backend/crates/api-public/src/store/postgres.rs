@@ -40,6 +40,10 @@ mod security;
 const UNIQUE_VIOLATION: &str = "23505";
 /// Code SQLSTATE d'une violation de clé étrangère.
 const FOREIGN_KEY_VIOLATION: &str = "23503";
+/// Code SQLSTATE d'un verrou indisponible avec NOWAIT.
+const LOCK_NOT_AVAILABLE: &str = "55P03";
+const IMPORT_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
+const IMPORT_LOCK_RETRY_DELAY: Duration = Duration::from_millis(50);
 
 /// Durée de vie d'un profil en cache. Les modifications et suppressions invalident l'entrée ;
 /// le TTL ne borne que la durée d'une valeur périmée si l'invalidation échoue.
@@ -5052,17 +5056,32 @@ impl AuthStore for PgStore {
     }
 
     async fn apply_import(&self, plan: ImportPlan) -> Result<Vec<(Tournament, bool)>, StoreError> {
-        let mut tx = self.pool.begin().await?;
         // Child updates do not necessarily lock their tournament. Freeze all imported tables
         // before reading the digest, including inserts into a previously empty tournament.
-        // Imports are rare administrative operations; readers remain unblocked.
-        sqlx::query(
-            "LOCK TABLE tournaments, scoring_rule, tournament_participant, tournament_teams, \
-             tournament_team_member, step, step_group, step_participant, match, match_participant, \
-             match_game, match_game_participant, match_workflow IN SHARE ROW EXCLUSIVE MODE",
-        )
-        .execute(&mut *tx)
-        .await?;
+        // Release any partial locks before retrying so a concurrent writer can finish even
+        // when it needs these tables in a different order.
+        let deadline = tokio::time::Instant::now() + IMPORT_LOCK_TIMEOUT;
+        let mut tx = loop {
+            let mut tx = self.pool.begin().await?;
+            let lock = sqlx::query(
+                "LOCK TABLE tournaments, scoring_rule, tournament_participant, tournament_teams, \
+                 tournament_team_member, step, step_group, step_participant, match, match_participant, \
+                 match_game, match_game_participant, match_workflow IN SHARE ROW EXCLUSIVE MODE NOWAIT",
+            )
+            .execute(&mut *tx)
+            .await;
+            match lock {
+                Ok(_) => break tx,
+                Err(sqlx::Error::Database(error))
+                    if error.code().as_deref() == Some(LOCK_NOT_AVAILABLE)
+                        && tokio::time::Instant::now() < deadline =>
+                {
+                    tx.rollback().await?;
+                    tokio::time::sleep(IMPORT_LOCK_RETRY_DELAY).await;
+                }
+                Err(error) => return Err(error.into()),
+            }
+        };
         let mut result = Vec::with_capacity(plan.tournaments.len());
         for tournament_plan in plan.tournaments {
             let TournamentPlan {

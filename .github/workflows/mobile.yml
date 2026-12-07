@@ -39,9 +39,16 @@ jobs:
       - name: Validate TypeScript types
         id: typecheck
         run: npm run typecheck
-      - name: Run mobile unit and integration tests
+      - name: Test mobile line coverage (90% minimum)
         id: tests
-        run: npm test -- --watch=false
+        run: npm run test:coverage
+      - name: Upload mobile line coverage
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-coverage
+          path: mobile/coverage/lcov.info
+          if-no-files-found: error
       - name: Verify Expo SDK dependency compatibility
         id: expo-install
         run: npx expo install --check
@@ -93,7 +100,7 @@ jobs:
             echo "| ESLint | $(result_label "$LINT") |"
             echo "| Prettier | $(result_label "$FORMAT") |"
             echo "| TypeScript | $(result_label "$TYPECHECK") |"
-            echo "| Unit and integration tests | $(result_label "$TESTS") |"
+            echo "| Tests and line coverage (90% minimum) | $(result_label "$TESTS") |"
             echo "| Expo SDK compatibility | $(result_label "$EXPO_INSTALL") |"
             echo "| Expo project check | $(result_label "$EXPO_DOCTOR") |"
             echo "| Native configuration | $(result_label "$CONFIG") |"

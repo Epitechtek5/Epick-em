@@ -31,7 +31,7 @@ diagnostics() {
   echo "Échec du déploiement de $SHA sur $ENVIRONMENT — état du namespace :" >&2
   kubectl -n "$NAMESPACE" get pods,jobs >&2 || true
   kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp 2>&1 | tail -30 >&2 || true
-  for c in api-public api-internal web migrations; do
+  for c in postgres redis api-public api-internal web migrations; do
     echo "--- journaux $c ---" >&2
     kubectl -n "$NAMESPACE" logs -l "app.kubernetes.io/component=$c" --tail=50 --all-containers 2>&1 >&2 || true
   done

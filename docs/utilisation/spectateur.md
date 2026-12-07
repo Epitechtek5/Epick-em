@@ -24,19 +24,17 @@ affichées, signalées comme anciennes.
 
 ## Pronostics et Pick'em
 
-Les règles sont en service **dans l'API** ; les écrans web et mobile ne sont **pas encore livrés**
-(#202, #203) et l'accueil les annonce comme « bientôt disponibles ».
+Sur le web ou sur mobile, ouvrez un match pour le pronostiquer. Depuis la fiche du tournoi, ouvrez le Pick’em pour répondre aux questions et consultez le classement pour retrouver vos points.
 
 | | Règle |
 |---|---|
-| Pronostic de match | le vainqueur d'un duel (10 points) ou le classement d'une mêlée (5 par rang exact, 2 à un rang près) |
+| Pronostic de match | le vainqueur d'un duel (10 points, plus 5 pour un score exact en BO3 ou BO5) ou le classement d'une mêlée (5 par rang exact, 2 à un rang près) |
 | Pick'em | vainqueur du tournoi (30 par défaut), meilleur marqueur ou qualifiés d'une étape (20 par défaut) |
 | Fermeture | à l'heure du serveur : début prévu ou réel du match, ou échéance de la question |
 | Visibilité | les choix des autres n'apparaissent qu'après la fermeture |
-| Résultat | points recalculés toutes les 30 s, et après une correction ; match annulé : aucun point |
+| Résultat | points recalculés après un résultat ou une correction, avec rattrapage périodique (30 s par défaut). Un match annulé rapporte zéro point |
 | Classements | par tournoi et général |
 
 ## Temps réel
 
-Les pages se relisent à l'ouverture et avec **Actualiser** : il n'y a pas encore de mise à jour
-poussée au navigateur ([état du temps réel](../architecture/temps-reel.md)).
+Les écrans abonnés relisent les données du tournoi après une notification WebSocket. Après une reconnexion, ils les récupèrent à nouveau pour tenir compte des changements survenus pendant la coupure. [Fonctionnement du temps réel](../architecture/temps-reel.md)

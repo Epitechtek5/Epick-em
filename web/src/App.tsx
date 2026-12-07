@@ -19,13 +19,16 @@ import GameTransferPage from '@/pages/GameTransferPage'
 import GamesPage from '@/pages/GamesPage'
 import GoogleCallbackPage from '@/pages/GoogleCallbackPage'
 import HomePage from '@/pages/HomePage'
+import LeaderboardPage from '@/pages/LeaderboardPage'
 import LoginPage from '@/pages/LoginPage'
 import InvitationPage from '@/pages/InvitationPage'
 import InvitationsPage from '@/pages/InvitationsPage'
 import MatchDetailsPage from '@/pages/MatchDetailsPage'
 import MatchEditorPage from '@/pages/MatchEditorPage'
 import MatchGamePage from '@/pages/MatchGamePage'
+import MyPredictionsPage from '@/pages/MyPredictionsPage'
 import NotFoundPage from '@/pages/NotFoundPage'
+import PickemPage from '@/pages/PickemPage'
 import PublicTournamentPage from '@/pages/PublicTournamentPage'
 import PublicTournamentsPage from '@/pages/PublicTournamentsPage'
 import RegisterPage from '@/pages/RegisterPage'
@@ -47,6 +50,7 @@ import TournamentTeamEditorPage from '@/pages/TournamentTeamEditorPage'
 import TournamentTeamsPage from '@/pages/TournamentTeamsPage'
 import TournamentDetailsPage from '@/pages/TournamentDetailsPage'
 import TournamentEditorPage from '@/pages/TournamentEditorPage'
+import TournamentLeaderboardPage from '@/pages/TournamentLeaderboardPage'
 import TournamentTransferPage from '@/pages/TournamentTransferPage'
 import TournamentTemplatesPage from '@/pages/TournamentTemplatesPage'
 import TournamentsPage from '@/pages/TournamentsPage'
@@ -80,6 +84,11 @@ export default function App() {
           <Route path="/app" element={<HomePage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/invitations" element={<InvitationsPage />} />
+          {/* Pronostics, Pick'em et classements des spectateurs : tout compte connecté. */}
+          <Route path="/predictions" element={<MyPredictionsPage />} />
+          <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route path="/tournaments/:tournamentId/pickem" element={<PickemPage />} />
+          <Route path="/tournaments/:tournamentId/leaderboard" element={<TournamentLeaderboardPage />} />
           <Route path="/games" element={<GamesPage />} />
           <Route element={<AdminRoute />}>
             <Route path="/games/new" element={<GameEditorPage />} />

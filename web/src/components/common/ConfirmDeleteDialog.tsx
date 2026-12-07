@@ -43,7 +43,9 @@ export function ConfirmDeleteDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
+      {/* type="button" : placé dans un formulaire, le déclencheur ne doit pas le soumettre. */}
       <Button
+        type="button"
         variant="destructive"
         size={size}
         disabled={busy}
@@ -61,6 +63,7 @@ export function ConfirmDeleteDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           <Button
+            type="button"
             variant="destructive"
             onClick={() => {
               setOpen(false)

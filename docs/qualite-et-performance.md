@@ -8,10 +8,12 @@ Les mesures de charge sont dans [`exploitation/tests-de-charge.md`](exploitation
 | Partie | Commande | Notes |
 |---|---|---|
 | Backend | `cd backend && cargo test --workspace` | store en mémoire, sans réseau |
-| Backend sur PostgreSQL | `DATABASE_URL=postgres://… cargo test --workspace -- --ignored` | base migrée par Liquibase (`db/`) ; les tests créent des noms uniques et n'effacent rien |
+| Backend sur PostgreSQL et Redis | `cd backend && cargo test --workspace --locked -- --ignored` | Définir `DATABASE_URL` et `REDIS_URL` pour des services de test isolés. Appliquer les migrations Liquibase (`db/`) avant le lancement. |
 | Web | `cd web && npm test` | Vitest + Testing Library, axe-core |
 | Mobile | `cd mobile && npm test` | Jest + React Native Testing Library |
 | Charge | `loadtest/run-local.sh` | environnement isolé et jetable, voir *Tests de charge* |
+
+La CI exige 90 % de couverture des lignes pour chaque composant modifié. Les commandes locales et les rapports LCOV sont décrits dans le [guide de contribution](../CONTRIBUTING.md).
 
 ## Moteur de compétition
 

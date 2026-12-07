@@ -44,7 +44,7 @@ technologies d'assistance restent à faire. Déclaration publique : page `/acces
 | W11 | 285 éléments « incomplets » : contraste sur dégradé, indécidable par l'outil | 1.4.3 | à surveiller | calculé sur les extrêmes du bandeau : 5,0:1 au minimum ; autres superpositions à vérifier à l'œil |
 | W12 | Bordure des champs à 1,3:1 en thème clair ² | 1.4.11 | moyenne | **ouvert** : champs identifiés par leur libellé ; assombrir `input` demande un accord de design |
 | W13 | Images d'utilisateurs sans description possible | 1.1.1 | moyenne | **ouvert** |
-| W14 | Pas d'annonce groupée des mises à jour (temps réel absent) | 4.1.3 | — | à traiter avec le WebSocket |
+| W14 | Annonces groupées des mises à jour en direct | 4.1.3 | — | WebSocket absent de la version auditée. Vérifier les annonces au lecteur d’écran sur la version intégrée. |
 
 ² Calculé depuis les jetons, non mesuré dans le rendu.
 
