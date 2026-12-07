@@ -1,8 +1,8 @@
 # Production : jamais de données de démonstration ni de réinitialisation.
 environment: production
-publicUrl: https://epickem.example.org
+publicUrl: https://epickem.eu
 ingress:
-  host: epickem.example.org
+  host: epickem.eu
 secrets:
   existingSecret: epickem-secrets
 apiPublic:

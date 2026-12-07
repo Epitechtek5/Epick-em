@@ -16,7 +16,7 @@ jobs:
       - name: Rendu et validation des manifestes
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
-          for env in demo production; do
+          for env in production; do
             helm template epickem deploy/helm/epickem -f "deploy/helm/epickem/values-$env.yaml" \
               --set image.tag=0000000000000000000000000000000000000000 \
               | ./kubeconform -strict -summary -ignore-missing-schemas

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Déploie un SHA déjà testé et publié sur un environnement (demo | production), le vérifie, puis
-# — pour la démo seulement — complète les données de démonstration. Utilisé par
+# Déploie un SHA déjà testé et publié en production (seul environnement en ligne) et le vérifie.
+# Jamais de données de démonstration : elles ne servent qu'en local (make demo). Utilisé par
 # .github/workflows/cd.yml ; lançable à la main avec un KUBECONFIG (docs/exploitation/deploiement.md).
 #
 #   scripts/deploy/deploy.sh <environnement> <sha> [--rollback]
@@ -9,7 +9,7 @@
 # port-forward), HELM_EXTRA_ARGS (valeurs supplémentaires, ex. hôte public), TIMEOUT (10m).
 set -Eeuo pipefail
 
-ENVIRONMENT=${1:?environnement requis (demo | production)}
+ENVIRONMENT=${1:?environnement requis (production)}
 SHA=${2:?SHA du commit requis}
 ROLLBACK=${3:-}
 RELEASE=${RELEASE:-epickem}
@@ -18,7 +18,6 @@ CHART=$(cd "$(dirname "$0")/../../deploy/helm/epickem" && pwd)
 VALUES="$CHART/values-$ENVIRONMENT.yaml"
 
 case "$ENVIRONMENT" in
-  demo) NAMESPACE=${NAMESPACE:-epickem-demo} ;;
   production) NAMESPACE=${NAMESPACE:-epickem} ;;
   *) echo "Environnement inconnu : $ENVIRONMENT" >&2; exit 2 ;;
 esac
@@ -86,14 +85,5 @@ curl -fsS "$PUBLIC_URL/" | grep -qi '<html' || { stop_pf; echo "La page d'accuei
 echo "OK : $PUBLIC_URL sert $SHA"
 endlog
 
-# 4. Données de démonstration : démo uniquement (idempotent). Jamais en production.
-if [[ $ENVIRONMENT == demo ]]; then
-  log "données de démonstration"
-  python3 "$(dirname "$0")/../../seed_demo.py" --bootstrap-admin --demo-environment \
-    --url "$PUBLIC_URL/api" \
-    --exec "kubectl exec -i -n $NAMESPACE statefulset/$RELEASE-postgres --" \
-    --output "$(mktemp -d)/seed-manifest.json"
-  endlog
-fi
 stop_pf
 trap - ERR
