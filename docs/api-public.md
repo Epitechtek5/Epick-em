@@ -31,6 +31,8 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /2fa/recovery-codes` | JWT valide | `{ code }` | `200` `{ recovery_codes }` ; les anciens codes ne valent plus rien et les jetons de rafraîchissement du compte sont révoqués |
 | `GET /users` | JWT valide | `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, username, role }]` |
 | `GET /user/{id}` | JWT valide | — | `200` `{ id, username, role }` |
+| `GET /me/mobile-tour/v1` | JWT valide | — | `200` `{ step }` pour le compte connecté. 0 propose la visite, 1 à 3 permettent de la reprendre, 4 indique une visite terminée et 5 une visite passée. Les comptes antérieurs à la migration reçoivent 4. |
+| `PATCH /me/mobile-tour/v1` | JWT valide | `{ step }` de 1 à 5 | `200` progression courante. Une requête répétée ou reçue en retard conserve la progression la plus avancée et le premier choix terminal. |
 | `GET /me/settings` | JWT valide | — | `200` `{ language, theme, notifications }` (voir [notifications](notifications.md)) |
 | `PATCH /me/settings` | JWT valide | `{ language?, theme?, notifications? }` | `200` réglages complets |
 | `POST /me/push-tokens` | JWT valide | `{ token, platform }` | `201` `{ id, platform }` |
@@ -59,7 +61,7 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `DELETE /games/{id}/stats/{stat_id}` | JWT valide, **administrateur** | — | `204`, `404` si la liaison n'existe pas |
 | `GET /stats/export` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` | `200` fichier `stats.json` / `stats.csv` |
 | `POST /stats/import` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` `{ created, updated }` |
-| `GET /teams` | JWT valide | `?game_id`, `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, game_id, name, tag, picture_url, owner_id, created_at, updated_at }]`, par ordre alphabétique |
+| `GET /teams` | JWT valide | `?mine=true` pour les équipes possédées ou rejointes comme membre actif, `?game_id`, `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, game_id, name, tag, picture_url, owner_id, created_at, updated_at }]`, par ordre alphabétique |
 | `GET /teams/export` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` | `200` fichier `teams.json` / `teams.csv` |
 | `POST /teams/import` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` `{ created, updated }` |
 | `GET /teams/{id}` | JWT valide | — | `200` l'équipe |
@@ -83,7 +85,7 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /tournaments/import` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` `{ created, updated }` |
 | `POST /tournaments/import/preview` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` aperçu (rien n'est écrit) : `valid`, `preview_id`, `expires_in`, `requires_confirmation`, `tournaments[]` (`changes`, `downstream`), `warnings`, `errors` |
 | `POST /tournaments/import/apply` | JWT valide, **administrateur** | `{ preview_id, confirm_destructive? }` | `200` `{ created, updated }` ; `409` `import_preview_stale` ou `import_confirmation_required` ; `410` `import_preview_expired` |
-| `GET /tournaments` | JWT valide | `?game_id`, `?status`, `?limit`, `?offset` | `200` `[Tournament]`, par date de début |
+| `GET /tournaments` | JWT valide | `?game_id`, `?status`, `?mine`, `?limit`, `?offset` | `200` `[Tournament]`, avec `game_name`, `source_provider` et, pour `mine=true`, `viewer_registered`. Les inscriptions actives du joueur et de ses équipes sont filtrées avant pagination |
 | `GET /tournaments/{id}` | JWT valide | — | `200` le tournoi |
 | `POST /tournaments` | JWT valide, **administrateur** | `{ game_id, name, description?, start_date, end_date, registration_open_at?, registration_close_at?, participant_type, team_size?, max_participants, team_scoring_mode?, team_scoring_n? }` | `201` le tournoi, au statut `draft` |
 | `PATCH /tournaments/{id}` | JWT valide, **administrateur** | champs de la création sauf `game_id` et `participant_type` ; `null` efface une valeur facultative | `200` le tournoi ; `409` si la capacité ou le score d'équipe change alors que le tournoi est `ongoing` ou `finished` |
@@ -93,7 +95,7 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /tournaments/{id}/scoring-rules` | JWT valide, **administrateur** | `{ stat_id, mode, coefficient? }` (`linear`) ou `{ stat_id, mode, points_table }` (`table`) | `201` la règle ; `400` si la statistique n'est pas liée au jeu ; `409` si elle a déjà une règle ou si le barème est verrouillé |
 | `PATCH /tournaments/{id}/scoring-rules/{rule_id}` | JWT valide, **administrateur** | `{ mode, coefficient? }` ou `{ mode, points_table }` | `200` la règle ; `409` si le barème est verrouillé |
 | `DELETE /tournaments/{id}/scoring-rules/{rule_id}` | JWT valide, **administrateur** | — | `204` ; `409` si le barème est verrouillé |
-| `GET /tournaments/{id}/participants` | JWT valide | `?limit`, `?offset` | `200` `[{ id, tournament_id, user_id, tournament_team_id, status, registered_at, external_id, display_name }]` (`external_id` et `display_name` : inscrit importé d'une source externe, sans compte) |
+| `GET /tournaments/{id}/participants` | JWT valide | `?limit`, `?offset`, `?include_team_membership=true` (ajoute `viewer_team_role` et masque les réponses privées) | `200` `[{ id, tournament_id, user_id, tournament_team_id, status, registered_at, external_id, display_name }]` (`external_id` et `display_name` : inscrit importé d'une source externe, sans compte) |
 | `POST /tournaments/{id}/participants` | JWT valide | `{ user_id?, tournament_team_id? }` | `201` l'inscription ; `409` si les inscriptions sont fermées, si le participant est déjà inscrit ou si le tournoi est complet |
 | `PATCH /tournaments/{id}/participants/{participant_id}` | JWT valide, **administrateur**, ou l'inscrit pour `withdrawn` | `{ status }` | `200` l'inscription |
 | `DELETE /tournaments/{id}/participants/{participant_id}` | JWT valide, l'inscrit, le propriétaire de son équipe ou un **administrateur** | — | `204` ; `409` une fois le tournoi `ongoing` |
@@ -111,7 +113,7 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /tournaments/{id}/steps/{step_id}/rounds` | JWT valide, **administrateur** | `{ allow_rematches? }` (facultatif) | `201` `{ matches }` : la ronde suivante d'une étape suisse ; `400` si le format n'est pas `swiss` ou si aucun appariement sans revanche n'existe ; `409` si la ronde en cours n'est pas terminée, si les `matches_per_group` rondes sont jouées ou si la ronde existe déjà |
 | `POST /tournaments/{id}/steps/{step_id}/close` | JWT valide, **administrateur** | — | `200` `{ step, next_step }` ; `409` si l'étape n'est pas `ongoing` |
 | `GET /tournaments/{id}/steps/{step_id}/matches` | JWT valide | `?group_id`, `?status` | `200` `[{ id, game_id, step_id, group_id, round, number, bracket, best_of, next_match_id, next_slot, loser_next_match_id, loser_next_slot, scheduled_at, started_at, ended_at, status, created_at, updated_at, participants: [{ match_id, participant_id, stats, points, rank, result, slot, games_won }], games: [...] }]` par groupe, ronde, tableau puis rang |
-| `GET /tournaments/{id}/steps/{step_id}/matches/{match_id}` | JWT valide | — | `200` le match et ses participants |
+| `GET /tournaments/{id}/steps/{step_id}/matches/{match_id}` | JWT valide | `?include_context=true` | `200` le match et ses participants, avec sur demande le nom du tournoi, l’étape, l’index du groupe, les numéros et les noms utiles à la fiche |
 | `POST /tournaments/{id}/steps/{step_id}/matches` | JWT valide, **administrateur** | `{ group_id, round?, bracket?, next_match_id?, best_of?, scheduled_at?, participant_ids? }` (`best_of` : 1, 3 ou 5) | `201` le match `scheduled` ; `400` si le groupe, les participants, le tableau ou le match suivant ne conviennent pas ; `409` si l'étape n'est pas `ongoing` |
 | `PATCH /tournaments/{id}/steps/{step_id}/matches/{match_id}` | JWT valide, **administrateur** | `{ round?, bracket?, next_match_id?, best_of?, scheduled_at?, participant_ids? }` (`null` efface) | `200` le match ; `409` s'il est `finished` ou `cancelled`, ou pour `participant_ids` une fois lancé |
 | `DELETE /tournaments/{id}/steps/{step_id}/matches/{match_id}` | JWT valide, **administrateur** | — | `204` ; `409` si le match est `finished` |
@@ -248,6 +250,14 @@ La logique de génération, d'appariement et de départage est centralisée côt
 - **Barème d'étape :** s'il existe, il **remplace** les points issus des statistiques pour les matchs de cette étape (jamais additionnés : pas de double comptage dans l'étape ni dans le classement du tournoi). Un duel vaut `win`, `draw` ou `loss` ; un `ffa` vaut `placement[rang - 1]` (0 au-delà de la liste).
 - **Départages :** après les points, les critères `tiebreak` de l'étape s'appliquent dans l'ordre : `head_to_head` (mini-classement entre les ex æquo), `game_differential` (manches gagnées moins perdues, ou victoires moins défaites sans manches) et `buchholz` (somme des points des adversaires), puis l'ordre d'inscription. Les autres clés sont ignorées. Le même calcul sert au classement en direct, au classement définitif de la clôture et à la qualification. En élimination, le classement vient du tableau : vainqueur de la dernière manche, son adversaire, puis tour d'élimination (le plus tardif d'abord ; un joueur encore en lice passe avant les éliminés), puis nombre de victoires, et enfin les critères de départage.
 - **Atomicité :** une génération (ou une ronde) se fait en une transaction qui verrouille l'étape ; un index d'unicité (`groupe, tableau, ronde, rang`) la protège aussi des appels concurrents. Une étape qui a déjà des matchs (générés ou créés à la main) n'est jamais régénérée, et un match terminé n'est jamais écrasé.
+
+### Agenda des matchs
+
+`GET /agenda` renvoie les matchs des tournois accessibles au compte, y compris les tournois importés. Chaque entrée contient les identifiants nécessaires pour ouvrir le match, le nom du tournoi et du jeu, le format et la position de l’étape, les participants et leurs résultats. Les équipes utilisent leur nom de tournoi.
+
+Les filtres `game_id`, `tournament_id` et `status` se combinent. `mine=true` conserve les matchs disputés par le joueur ou par son équipe inscrite. `predictable=true` conserve les matchs dont au moins deux participants sont connus et dont le pronostic reste ouvert selon l’horloge du serveur.
+
+La plage UTC commence à `from` inclus et se termine à `until` exclu. L’agenda utilise l’heure prévue, puis l’heure de début effective lorsqu’aucune heure n’était prévue. Sans borne de date, les matchs sans horaire apparaissent en dernier. Pour continuer, reprendre le `next_cursor` de la réponse dans le paramètre `cursor` avec les mêmes filtres. Un curseur nul indique la fin. La taille de page `limit` est comprise entre 1 et 100 et vaut 30 par défaut.
 
 ### Matchs
 

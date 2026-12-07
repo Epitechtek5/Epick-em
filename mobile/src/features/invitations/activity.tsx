@@ -17,6 +17,7 @@ import Mail01Icon from '@hugeicons/core-free-icons/Mail01Icon';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/components/ui/icon';
+import { invalidateQueries } from '@/lib/api';
 import { useAuth } from '@/features/auth/session';
 import { useTranslation } from '@/i18n';
 import { listInvitations, type Invitation } from './api';
@@ -103,15 +104,17 @@ function AccountActivity({
     let active = true;
     let loading = false;
     let ready = false;
+    let queued = false;
     async function poll(force = false) {
+      if (force) invalidateQueries('/invitations');
+      if (loading && force) queued = true;
       if (
         !active ||
         !ready ||
         loading ||
         !token ||
-        (!force &&
-          (AppState.currentState === 'background' ||
-            AppState.currentState === 'inactive'))
+        AppState.currentState === 'background' ||
+        AppState.currentState === 'inactive'
       )
         return;
       loading = true;
@@ -179,6 +182,10 @@ function AccountActivity({
         // Keep the last known count offline; retry on resume or the next interval.
       } finally {
         loading = false;
+        if (queued && active) {
+          queued = false;
+          void poll(true);
+        }
       }
     }
     refreshRef.current = () => poll(true);
@@ -191,12 +198,12 @@ function AccountActivity({
         ready = true;
         void poll();
       });
-    const timer = setInterval(() => void poll(), 15_000);
+    const timer = setInterval(() => void poll(), 60_000);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void poll();
     });
     const notifications = Notifications.addNotificationReceivedListener(
-      () => void poll(),
+      () => void poll(true),
     );
     return () => {
       active = false;

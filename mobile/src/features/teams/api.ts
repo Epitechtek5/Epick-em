@@ -13,6 +13,7 @@ import type {
 } from './types';
 
 export interface TeamQuery {
+  mine?: boolean;
   game_id?: string;
   limit?: number;
   offset?: number;
@@ -23,6 +24,7 @@ function pageQuery(query: TeamQuery): string {
     limit: String(Math.min(100, Math.max(1, Math.trunc(query.limit ?? 50)))),
     offset: String(Math.max(0, Math.trunc(query.offset ?? 0))),
   });
+  if (query.mine) params.set('mine', 'true');
   if (query.game_id) params.set('game_id', teamId(query.game_id));
   return params.toString();
 }

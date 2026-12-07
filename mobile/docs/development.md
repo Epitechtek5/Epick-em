@@ -94,7 +94,7 @@ Use the `demo-emulator` APK or an Android Debug build connected to `http://10.0.
 
 ## Language and appearance preferences
 
-Settings provides Account, Appearance, Language, Notifications and Session sections. Theme and language selections apply without restarting, synchronize with the backend, and remain cached under an account-scoped key. The first language comes from the device (`fr` and `es` are supported; other languages use English), while the initial theme follows the system. To change copy, edit the matching keys in all three bundled files under `src/i18n/locales/`; do not add language conditionals to screens or translate backend role values.
+Profile → Account and settings provides Account, Appearance, Language, Notifications and Session sections. Theme and language selections apply without restarting, synchronize with the backend, and remain cached under an account-scoped key. The first language comes from the device (`fr` and `es` are supported; other languages use English), while the initial theme follows the system. To change copy, edit the matching keys in all three bundled files under `src/i18n/locales/`; do not add language conditionals to screens or translate backend role values.
 
 Expo Localization is a native dependency and config plugin. Rebuild the native app after installing these changes; Fast Refresh alone cannot install the native module. The existing API URL configuration, backend connectivity and release build commands are unchanged.
 

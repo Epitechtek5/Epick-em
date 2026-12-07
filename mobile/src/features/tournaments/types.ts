@@ -20,6 +20,9 @@ export type ScoringMode = 'linear' | 'table';
 export type TournamentFormat = 'json' | 'csv';
 
 export interface Tournament {
+  viewer_registered?: boolean;
+  game_name?: string | null;
+  source_provider?: string | null;
   id: string;
   game_id: string;
   name: string;
@@ -84,6 +87,7 @@ export type TournamentChanges = Partial<
 >;
 
 export interface TournamentParticipant {
+  viewer_team_role?: 'owner' | 'member' | 'substitute' | null;
   external_id?: string | null;
   display_name?: string | null;
   id: string;
@@ -108,6 +112,15 @@ export interface TournamentRoleAssignment {
   role: TournamentRole;
   granted_by: string | null;
   granted_at: string;
+}
+
+export interface TournamentAccess {
+  role: 'owner' | TournamentRole | null;
+  global_admin: boolean;
+  can_manage: boolean;
+  can_referee: boolean;
+  can_assign_roles: boolean;
+  can_duplicate: boolean;
 }
 
 export interface TournamentRoles {

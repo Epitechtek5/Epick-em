@@ -35,7 +35,7 @@ export default function TournamentScoringScreen() {
   const source = useTournamentSource();
   const { token } = useAuth();
   const { tournamentId } = useLocalSearchParams<{ tournamentId: string }>();
-  const { canManage } = useTournamentAccess(tournamentId);
+  const { canManage } = useTournamentAccess(tournamentId, true);
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<ScoringRule | null>(null);
   const [statId, setStatId] = useState('');

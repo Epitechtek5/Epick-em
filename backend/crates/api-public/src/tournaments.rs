@@ -140,6 +140,8 @@ struct UpdateTournamentRequest {
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 struct TournamentsQuery {
+    #[serde(default)]
+    mine: bool,
     /// Ne renvoie que les tournois de ce jeu.
     game_id: Option<Uuid>,
     status: Option<TournamentStatus>,
@@ -216,6 +218,17 @@ pub(crate) struct TeamRank {
     pub(crate) points: f64,
 }
 
+#[derive(Serialize, ToSchema)]
+struct CatalogTournament {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    viewer_registered: Option<bool>,
+    #[serde(flatten)]
+    #[schema(inline)]
+    tournament: Tournament,
+    game_name: Option<String>,
+    source_provider: Option<String>,
+}
+
 /// Liste des tournois.
 #[utoipa::path(
     get,
@@ -224,7 +237,7 @@ pub(crate) struct TeamRank {
     security(("bearer" = [])),
     params(TournamentsQuery),
     responses(
-        (status = 200, description = "Tournois, par date de début", body = Vec<Tournament>),
+        (status = 200, description = "Tournois, par date de début", body = Vec<CatalogTournament>),
         (status = 401, description = "Jeton d'accès refusé", body = ErrorResponse),
     ),
 )]
@@ -242,8 +255,27 @@ async fn list_tournaments(
         .list_tournaments(query.game_id, query.status, false, i64::MAX, 0)
         .await
         .map_err(ApiError::internal)?;
+    let registered: Option<std::collections::HashSet<_>> = if query.mine {
+        Some(
+            state
+                .store
+                .registered_tournaments(claims.sub)
+                .await
+                .map_err(ApiError::internal)?
+                .into_iter()
+                .collect(),
+        )
+    } else {
+        None
+    };
     let mut tournaments = Vec::new();
     for tournament in all {
+        if registered
+            .as_ref()
+            .is_some_and(|ids| !ids.contains(&tournament.id))
+        {
+            continue;
+        }
         if require_visible(&state, &claims, &tournament).await.is_ok() {
             tournaments.push(tournament);
         }
@@ -253,7 +285,46 @@ async fn list_tournaments(
         .skip(usize::try_from(offset).unwrap_or(0))
         .take(usize::try_from(limit).unwrap_or(0))
         .collect();
-    Ok(HttpResponse::Ok().json(tournaments))
+    if tournaments.is_empty() {
+        return Ok(HttpResponse::Ok().json(Vec::<CatalogTournament>::new()));
+    }
+    let ids: Vec<_> = tournaments.iter().map(|t| t.id).collect();
+    let game_ids: Vec<_> = tournaments.iter().map(|t| t.game_id).collect();
+    let (games, providers) = tokio::try_join!(
+        async {
+            state
+                .store
+                .game_names(&game_ids)
+                .await
+                .map_err(ApiError::internal)
+        },
+        async {
+            state
+                .sync
+                .store()
+                .tournament_providers(&ids)
+                .await
+                .map_err(ApiError::internal)
+        },
+    )?;
+    let games: HashMap<_, _> = games.into_iter().collect();
+    let mut providers: HashMap<_, _> = providers.into_iter().collect();
+    let page: Vec<_> = tournaments
+        .into_iter()
+        .map(|tournament| CatalogTournament {
+            viewer_registered: query.mine.then_some(true),
+            game_name: games.get(&tournament.game_id).cloned(),
+            source_provider: providers.remove(&tournament.id).map(|id| {
+                state
+                    .sync
+                    .registry()
+                    .get(&id)
+                    .map_or(id.clone(), |connector| connector.display_name().to_owned())
+            }),
+            tournament,
+        })
+        .collect();
+    Ok(HttpResponse::Ok().json(page))
 }
 
 /// Détail d'un tournoi.
@@ -733,15 +804,30 @@ async fn delete_scoring_rule(
     }
 }
 
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct ParticipantViewQuery {
+    #[serde(default)]
+    include_team_membership: bool,
+}
+
+#[derive(Serialize, ToSchema)]
+struct OverviewParticipant {
+    #[serde(flatten)]
+    #[schema(inline)]
+    participant: TournamentParticipant,
+    viewer_team_role: Option<TeamRole>,
+}
+
 /// Inscrits du tournoi, par date d'inscription.
 #[utoipa::path(
     get,
     path = "/tournaments/{id}/participants",
     tag = "tournaments",
     security(("bearer" = [])),
-    params(("id" = Uuid, Path, description = "Identifiant du tournoi"), Pagination),
+    params(("id" = Uuid, Path, description = "Identifiant du tournoi"), Pagination, ParticipantViewQuery),
     responses(
-        (status = 200, description = "Inscrits", body = Vec<TournamentParticipant>),
+        (status = 200, description = "Inscrits, avec le rôle personnel en mode aperçu et sans réponses privées dans ce mode", body = Vec<OverviewParticipant>),
         (status = 401, description = "Jeton d'accès refusé", body = ErrorResponse),
         (status = 404, description = "Tournoi introuvable", body = ErrorResponse),
     ),
@@ -752,6 +838,7 @@ async fn list_participants(
     claims: web::ReqData<Claims>,
     id: web::Path<Uuid>,
     page: web::Query<Pagination>,
+    view: web::Query<ParticipantViewQuery>,
 ) -> Result<HttpResponse, ApiError> {
     let tournament = visible_tournament(&state, &claims, id.into_inner()).await?;
     let access = access_of(&state, &claims, &tournament).await?;
@@ -764,6 +851,37 @@ async fn list_participants(
         .map_err(ApiError::internal)?;
     // Les réponses aux champs d'inscription ne sont lisibles que par l'équipe organisatrice
     // et par l'inscrit lui-même.
+    if view.include_team_membership {
+        let ids: Vec<_> = participants
+            .iter()
+            .filter_map(|p| p.tournament_team_id)
+            .collect();
+        let roles: HashMap<_, _> = if ids.is_empty() {
+            HashMap::new()
+        } else {
+            state
+                .store
+                .tournament_team_roles(claims.sub, &ids)
+                .await
+                .map_err(ApiError::internal)?
+                .into_iter()
+                .collect()
+        };
+        let page: Vec<_> = participants
+            .into_iter()
+            .map(|mut participant| {
+                participant.responses = crate::store::no_responses();
+                let viewer_team_role = participant
+                    .tournament_team_id
+                    .and_then(|id| roles.get(&id).copied());
+                OverviewParticipant {
+                    participant,
+                    viewer_team_role,
+                }
+            })
+            .collect();
+        return Ok(HttpResponse::Ok().json(page));
+    }
     if !access.can_referee() {
         for participant in &mut participants {
             if participant.user_id != Some(claims.sub) {

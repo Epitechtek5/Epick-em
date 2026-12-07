@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ComponentType } from 'react';
-import { Linking, View } from 'react-native';
+import { AppState, Linking, View } from 'react-native';
 import {
   router,
   useFocusEffect,
@@ -11,10 +11,11 @@ import {
   externalApi,
   externalError,
   safeSourceUrl,
+  tournamentSourcePath,
   type TournamentSource,
 } from '@/features/tournaments/external';
 import { TournamentSourceContext } from '@/features/tournaments/source-context';
-import { ApiError } from '@/lib/api';
+import { ApiError, invalidateQueries, peekSessionQuery } from '@/lib/api';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -26,16 +27,23 @@ export function withTournamentSource(Screen: ComponentType, write = false) {
     const pathname = usePathname();
     const { token, user } = useAuth();
     const { t, i18n } = useTranslation();
+    const key = `${user?.id}:${tournamentId}`;
     const [result, setResult] = useState<{
       key: string;
       source: TournamentSource | null;
       revision: number;
-    } | null>(null);
+    } | null>(() => {
+      if (write || !token) return null;
+      const cached = peekSessionQuery<TournamentSource>(
+        token,
+        tournamentSourcePath(tournamentId),
+      );
+      return cached === undefined ? null : { key, source: cached, revision: 0 };
+    });
     const [error, setError] = useState('');
     const [retry, setRetry] = useState(0);
     const [busy, setBusy] = useState(false);
     const pending = useRef(false);
-    const key = `${user?.id}:${tournamentId}`;
     const source = result?.key === key ? result.source : undefined;
     const importing = Boolean(source && !source.last_success_at);
 
@@ -43,13 +51,27 @@ export function withTournamentSource(Screen: ComponentType, write = false) {
       useCallback(() => {
         let active = true;
         let inFlight = false;
-        async function load() {
-          if (!token || inFlight) return;
+        async function load(force = false) {
+          if (
+            !token ||
+            inFlight ||
+            AppState.currentState === 'background' ||
+            AppState.currentState === 'inactive'
+          )
+            return;
+          if (force)
+            invalidateQueries('/tournaments/' + tournamentId + '/source');
           inFlight = true;
           try {
             const next = await externalApi(token).source(tournamentId);
             if (active) {
-              setResult({ key, source: next, revision: retry });
+              setResult((previous) =>
+                previous?.key === key &&
+                previous.source === next &&
+                previous.revision === retry
+                  ? previous
+                  : { key, source: next, revision: retry },
+              );
               setError('');
             }
           } catch (caught) {
@@ -65,9 +87,9 @@ export function withTournamentSource(Screen: ComponentType, write = false) {
             inFlight = false;
           }
         }
-        void load();
+        void load(write);
         const timer = setInterval(
-          () => void load(),
+          () => void load(importing),
           importing ? 5_000 : 30_000,
         );
         return () => {

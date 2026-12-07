@@ -86,3 +86,23 @@ it('carries the existing local time into the Android time picker and saves the c
   await act(() => timePicker.onValueChange!(event, chosen));
   expect(onChange).toHaveBeenCalledWith(chosen.toISOString());
 });
+
+it('jumps to a distant agenda day on Android with a single native picker', async () => {
+  Platform.OS = 'android';
+  const onChange = jest.fn();
+  const day = new Date(2028, 9, 23);
+  await render(
+    <TournamentDateField
+      label="Choose a day"
+      value={value}
+      onChange={onChange}
+      mode="date"
+    />,
+  );
+  await fireEvent.press(screen.getByLabelText('Choose a day'));
+  const open = jest.mocked(DateTimePickerAndroid.open);
+  const event = { nativeEvent: { timestamp: day.getTime(), utcOffset: 0 } };
+  await act(() => open.mock.calls[0][0].onValueChange!(event, day));
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith(day.toISOString());
+});

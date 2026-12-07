@@ -93,6 +93,19 @@ impl SyncStore for MemorySyncStore {
             .map(|(s, _)| s.clone()))
     }
 
+    async fn tournament_providers(&self, ids: &[Uuid]) -> Result<Vec<(Uuid, String)>, StoreError> {
+        Ok(self
+            .state()
+            .await
+            .sources
+            .iter()
+            .filter_map(|(source, _)| {
+                let id = source.tournament_id?;
+                ids.contains(&id).then(|| (id, source.provider.clone()))
+            })
+            .collect())
+    }
+
     async fn find_by_tournament(
         &self,
         tournament_id: Uuid,

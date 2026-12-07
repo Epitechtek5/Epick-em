@@ -3,6 +3,7 @@
 //! Le trait [`AuthStore`] isole les handlers de PostgreSQL : [`PgStore`] sert en production,
 //! [`MemoryStore`] sert aux tests sans base.
 
+mod agenda;
 mod competition;
 mod games;
 mod imported;
@@ -23,6 +24,7 @@ mod steps;
 mod teams;
 mod tournaments;
 
+pub use self::agenda::{AgendaFilter, AgendaMatch, AgendaParticipant};
 pub use self::competition::*;
 pub use self::games::{Game, GameInput, GameUpdate};
 pub(crate) use self::imported::local_id as imported_id;
@@ -298,6 +300,12 @@ impl From<sqlx::Error> for StoreError {
 
 #[async_trait]
 pub trait AuthStore: SecurityStore + Send + Sync {
+    async fn agenda(
+        &self,
+        user: &UserRecord,
+        filter: &AgendaFilter,
+    ) -> Result<Vec<AgendaMatch>, StoreError>;
+
     /// Crée le compte ; [`StoreError::UsernameTaken`] si le nom est déjà utilisé,
     /// [`StoreError::EmailTaken`] si l'adresse e-mail (en minuscules) l'est.
     async fn create_user(
@@ -357,6 +365,13 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         id: Uuid,
         update: UserUpdate,
     ) -> Result<Option<UserProfile>, StoreError>;
+
+    /// Returns v1 tour progress, optionally acknowledging a step for this account.
+    async fn mobile_tour(
+        &self,
+        user: Uuid,
+        advance: Option<i16>,
+    ) -> Result<Option<i16>, StoreError>;
 
     /// Réglages du compte, complétés par les valeurs par défaut ; `None` si le compte n'existe
     /// pas.
@@ -439,6 +454,16 @@ pub trait AuthStore: SecurityStore + Send + Sync {
     /// Jeux par ordre de nom, `limit` à partir de `offset`.
     async fn list_games(&self, limit: i64, offset: i64) -> Result<Vec<Game>, StoreError>;
 
+    async fn tournament_team_roles(
+        &self,
+        user: Uuid,
+        teams: &[Uuid],
+    ) -> Result<Vec<(Uuid, TeamRole)>, StoreError>;
+
+    async fn registered_tournaments(&self, user: Uuid) -> Result<Vec<Uuid>, StoreError>;
+
+    async fn game_names(&self, ids: &[Uuid]) -> Result<Vec<(Uuid, String)>, StoreError>;
+
     async fn find_game(&self, id: Uuid) -> Result<Option<Game>, StoreError>;
 
     /// Crée le jeu ; [`StoreError::GameNameTaken`] si le nom est déjà utilisé.
@@ -511,6 +536,17 @@ pub trait AuthStore: SecurityStore + Send + Sync {
     /// `offset`.
     async fn list_teams(
         &self,
+        game_id: Option<Uuid>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<Team>, StoreError> {
+        self.list_teams_for_member(None, game_id, limit, offset)
+            .await
+    }
+
+    async fn list_teams_for_member(
+        &self,
+        member: Option<Uuid>,
         game_id: Option<Uuid>,
         limit: i64,
         offset: i64,

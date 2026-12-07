@@ -1,0 +1,82 @@
+{
+  "help": "Centre d’aide",
+  "search": "Rechercher dans le guide",
+  "empty": "Aucun article trouvé. Essaie un autre mot.",
+  "back": "Retour",
+  "tour": "Visite guidée",
+  "replay": "Rejouer la visite",
+  "resume": "Reprendre la visite",
+  "next": "Suivant",
+  "previous": "Précédent",
+  "skip": "Passer",
+  "finish": "Terminer",
+  "example": "Exemple",
+  "demo": "Rencontre de démonstration",
+  "demoText": "Lynx · Atlas · À venir",
+  "demoBody": "Le score et le statut apparaissent ici. Cette rencontre sert à découvrir la fiche.",
+  "steps": [
+    [
+      "Ouvrir Matchs",
+      "Retrouve les rencontres dans l’agenda. Touche l’onglet Matchs en bas de l’écran."
+    ],
+    [
+      "Toucher une rencontre",
+      "Ouvre cette carte pour consulter le statut, les adversaires et le score."
+    ],
+    [
+      "Retrouver l’aide",
+      "Le point d’interrogation ouvre le guide, même hors ligne. Tu peux y rejouer cette visite."
+    ]
+  ],
+  "articles": {
+    "find-match": {
+      "title": "Trouver un match",
+      "body": "Depuis Accueil, touche la carte de la rencontre. Dans Matchs, choisis une date ou active Mes matchs pour retrouver ceux auxquels tu participes."
+    },
+    "bracket": {
+      "title": "Suivre un tableau de tournoi",
+      "body": "Ouvre Tournois puis la compétition et Tableau. Suis les branches entre les tours et touche une rencontre pour ouvrir sa fiche. La vue liste permet de parcourir les mêmes matchs."
+    },
+    "predictions": {
+      "title": "Faire un pronostic",
+      "body": "Dans Pronos, ouvre une rencontre à jouer. Choisis le vainqueur ou classe les participants selon le format, puis enregistre avant le verrouillage. Retrouve ta sélection dans Historique."
+    },
+    "standings": {
+      "title": "Lire le classement",
+      "body": "Dans un tournoi, ouvre Classement pour consulter les positions des participants. Le classement des pronostics, accessible depuis Pronos, présente les points des pronostiqueurs."
+    },
+    "report": {
+      "title": "Déclarer et confirmer un résultat",
+      "body": "Ouvre la fiche du match auquel tu participes. Si la déclaration est ouverte, saisis les manches et valide. L’autre partie peut vérifier le résultat proposé puis le confirmer."
+    },
+    "dispute": {
+      "title": "Contester un résultat",
+      "body": "Ouvre le résultat proposé depuis la fiche match. Si tu es habilité, choisis la contestation, indique le motif et envoie-le. Suis la décision sur cette même fiche."
+    },
+    "invitations": {
+      "title": "Accepter une invitation",
+      "body": "Ouvre les invitations depuis l’enveloppe ou le Profil. Vérifie le tournoi, l’équipe et le rôle puis accepte ou refuse. Un lien reçu t’y ramène après connexion."
+    },
+    "teams": {
+      "title": "S’inscrire et gérer ses équipes",
+      "body": "Dans l’aperçu d’un tournoi, consulte les dates et les conditions d’inscription. Choisis l’équipe demandée. Depuis Profil, ouvre tes équipes pour consulter leurs membres."
+    },
+    "officials": {
+      "title": "Arbitrer et administrer",
+      "body": "Depuis le tournoi concerné, ouvre la fiche du match ou les outils de gestion. Les actions affichées dépendent de ton rôle. Un tournoi importé reste en lecture seule pour la gestion de ses résultats."
+    }
+  },
+  "profile": "Profil",
+  "account": "Mon compte et mes réglages",
+  "teams": "Mes équipes",
+  "inbox": "Invitations",
+  "admin": "Administration des utilisateurs",
+  "picks": "Pronos",
+  "open": "À jouer",
+  "history": "Historique",
+  "leaderboard": "Classement des pronos",
+  "noOpen": "Aucune rencontre ouverte aux pronostics.",
+  "more": "Voir plus",
+  "restoreTitle": "Connexion indisponible",
+  "restoreBody": "Impossible de vérifier ton compte. Réessaie quand la connexion revient ou consulte l’aide hors ligne."
+}

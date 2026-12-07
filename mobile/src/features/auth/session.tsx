@@ -4,10 +4,11 @@ import {
   useContext,
   useEffect,
   useState,
+  useRef,
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
-import { configureSessionRequest } from '@/lib/api';
+import { ApiError, configureSessionRequest } from '@/lib/api';
 import { revokeCurrentPushToken } from '@/features/notifications/registration';
 import { SessionClient } from './client';
 import { cancelGoogle } from './google';
@@ -20,9 +21,11 @@ interface AuthSession {
   completeGoogle: (request: () => Promise<LoginResponse>) => Promise<void>;
   user: AccountUser | null;
   initializing: boolean;
+  restoreError?: boolean;
+  retryRestore?: () => Promise<void>;
   signIn: (credentials: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+  refreshUser: (force?: boolean) => Promise<void>;
   updateCurrentUser: (user: AccountUser) => void;
   clearSession: () => Promise<void>;
 }
@@ -31,6 +34,9 @@ const AuthContext = createContext<AuthSession | null>(null);
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AccountUser | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [restoreError, setRestoreError] = useState(false);
+  const verifyingIdentity = useRef(true);
+  const restoring = useRef<Promise<void> | null>(null);
   const [, rerender] = useState(0);
   const [client] = useState(
     () =>
@@ -40,40 +46,68 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }),
   );
 
-  const refreshUser = useCallback(async () => {
-    if (client.session) setUser(await client.currentUser());
+  const refreshUser = useCallback(
+    async (force = false) => {
+      if (client.session) setUser(await client.currentUser(force));
+    },
+    [client],
+  );
+
+  const retryRestore = useCallback(() => {
+    if (restoring.current) return restoring.current;
+    verifyingIdentity.current = true;
+    setInitializing(true);
+    setRestoreError(false);
+    const attempt = client
+      .restoreIdentity()
+      .then((profile) => {
+        verifyingIdentity.current = false;
+        setUser(profile);
+      })
+      .catch((error: unknown) => {
+        const denied =
+          error instanceof ApiError && [401, 403, 404].includes(error.status);
+        verifyingIdentity.current = !denied;
+        setUser(null);
+        setRestoreError(!denied);
+      })
+      .finally(() => {
+        restoring.current = null;
+        setInitializing(false);
+      });
+    restoring.current = attempt;
+    return attempt;
   }, [client]);
 
   useEffect(() => {
-    configureSessionRequest(client.request);
-    void (async () => {
-      try {
-        await client.restore();
-        if (client.session) setUser(await client.currentUser());
-      } catch {
-        await client.clear().catch(() => undefined);
-      } finally {
-        setInitializing(false);
-      }
-    })();
+    configureSessionRequest(
+      (path, options) => {
+        if (verifyingIdentity.current)
+          return Promise.reject(
+            new ApiError(401, 'Session verification is required'),
+          );
+        return client.request(path, options);
+      },
+      client.invalidate,
+      <T,>(token: string, path: string) =>
+        verifyingIdentity.current ? undefined : client.peek<T>(token, path),
+    );
+    void retryRestore();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && client.session) {
-        void client
-          .currentUser()
-          .then(setUser)
-          .catch(() => undefined);
-      }
+      if (state !== 'active' || restoring.current) return;
+      if (verifyingIdentity.current) void retryRestore();
+      else if (client.session) void refreshUser().catch(() => undefined);
     });
     return () => {
       configureSessionRequest(null);
       subscription.remove();
     };
-  }, [client]);
+  }, [client, refreshUser, retryRestore]);
 
   return (
     <AuthContext.Provider
       value={{
-        token: client.session?.access_token ?? null,
+        token: user ? (client.session?.access_token ?? null) : null,
         secondFactorRequired: Boolean(client.challenge),
         async verifySecondFactor(code) {
           await client.verifySecondFactor(code);
@@ -85,6 +119,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
         },
         user,
         initializing,
+        restoreError,
+        retryRestore,
         async signIn(credentials) {
           try {
             await cancelGoogle();

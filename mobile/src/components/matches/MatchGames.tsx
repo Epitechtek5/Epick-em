@@ -20,19 +20,22 @@ export function MatchGames({
   match,
   data,
   onCreated,
+  readOnly = false,
 }: {
   match: Match;
   data: MatchContext;
   onCreated: () => Promise<void>;
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const source = useTournamentSource();
   const { token, user } = useAuth();
-  const action = useMatchAction();
+  const action = useMatchAction(readOnly);
   const games = [...(match.games ?? [])].sort((a, b) => a.number - b.number);
   const bestOf = match.best_of ?? 1;
   const ongoing = games.find((game) => game.status === 'ongoing');
   const canEdit =
+    !readOnly &&
     !source &&
     user?.role === 'admin' &&
     data.step.status === 'ongoing' &&
@@ -68,12 +71,14 @@ export function MatchGames({
       <View className="gap-3 rounded-xl border border-border bg-card p-4">
         <Text className="text-lg font-semibold">{t('matchGames.series')}</Text>
         <Text variant="muted">
-          {t('matchGames.seriesHelp', {
-            count: bestOf,
-            wins: Math.floor(bestOf / 2) + 1,
-          })}
+          {data.step.match_type === 'ffa'
+            ? t('steps.matchType.ffa')
+            : t('matchGames.seriesHelp', {
+                count: bestOf,
+                wins: Math.floor(bestOf / 2) + 1,
+              })}
         </Text>
-        {games.length ? (
+        {games.length && data.step.match_type === 'duel' ? (
           <View className="flex-row flex-wrap gap-3">
             {match.participants.map((participant) => (
               <View
@@ -101,11 +106,11 @@ export function MatchGames({
               </View>
             ))}
           </View>
-        ) : (
+        ) : !games.length ? (
           <Text variant="muted">
             {t(legacyResults ? 'matchGames.legacy' : 'matchGames.empty')}
           </Text>
-        )}
+        ) : null}
       </View>
       {games.map((game) => (
         <View

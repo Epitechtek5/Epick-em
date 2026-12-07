@@ -401,6 +401,15 @@ impl SyncStore for RedisSyncStore {
         Ok(Some(record(link, state)))
     }
 
+    async fn tournament_providers(&self, ids: &[Uuid]) -> Result<Vec<(Uuid, String)>, StoreError> {
+        Ok(sqlx::query_as(
+            "SELECT tournament_id, provider FROM external_sources WHERE tournament_id = ANY($1)",
+        )
+        .bind(ids)
+        .fetch_all(self.db.pool())
+        .await?)
+    }
+
     async fn find_by_tournament(
         &self,
         tournament_id: Uuid,

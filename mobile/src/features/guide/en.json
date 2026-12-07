@@ -1,0 +1,79 @@
+{
+  "help": "Help centre",
+  "search": "Search the guide",
+  "empty": "No articles found. Try another word.",
+  "back": "Back",
+  "tour": "Guided tour",
+  "replay": "Replay the tour",
+  "resume": "Resume the tour",
+  "next": "Next",
+  "previous": "Previous",
+  "skip": "Skip",
+  "finish": "Finish",
+  "example": "Example",
+  "demo": "Demo match",
+  "demoText": "Lynx · Atlas · Upcoming",
+  "demoBody": "Scores and match status appear here. This match is for practising navigation.",
+  "steps": [
+    [
+      "Open Matches",
+      "Find fixtures in the agenda. Tap the Matches tab at the bottom of the screen."
+    ],
+    ["Tap a match", "Open this card to see the status, opponents and score."],
+    [
+      "Find help",
+      "The question mark opens the guide, even offline. You can replay this tour there."
+    ]
+  ],
+  "articles": {
+    "find-match": {
+      "title": "Find a match",
+      "body": "Tap a fixture card on Home. In Matches, pick a date or select My matches to see the fixtures you participate in."
+    },
+    "bracket": {
+      "title": "Follow a tournament bracket",
+      "body": "Open Tournaments, select a competition and choose Bracket. Follow the branches between rounds and tap a match for details. List view shows the same matches."
+    },
+    "predictions": {
+      "title": "Make a prediction",
+      "body": "Open an available fixture in Picks. Choose the winner or rank participants according to the format, then save before predictions lock. Find your selection in History."
+    },
+    "standings": {
+      "title": "Read the standings",
+      "body": "Open Standings in a tournament to see participant positions. The leaderboard in Picks ranks predictors by their points."
+    },
+    "report": {
+      "title": "Report and confirm a result",
+      "body": "Open a match you participate in. When reporting is available, enter the game scores and submit. The other side can review and confirm the proposed result."
+    },
+    "dispute": {
+      "title": "Dispute a result",
+      "body": "Open the proposed result on the match screen. If eligible, choose the dispute action, give a reason and submit it. Follow the decision on the same screen."
+    },
+    "invitations": {
+      "title": "Accept an invitation",
+      "body": "Open the envelope or Invitations in Profile. Check the tournament, team and role, then accept or decline. Invitation links return here after sign-in."
+    },
+    "teams": {
+      "title": "Register and manage your teams",
+      "body": "Read the dates and eligibility on the tournament overview. Select the required team when registering. Open your teams from Profile to see their members."
+    },
+    "officials": {
+      "title": "Referee and manage",
+      "body": "Open the match or management tools in the relevant tournament. Available actions depend on your role. Imported tournament results are read-only."
+    }
+  },
+  "profile": "Profile",
+  "account": "Account and settings",
+  "teams": "My teams",
+  "inbox": "Invitations",
+  "admin": "User administration",
+  "picks": "Picks",
+  "open": "Open",
+  "history": "History",
+  "leaderboard": "Prediction leaderboard",
+  "noOpen": "No matches are open for predictions.",
+  "more": "Show more",
+  "restoreTitle": "Connection unavailable",
+  "restoreBody": "Your account could not be verified. Try again when you are connected, or open the offline guide."
+}

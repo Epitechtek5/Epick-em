@@ -18,7 +18,7 @@ import { TournamentSourceContext } from '../src/features/tournaments/source-cont
 import { withTournamentSource } from '../src/components/tournaments/TournamentSourceBoundary';
 import ImportScreen from '../src/screens/tournaments/ExternalTournamentImportScreen';
 import CompetitionScreen from '../src/screens/tournaments/ExternalCompetitionScreen';
-import { ApiError } from '../src/lib/api';
+import { ApiError, configureSessionRequest } from '../src/lib/api';
 import i18n from '../src/i18n';
 
 jest.mock('../src/features/auth/session', () => ({ useAuth: jest.fn() }));
@@ -535,3 +535,43 @@ it('switches external events and opens their stage and match routes', async () =
     }),
   );
 });
+
+it.each(['imported', 'local', 'write'] as const)(
+  'renders the fresh %s attribution before the pending refresh, keeping write deep links guarded',
+  async (mode) => {
+    api.source.mockReturnValue(new Promise(() => {}));
+    const cached = mode === 'local' ? null : source;
+    const read = jest.fn<void, [string, string]>();
+    function peek<T>(token: string, path: string) {
+      read(token, path);
+      return token === 'token' &&
+        path === '/tournaments/tournament/source?details=true'
+        ? (cached as T | null)
+        : undefined;
+    }
+    configureSessionRequest(null, undefined, peek);
+    try {
+      const Reader = withTournamentSource(
+        () => <Text>Fixture controls</Text>,
+        mode === 'write',
+      );
+      await render(<Reader />);
+      if (mode === 'write') {
+        expect(screen.queryByText('Fixture controls')).toBeNull();
+        expect(read).not.toHaveBeenCalled();
+      } else {
+        expect(screen.getByText('Fixture controls')).toBeOnTheScreen();
+        expect(read).toHaveBeenCalledWith(
+          'token',
+          '/tournaments/tournament/source?details=true',
+        );
+        if (mode === 'imported')
+          expect(
+            screen.getByText(i18n.t('external.readOnlyShort')),
+          ).toBeOnTheScreen();
+      }
+    } finally {
+      configureSessionRequest(null);
+    }
+  },
+);

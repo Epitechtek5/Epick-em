@@ -22,6 +22,73 @@ export function invitationTarget(path: unknown): Href | null {
     return { pathname: '/invitations/[id]', params: { id: parts[2] } };
   return null;
 }
+export function competitionTarget(path: string): Href | null {
+  const [base, query] = path.split('?');
+  const [
+    ,
+    resource,
+    tournamentId,
+    steps,
+    stepId,
+    matches,
+    matchId,
+    action,
+    extra,
+  ] = base.split('/');
+  if (
+    !base.startsWith('/') ||
+    resource !== 'tournaments' ||
+    !uuid.test(tournamentId)
+  )
+    return null;
+  if (steps === undefined) {
+    const section = new URLSearchParams(query).get('section');
+    return {
+      pathname: '/(authenticated)/tournaments/[tournamentId]',
+      params: {
+        tournamentId,
+        ...(section &&
+        ['overview', 'tree', 'matches', 'ranking'].includes(section)
+          ? { section }
+          : {}),
+      },
+    };
+  }
+  if (steps !== 'steps' || !uuid.test(stepId)) return null;
+  if (matches === undefined)
+    return {
+      pathname: '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]',
+      params: { tournamentId, stepId },
+    };
+  if (
+    matches !== 'matches' ||
+    (matchId && !uuid.test(matchId)) ||
+    extra !== undefined
+  )
+    return null;
+  if (!matchId)
+    return {
+      pathname:
+        '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches',
+      params: { tournamentId, stepId },
+    };
+  if (action === 'workflow')
+    return {
+      pathname:
+        '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/workflow',
+      params: { tournamentId, stepId, matchId },
+    };
+  return action
+    ? null
+    : {
+        pathname:
+          '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]',
+        params: { tournamentId, stepId, matchId },
+      };
+}
+function returnTarget(path: string) {
+  return invitationTarget(path) ?? competitionTarget(path);
+}
 export function resourceTarget(type: InvitationType, id: string): Href {
   if (type === 'team')
     return { pathname: '/(authenticated)/teams/[id]', params: { id } };
@@ -61,12 +128,16 @@ export function InvitationReturnProvider({ children }: PropsWithChildren) {
     return () => clearTimeout(timer);
   }, [pending]);
   const remember = useCallback((path: string) => {
-    if (invitationTarget(path))
-      setPending({ path, expires: Date.now() + 30 * 60_000 });
+    if (returnTarget(path))
+      setPending((previous) =>
+        previous?.path === path
+          ? previous
+          : { path, expires: Date.now() + 30 * 60_000 },
+      );
   }, []);
   const clear = useCallback(() => setPending(null), []);
   // Keep link secrets in memory; signing out or switching accounts discards them.
-  const target = pending ? invitationTarget(pending.path) : null;
+  const target = pending ? returnTarget(pending.path) : null;
   return (
     <InvitationReturnContext.Provider
       value={{

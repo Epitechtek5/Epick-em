@@ -13,6 +13,9 @@ import { useInvitationReturn } from '@/features/invitations/navigation';
 import { PreferencesProvider } from '@/features/preferences/provider';
 import { colors } from '@/theme/colors';
 
+jest.mock('@/features/guide/Tour', () => ({
+  TourProvider: ({ children }: PropsWithChildren) => children,
+}));
 jest.mock('../global.css', () => ({}));
 jest.mock('react-native-gesture-handler', () => ({
   GestureHandlerRootView: jest.requireActual('react-native').View,
@@ -114,7 +117,7 @@ it('waits for restoration before opening login, the account, or a pending invita
   });
   await view.rerender(<IndexScreen />);
   expect(jest.mocked(Redirect).mock.lastCall?.[0].href).toBe(
-    '/(authenticated)/(tabs)/profile',
+    '/(authenticated)/(tabs)/home',
   );
   const target = {
     pathname: '/invite/[token]' as const,

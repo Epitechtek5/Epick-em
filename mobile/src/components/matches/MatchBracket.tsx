@@ -307,7 +307,8 @@ export function MatchBracket({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2"
+          className="grow-0"
+          contentContainerClassName="items-center gap-2"
           accessibilityRole="tablist"
         >
           {graph.regions.map((region) => (

@@ -19,6 +19,11 @@ const STATUS_TONES: Record<string, { container: string; text: string }> = {
     text: 'text-violet-700 dark:text-violet-300',
   },
   ongoing: {
+    container:
+      'border-violet-200 bg-violet-100 dark:border-violet-800 dark:bg-violet-950',
+    text: 'text-violet-700 dark:text-violet-300',
+  },
+  scheduled: {
     container: 'border-sky-200 bg-sky-100 dark:border-sky-800 dark:bg-sky-950',
     text: 'text-sky-700 dark:text-sky-300',
   },

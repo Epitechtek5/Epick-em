@@ -34,6 +34,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 use uuid::Uuid;
 
+mod agenda;
 mod security;
 
 /// Code SQLSTATE d'une violation de contrainte d'unicité.
@@ -1770,6 +1771,14 @@ fn push_token(row: (Uuid, Uuid, String, String)) -> Result<PushToken, StoreError
 
 #[async_trait]
 impl AuthStore for PgStore {
+    async fn agenda(
+        &self,
+        user: &UserRecord,
+        f: &super::AgendaFilter,
+    ) -> Result<Vec<super::AgendaMatch>, StoreError> {
+        self.agenda_page(user.id, f).await
+    }
+
     fn imports(&self) -> &Imports {
         &self.imports
     }
@@ -2127,6 +2136,21 @@ impl AuthStore for PgStore {
             .transpose()
     }
 
+    async fn mobile_tour(
+        &self,
+        user: Uuid,
+        advance: Option<i16>,
+    ) -> Result<Option<i16>, StoreError> {
+        let step = match advance {
+            None => sqlx::query_scalar("SELECT COALESCE(mobile_tour_v1, 4::smallint) FROM users WHERE id = $1")
+                .bind(user).fetch_optional(&self.pool).await?,
+            Some(next) => sqlx::query_scalar(
+                "UPDATE users SET mobile_tour_v1 = CASE WHEN mobile_tour_v1 < 4 THEN GREATEST(mobile_tour_v1, $2) ELSE mobile_tour_v1 END WHERE id = $1 RETURNING COALESCE(mobile_tour_v1, 4::smallint)"
+            ).bind(user).bind(next).fetch_optional(&self.pool).await?,
+        };
+        Ok(step)
+    }
+
     async fn user_settings(&self, user_id: Uuid) -> Result<Option<UserSettings>, StoreError> {
         sqlx::query_as::<_, SettingsRow>(
             "SELECT COALESCE(s.language, 'fr'), COALESCE(s.theme, 'system'), \
@@ -2385,6 +2409,50 @@ impl AuthStore for PgStore {
         .into_iter()
         .map(game)
         .collect())
+    }
+
+    async fn tournament_team_roles(
+        &self,
+        user: Uuid,
+        teams: &[Uuid],
+    ) -> Result<Vec<(Uuid, TeamRole)>, StoreError> {
+        sqlx::query_as::<_, (Uuid, String)>(
+            "SELECT team.id,
+                    CASE WHEN team.owner_id = $1 THEN 'owner'
+                         WHEN m.role = 'substitute' THEN 'substitute'
+                         ELSE 'member' END
+               FROM tournament_teams team
+               LEFT JOIN tournament_team_member m ON m.tournament_team_id = team.id AND m.user_id = $1
+              WHERE team.id = ANY($2) AND (team.owner_id = $1 OR m.user_id IS NOT NULL)",
+        )
+        .bind(user)
+        .bind(teams)
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .map(|(id, role)| Ok((id, role.parse()?)))
+        .collect()
+    }
+
+    async fn registered_tournaments(&self, user: Uuid) -> Result<Vec<Uuid>, StoreError> {
+        Ok(sqlx::query_scalar(
+            "SELECT DISTINCT p.tournament_id FROM tournament_participant p
+             JOIN tournaments t ON t.id = p.tournament_id
+             LEFT JOIN tournament_teams team ON team.id = p.tournament_team_id
+             WHERE p.status IN ('registered', 'checked_in') AND
+                 (p.user_id = $1 OR (t.participant_type = 'team' AND (team.owner_id = $1 OR EXISTS (
+                     SELECT 1 FROM tournament_team_member m WHERE m.tournament_team_id = team.id AND m.user_id = $1
+                 ))))"
+        ).bind(user).fetch_all(&self.pool).await?)
+    }
+
+    async fn game_names(&self, ids: &[Uuid]) -> Result<Vec<(Uuid, String)>, StoreError> {
+        Ok(
+            sqlx::query_as("SELECT id, name FROM games WHERE id = ANY($1)")
+                .bind(ids)
+                .fetch_all(&self.pool)
+                .await?,
+        )
     }
 
     async fn find_game(&self, id: Uuid) -> Result<Option<Game>, StoreError> {
@@ -2748,20 +2816,23 @@ impl AuthStore for PgStore {
         }
     }
 
-    async fn list_teams(
+    async fn list_teams_for_member(
         &self,
+        member: Option<Uuid>,
         game_id: Option<Uuid>,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<Team>, StoreError> {
         Ok(sqlx::query_as::<_, TeamRow>(&format!(
-            "SELECT {} FROM teams WHERE $1::uuid IS NULL OR game_id = $1 \
+            "SELECT {} FROM teams WHERE ($1::uuid IS NULL OR game_id = $1) \
+             AND ($4::uuid IS NULL OR owner_id = $4 OR EXISTS (SELECT 1 FROM team_member m WHERE m.team_id = teams.id AND m.user_id = $4 AND m.left_at IS NULL)) \
              ORDER BY lower(name), id LIMIT $2 OFFSET $3",
             team_columns()
         ))
         .bind(game_id)
         .bind(limit)
         .bind(offset)
+        .bind(member)
         .fetch_all(&self.pool)
         .await?
         .into_iter()

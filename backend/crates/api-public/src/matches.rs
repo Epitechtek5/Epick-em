@@ -236,6 +236,83 @@ pub(crate) async fn load_details(
         .collect())
 }
 
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct MatchDetailQuery {
+    #[serde(default)]
+    include_context: bool,
+}
+
+#[derive(Serialize, ToSchema)]
+struct MatchScreenContext {
+    tournament_name: String,
+    step: Step,
+    group_index: Option<i32>,
+    numbers: HashMap<Uuid, usize>,
+    names: HashMap<Uuid, String>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct MatchScreenDetail {
+    #[serde(flatten)]
+    #[schema(inline)]
+    detail: MatchDetail,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    context: Option<MatchScreenContext>,
+}
+
+pub(crate) fn numbered_matches(matches: &[Match]) -> impl Iterator<Item = (Uuid, usize)> + '_ {
+    matches
+        .iter()
+        .enumerate()
+        .map(|(index, row)| (row.id, index + 1))
+}
+
+async fn screen_context(
+    state: &AppState,
+    tournament_name: String,
+    step: Step,
+    detail: &MatchDetail,
+) -> Result<MatchScreenContext, ApiError> {
+    let found = &detail.r#match;
+    let (matches, groups) = tokio::try_join!(
+        state.store.list_matches(step.id, None, None),
+        state.store.list_step_groups(step.id),
+    )
+    .map_err(ApiError::internal)?;
+    let numbers = numbered_matches(&matches)
+        .filter(|(id, _)| *id == found.id || Some(*id) == found.next_match_id)
+        .collect();
+    let group_index = groups
+        .iter()
+        .find(|g| Some(g.id) == found.group_id)
+        .map(|g| g.index);
+    let ids: HashSet<_> = detail
+        .participants
+        .iter()
+        .map(|p| p.participant_id)
+        .chain(
+            detail
+                .games
+                .iter()
+                .flat_map(|game| game.participants.iter().map(|p| p.participant_id)),
+        )
+        .collect();
+    let mut names = HashMap::new();
+    for id in ids {
+        if let Some(name) = crate::predictions::participant_name(state, id).await? {
+            names.insert(id, name);
+        }
+    }
+    Ok(MatchScreenContext {
+        tournament_name,
+        step,
+        group_index,
+        numbers,
+        names,
+    })
+}
+
 /// Détail d'un match avec ses participants.
 #[utoipa::path(
     get,
@@ -246,9 +323,10 @@ pub(crate) async fn load_details(
         ("id" = Uuid, Path, description = "Identifiant du tournoi"),
         ("step_id" = Uuid, Path, description = "Identifiant de l'étape"),
         ("match_id" = Uuid, Path, description = "Identifiant du match"),
+        MatchDetailQuery,
     ),
     responses(
-        (status = 200, description = "Le match", body = MatchDetail),
+        (status = 200, description = "Le match", body = MatchScreenDetail),
         (status = 401, description = "Jeton d'accès refusé", body = ErrorResponse),
         (status = 404, description = "Tournoi, étape ou match introuvable", body = ErrorResponse),
     ),
@@ -258,12 +336,19 @@ async fn get_match(
     state: web::Data<AppState>,
     claims: web::ReqData<Claims>,
     path: web::Path<(Uuid, Uuid, Uuid)>,
+    query: web::Query<MatchDetailQuery>,
 ) -> Result<HttpResponse, ApiError> {
     let (tournament_id, step_id, match_id) = path.into_inner();
-    visible_tournament(&state, &claims, tournament_id).await?;
+    let tournament = visible_tournament(&state, &claims, tournament_id).await?;
     let step = find_step(&state, tournament_id, step_id).await?;
     let found = find_match(&state, &step, match_id).await?;
-    Ok(HttpResponse::Ok().json(detail_of(&state, &step, found).await?))
+    let detail = detail_of(&state, &step, found).await?;
+    let context = if query.include_context {
+        Some(screen_context(&state, tournament.name, step, &detail).await?)
+    } else {
+        None
+    };
+    Ok(HttpResponse::Ok().json(MatchScreenDetail { detail, context }))
 }
 
 /// Crée un match `scheduled` dans un groupe de l'étape (administrateur).

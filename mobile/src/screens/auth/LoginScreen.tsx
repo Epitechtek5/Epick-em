@@ -13,17 +13,26 @@ import { Text } from '@/components/ui/text';
 
 import { useAuth } from '@/features/auth/session';
 import { ApiError } from '@/lib/api';
+import { useGuideCopy } from '@/features/guide/content';
 import { AuthHeader } from '@/components/auth-header';
 import { normalizeEmail, validateEmail } from '@/features/auth/validation';
 import { useInvitationReturn } from '@/features/invitations/navigation';
 
 export default function LoginScreen() {
+  const copy = useGuideCopy();
   const { target } = useInvitationReturn();
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const { signIn, user, initializing, secondFactorRequired } = useAuth();
+  const {
+    signIn,
+    user,
+    initializing,
+    secondFactorRequired,
+    restoreError,
+    retryRestore,
+  } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   async function submit() {
@@ -67,6 +76,14 @@ export default function LoginScreen() {
         description={t('login.description')}
       />
 
+      {restoreError && (
+        <View className="gap-2">
+          <FormMessage>{copy.restoreBody}</FormMessage>
+          <Button variant="outline" onPress={() => void retryRestore?.()}>
+            <Text>{t('common.retry')}</Text>
+          </Button>
+        </View>
+      )}
       <View className="gap-5">
         <View className="gap-2">
           <Text className="text-sm font-medium" nativeID="login-email-label">
@@ -148,6 +165,9 @@ export default function LoginScreen() {
         {error ? <FormMessage>{t(error)}</FormMessage> : null}
       </View>
 
+      <Button variant="ghost" onPress={() => router.push('/help')}>
+        <Text>{copy.help}</Text>
+      </Button>
       <View className="flex-row flex-wrap justify-center gap-1">
         <Text className="text-sm text-muted-foreground">
           {t('login.noAccount')}

@@ -16,10 +16,60 @@ use utoipa_actix_web::service_config::ServiceConfig;
 use uuid::Uuid;
 
 pub fn routes(cfg: &mut ServiceConfig) {
-    cfg.service(get_settings)
+    cfg.service(get_mobile_tour)
+        .service(advance_mobile_tour)
+        .service(get_settings)
         .service(update_settings)
         .service(register_push_token)
         .service(revoke_push_token);
+}
+
+/// Version 1: 0 is new, 1..=3 are resumable steps, 4 is finished and 5 is skipped.
+#[derive(Deserialize, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct TourProgress {
+    step: i16,
+}
+
+#[utoipa::path(get, path = "/me/mobile-tour/v1", tag = "settings", security(("bearer" = [])),
+    responses((status = 200, body = TourProgress), (status = 401, body = ErrorResponse)))]
+#[get("/me/mobile-tour/v1")]
+async fn get_mobile_tour(
+    state: web::Data<AppState>,
+    claims: web::ReqData<Claims>,
+) -> Result<HttpResponse, ApiError> {
+    tour_progress(&state, claims.sub, None).await
+}
+
+#[utoipa::path(patch, path = "/me/mobile-tour/v1", tag = "settings", security(("bearer" = [])),
+    request_body = TourProgress, responses((status = 200, body = TourProgress), (status = 400, body = ErrorResponse), (status = 401, body = ErrorResponse)))]
+#[patch("/me/mobile-tour/v1")]
+async fn advance_mobile_tour(
+    state: web::Data<AppState>,
+    claims: web::ReqData<Claims>,
+    body: web::Json<TourProgress>,
+) -> Result<HttpResponse, ApiError> {
+    if !(1..=5).contains(&body.step) {
+        return Err(ApiError::Validation(vec![(
+            "step",
+            "Expected a step between 1 and 5.".into(),
+        )]));
+    }
+    tour_progress(&state, claims.sub, Some(body.step)).await
+}
+
+async fn tour_progress(
+    state: &AppState,
+    user: Uuid,
+    advance: Option<i16>,
+) -> Result<HttpResponse, ApiError> {
+    let step = state
+        .store
+        .mobile_tour(user, advance)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::NotFound)?;
+    Ok(HttpResponse::Ok().json(TourProgress { step }))
 }
 
 /// Préférences d'une catégorie ; un canal omis reste inchangé.

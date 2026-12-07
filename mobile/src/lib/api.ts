@@ -1,3 +1,11 @@
+import {
+  currentOutage,
+  confirmReachability,
+  isApiAvailable,
+  reportUnavailable,
+} from './api-availability';
+import { QueryCache } from './query-cache';
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -26,6 +34,16 @@ export async function apiRequest<T>(
   }
 
   const { responseType = 'json', ...requestOptions } = options;
+  const method = options.method?.toUpperCase() ?? 'GET';
+  const reads = method === 'GET' || method === 'HEAD';
+  if (
+    !reads &&
+    !isApiAvailable() &&
+    /^\/tournaments\/[^/]+\/(?:steps\/[^/]+\/)?matches(?:\/|$)/.test(path)
+  ) {
+    throw new TypeError('Match changes require a connection');
+  }
+  const outage = currentOutage();
   const response = await fetch(`${apiUrl}${path}`, {
     ...requestOptions,
     headers: {
@@ -33,7 +51,12 @@ export async function apiRequest<T>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  }).catch((error: unknown) => {
+    if (!options.signal?.aborted) reportUnavailable();
+    throw error;
   });
+  if ([502, 503, 504].includes(response.status)) reportUnavailable();
+  else if (reads) confirmReachability(outage);
 
   if (!response.ok) {
     // Never surface server-controlled text that could contain credentials.
@@ -140,14 +163,62 @@ export async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
+// Public tournament responses never enter the cache owned by an authenticated client.
+const publicTournaments = new QueryCache();
+
+export function invalidatePublicTournaments() {
+  publicTournaments.invalidate();
+}
+
+export function publicTournamentRequest<T>(
+  path: `/public/tournaments${string}`,
+): Promise<T> {
+  return publicTournaments.read(path, 30_000, async () => {
+    try {
+      return await apiRequest<T>(path);
+    } catch (error) {
+      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+        invalidatePublicTournaments();
+      }
+      throw error;
+    }
+  });
+}
+
 export type AuthenticatedRequest = <T>(
   path: string,
   options: ApiRequestOptions,
 ) => Promise<T>;
 let sessionRequest: AuthenticatedRequest | null = null;
 
-export function configureSessionRequest(request: AuthenticatedRequest | null) {
+type InvalidateQueries = (path?: string) => void;
+let invalidateSessionQueries: InvalidateQueries | undefined;
+type PeekSessionQuery = <T>(
+  token: string,
+  path: string,
+) => T | null | undefined;
+let readSessionSnapshot: PeekSessionQuery | undefined;
+
+export function peekSessionQuery<T>(
+  token: string,
+  path: string,
+): T | null | undefined {
+  return readSessionSnapshot?.<T>(token, path);
+}
+
+export function invalidateQueries(path?: string) {
+  if (!path || path.startsWith('/tournaments')) invalidatePublicTournaments();
+  invalidateSessionQueries?.(path);
+}
+
+export function configureSessionRequest(
+  request: AuthenticatedRequest | null,
+  invalidate?: InvalidateQueries,
+  peek?: PeekSessionQuery,
+) {
   sessionRequest = request;
+  invalidateSessionQueries = invalidate;
+  readSessionSnapshot = peek;
 }
 
 export function authenticatedRequest<T>(

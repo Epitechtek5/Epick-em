@@ -1,3 +1,12 @@
+import AgendaScreen from '@/screens/agenda/AgendaScreen';
+import TournamentRankingScreen from './TournamentRankingScreen';
+import ExternalCompetitionScreen from './ExternalCompetitionScreen';
+import { TournamentBracket } from '@/components/tournaments/TournamentBracket';
+import { SegmentBar, MenuRow } from '@/components/ui/navigation';
+import HierarchySquare01Icon from '@hugeicons/core-free-icons/HierarchySquare01Icon';
+import Layers01Icon from '@hugeicons/core-free-icons/Layers01Icon';
+import RankingIcon from '@hugeicons/core-free-icons/RankingIcon';
+import Target02Icon from '@hugeicons/core-free-icons/Target02Icon';
 import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
@@ -23,7 +32,7 @@ import {
   checkInParticipant,
   deleteTournament,
   getTournament,
-  listTournamentRoles,
+  getTournamentAccess,
   removeParticipant,
   setTournamentStatus,
   updateParticipantStatus,
@@ -39,7 +48,47 @@ import { allowedTransitions } from '@/features/tournaments/validation';
 import { useTranslation } from '@/i18n';
 import { getUser } from '@/features/users/api';
 
+const sections = ['overview', 'matches', 'tree', 'ranking'] as const;
+type Section = (typeof sections)[number];
+
 export default function TournamentDetailsScreen() {
+  const { t } = useTranslation();
+  const { tournamentId, section } = useLocalSearchParams<{
+    tournamentId: string;
+    section?: string;
+  }>();
+  const source = useTournamentSource();
+  const [selected, setSelected] = useState<Section>(
+    sections.find((item) => item === section) ?? 'overview',
+  );
+  return (
+    <View className="flex-1 bg-background">
+      <View className="border-b border-border bg-card px-3 py-2">
+        <SegmentBar
+          selected={selected}
+          onSelect={setSelected}
+          options={sections.map((key) => ({
+            key,
+            label: t('navigation.' + key),
+          }))}
+        />
+      </View>
+      {selected === 'overview' && (
+        <TournamentOverview openTree={() => setSelected('tree')} />
+      )}
+      {selected === 'matches' &&
+        (source ? (
+          <ExternalCompetitionScreen initialTab="matches" />
+        ) : (
+          <AgendaScreen tournamentId={tournamentId} />
+        ))}
+      {selected === 'tree' && <TournamentBracket tournamentId={tournamentId} />}
+      {selected === 'ranking' && <TournamentRankingScreen />}
+    </View>
+  );
+}
+
+function TournamentOverview({ openTree }: { openTree: () => void }) {
   const { t, i18n } = useTranslation();
   const source = useTournamentSource();
   const { token, user } = useAuth();
@@ -50,10 +99,10 @@ export default function TournamentDetailsScreen() {
   const load = useCallback(
     async (accessToken: string) => {
       const tournament = await getTournament(accessToken, tournamentId);
-      const [game, participants, roles, owner] = await Promise.all([
+      const [game, participants, access, owner] = await Promise.all([
         getGame(accessToken, tournament.game_id).catch(() => null),
-        listAllTournamentParticipants(accessToken, tournamentId),
-        listTournamentRoles(accessToken, tournamentId).catch(() => null),
+        listAllTournamentParticipants(accessToken, tournamentId, true),
+        getTournamentAccess(accessToken, tournamentId),
         tournament.owner_id
           ? getUser(accessToken, tournament.owner_id).catch(() => null)
           : Promise.resolve(null),
@@ -61,6 +110,7 @@ export default function TournamentDetailsScreen() {
       const teamIds = [
         ...new Set(
           participants
+            .filter((participant) => participant.viewer_team_role === undefined)
             .map((participant) => participant.tournament_team_id)
             .filter((id): id is string => Boolean(id)),
         ),
@@ -87,7 +137,7 @@ export default function TournamentDetailsScreen() {
           (registration) => registration !== null,
         ),
         loadedAt: Date.now(),
-        roles,
+        access,
       };
     },
     [tournamentId],
@@ -161,7 +211,7 @@ export default function TournamentDetailsScreen() {
     ]);
   }
 
-  if (!data || (!source && (loading || error))) {
+  if (!data) {
     return (
       <ScreenState
         loading={loading}
@@ -174,12 +224,7 @@ export default function TournamentDetailsScreen() {
 
   const { tournament, participants, teamRegistrations, loadedAt } = data;
   const canManage =
-    !source &&
-    (user?.role === 'admin' ||
-      data.roles?.owner_id === user?.id ||
-      data.roles?.roles.some(
-        (role) => role.user_id === user?.id && role.role === 'admin',
-      ));
+    !error && !source && (data.access?.can_manage ?? user?.role === 'admin');
   const activeParticipants = participants.filter(
     (participant) =>
       participant.status === 'registered' ||
@@ -202,20 +247,24 @@ export default function TournamentDetailsScreen() {
   const myRegistration = participants.find(
     (participant) =>
       participant.user_id === user?.id ||
+      Boolean(participant.viewer_team_role) ||
       (participant.tournament_team_id
         ? affiliatedTeamIds.has(participant.tournament_team_id)
         : false),
   );
   const canActOnRegistration = Boolean(
+    !error &&
     !source &&
     myRegistration &&
     (user?.role === 'admin' ||
       myRegistration.user_id === user?.id ||
+      myRegistration.viewer_team_role === 'owner' ||
       (myRegistration.tournament_team_id
         ? ownedTeamIds.has(myRegistration.tournament_team_id)
         : false)),
   );
   const registrationOpen =
+    !error &&
     !source &&
     tournament.status === 'registration' &&
     (!tournament.registration_open_at ||
@@ -231,7 +280,6 @@ export default function TournamentDetailsScreen() {
 
   const routes = {
     participants: '/(authenticated)/tournaments/[tournamentId]/participants',
-    ranking: '/(authenticated)/tournaments/[tournamentId]/ranking',
     scoring: '/(authenticated)/tournaments/[tournamentId]/scoring',
     steps: '/(authenticated)/tournaments/[tournamentId]/steps',
     pickem: '/(authenticated)/tournaments/[tournamentId]/pickem',
@@ -277,11 +325,12 @@ export default function TournamentDetailsScreen() {
       contentContainerClassName="gap-4 px-5 py-5"
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
     >
-      {error && source ? (
+      {error ? (
         <FormMessage>{`${t(error)} · ${t('external.cached')}`}</FormMessage>
       ) : null}
       {message ? <FormMessage>{t(message)}</FormMessage> : null}
-      {!source &&
+      {!error &&
+      !source &&
       user?.role === 'admin' &&
       tournament.participant_type === 'solo' &&
       ['draft', 'registration'].includes(tournament.status) ? (
@@ -315,6 +364,12 @@ export default function TournamentDetailsScreen() {
           <Text variant="muted">{tournament.description}</Text>
         ) : null}
       </View>
+
+      <MenuRow
+        icon={HierarchySquare01Icon}
+        label={t('navigation.openTree')}
+        onPress={openTree}
+      />
 
       <InfoCard
         icon={Calendar03Icon}
@@ -481,30 +536,34 @@ export default function TournamentDetailsScreen() {
         ) : null}
       </View>
 
-      <Card>
-        <CardContent className="gap-2 pt-5">
-          <Text className="font-semibold">
-            {t('tournaments.detailsSections.explore')}
-          </Text>
-          <View className="gap-2">
-            <Button variant="default" onPress={() => open('participants')}>
-              <Text numberOfLines={1}>{t('tournaments.participants')}</Text>
-            </Button>
-            <Button variant="default" onPress={() => open('ranking')}>
-              <Text numberOfLines={1}>{t('tournaments.ranking')}</Text>
-            </Button>
-            <Button variant="default" onPress={() => open('steps')}>
-              <Text numberOfLines={1}>{t('steps.title')}</Text>
-            </Button>
-            <Button variant="outline" onPress={() => open('pickem')}>
-              <Text>{t('predictions.pickem')}</Text>
-            </Button>
-            <Button variant="outline" onPress={() => open('leaderboard')}>
-              <Text>{t('predictions.leaderboard')}</Text>
-            </Button>
-          </View>
-        </CardContent>
-      </Card>
+      <View className="gap-2">
+        <Text accessibilityRole="header" variant="h4">
+          {t('tournaments.detailsSections.explore')}
+        </Text>
+        <MenuRow
+          icon={UserGroupIcon}
+          label={t('tournaments.participants')}
+          onPress={() => open('participants')}
+        />
+        <MenuRow
+          icon={Layers01Icon}
+          tint="sky"
+          label={t('steps.title')}
+          onPress={() => open('steps')}
+        />
+        <MenuRow
+          icon={Target02Icon}
+          tint="green"
+          label={t('predictions.pickem')}
+          onPress={() => open('pickem')}
+        />
+        <MenuRow
+          icon={RankingIcon}
+          tint="amber"
+          label={t('predictions.leaderboard')}
+          onPress={() => open('leaderboard')}
+        />
+      </View>
 
       {canManage ? (
         <Card>

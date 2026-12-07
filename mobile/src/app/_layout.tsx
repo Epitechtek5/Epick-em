@@ -22,6 +22,7 @@ import {
   InvitationActivityProvider,
   InvitationActivityBanner,
 } from '@/features/invitations/activity';
+import { TourProvider } from '@/features/guide/Tour';
 import { colors } from '@/theme/colors';
 
 export default function RootLayout() {
@@ -88,7 +89,9 @@ function ThemedLayout() {
     <ThemeProvider value={navigationTheme}>
       <View className="flex-1 bg-background" style={variables}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerShown: false }} />
+        <TourProvider>
+          <Stack screenOptions={{ headerShown: false }} />
+        </TourProvider>
         <PushNotificationsProvider />
         <InvitationActivityBanner />
         <PortalHost />

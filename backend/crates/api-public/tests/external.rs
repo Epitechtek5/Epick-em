@@ -582,6 +582,21 @@ async fn import_creates_a_read_only_tournament_once() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(origin["provider_name"], "Fake");
+    let (status, page) = get(&app, "/tournaments", &s.player).await;
+    assert_eq!(status, StatusCode::OK);
+    let card = page
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == tournament)
+        .unwrap();
+    assert_eq!(card["source_provider"], "Fake");
+    assert!(
+        card["game_name"]
+            .as_str()
+            .unwrap()
+            .starts_with("Rocket League")
+    );
     assert_eq!(origin["url"], URL);
     assert_eq!(origin["stale"], false);
     assert_eq!(origin["id"], source["id"]);

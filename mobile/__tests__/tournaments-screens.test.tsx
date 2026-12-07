@@ -20,6 +20,9 @@ import * as tournamentApi from '../src/features/tournaments/api';
 import { pickImportFile } from '../src/features/games/files';
 import i18n from '../src/i18n';
 
+jest.mock('@/components/matches/MatchBracket', () => ({
+  MatchBracket: () => null,
+}));
 jest.mock('../src/features/auth/session', () => ({ useAuth: jest.fn() }));
 jest.mock('../src/features/games/use-game-resource', () => ({
   useGameResource: jest.fn(),
@@ -51,8 +54,7 @@ beforeEach(async () => {
   jest.mocked(useAuth).mockReturnValue(session);
   jest.mocked(useGameResource).mockReturnValue({
     data: {
-      tournaments: [tournament],
-      names: { [tournament.game_id]: 'Counter-Strike' },
+      tournaments: [{ ...tournament, game_name: 'Counter-Strike' }],
     },
     loading: false,
     refreshing: false,

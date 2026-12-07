@@ -22,7 +22,7 @@ import { useTranslation } from '@/i18n';
 
 const PAGE_SIZE = 20;
 
-export default function TeamsScreen() {
+export default function TeamsScreen({ mine = false }: { mine?: boolean } = {}) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [page, setPage] = useState(0);
@@ -32,11 +32,12 @@ export default function TeamsScreen() {
   const loadTeams = useCallback(
     (token: string) =>
       listTeams(token, {
+        ...(mine ? { mine: true } : {}),
         game_id: gameId,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
       }),
-    [gameId, page],
+    [gameId, page, mine],
   );
   const { data, loading, refreshing, error, reload } = useGameResource(
     loadTeams,

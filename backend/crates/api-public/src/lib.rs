@@ -6,6 +6,7 @@
 //! Les routes sont exposées sans préfixe : le front les appelle en `/api/*` et nginx (ou le
 //! proxy Vite) retire le préfixe.
 
+pub mod agenda;
 pub mod auth;
 pub mod config;
 pub mod error;

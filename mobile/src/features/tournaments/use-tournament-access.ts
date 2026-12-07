@@ -2,10 +2,10 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '@/features/auth/session';
 import { useTournamentSource } from './source-context';
-import { listTournamentRoles } from './api';
+import { getTournamentAccess } from './api';
 import type { TournamentRole } from './types';
 
-export function useTournamentAccess(tournamentId: string) {
+export function useTournamentAccess(tournamentId: string, verify = false) {
   const { token, user } = useAuth();
   const source = useTournamentSource();
   const [role, setRole] = useState<'owner' | TournamentRole | null>(null);
@@ -16,20 +16,10 @@ export function useTournamentAccess(tournamentId: string) {
       if (!token || !user || user.role === 'admin') return;
       let active = true;
       void Promise.resolve()
-        .then(() => listTournamentRoles(token, tournamentId))
+        .then(() => getTournamentAccess(token, tournamentId, verify))
         .then(
-          (roles) => {
-            if (!active) return;
-            if (!roles) {
-              setRole(null);
-              return;
-            }
-            if (roles.owner_id === user.id) setRole('owner');
-            else
-              setRole(
-                roles.roles.find((assignment) => assignment.user_id === user.id)
-                  ?.role ?? null,
-              );
+          (access) => {
+            if (active) setRole(access?.role ?? null);
           },
           () => {
             if (active) setRole(null);
@@ -38,7 +28,7 @@ export function useTournamentAccess(tournamentId: string) {
       return () => {
         active = false;
       };
-    }, [token, tournamentId, user]),
+    }, [token, tournamentId, user, verify]),
   );
 
   return {

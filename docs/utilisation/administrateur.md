@@ -9,7 +9,7 @@ Deux niveaux de droits :
 | Arbitre **d'un tournoi** | ce tournoi | pointer les inscrits et saisir les résultats |
 | Observateur (`watcher`) | tout, en lecture | voir aussi les tournois sur invitation, sans droit de gestion |
 
-Les chemins ci-dessous sont ceux du web ; l'application mobile propose la plupart de ces actions.
+Les chemins ci-dessous correspondent au web. Sur mobile, **Profil** regroupe l’administration des utilisateurs, des jeux et des statistiques pour les administrateurs de la plateforme. Ouvrez **Tournois → un tournoi → Aperçu** pour retrouver la gestion autorisée de cette compétition. Depuis la fiche d’un match, **Suivi** donne accès aux déclarations, aux litiges et aux corrections selon vos droits.
 
 ## Préparer
 

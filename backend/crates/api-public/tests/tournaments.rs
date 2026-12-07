@@ -692,6 +692,11 @@ async fn solo_players_register_check_in_and_withdraw() {
     assert_eq!(alice["status"], "registered");
     assert_eq!(alice["user_id"], json!(s.alice.id));
     assert_eq!(alice["tournament_team_id"], Value::Null);
+    let (_, mine) = get(&app, "/tournaments?mine=true", &s.alice.token).await;
+    assert_eq!(mine[0]["id"], tid);
+    assert_eq!(mine[0]["viewer_registered"], true);
+    let (_, other) = get(&app, "/tournaments?mine=true", &s.bob.token).await;
+    assert_eq!(other, json!([]));
 
     let (status, error) = post(&app, &participants, &s.alice.token, json!({})).await;
     assert_eq!(
@@ -969,6 +974,25 @@ async fn teams_register_with_exactly_team_size_starters() {
     .await;
     assert_eq!(status, StatusCode::CREATED, "{registered}");
     assert_eq!(registered["user_id"], Value::Null);
+    for (reader, role) in [
+        (&s.alice.token, json!("owner")),
+        (&s.bob.token, json!("member")),
+        (&s.carol.token, json!("substitute")),
+        (&s.admin, Value::Null),
+    ] {
+        let (_, page) = get(
+            &app,
+            &format!("{participants}?include_team_membership=true"),
+            reader,
+        )
+        .await;
+        assert_eq!(page[0]["viewer_team_role"], role);
+        assert_eq!(page[0]["responses"], json!({}));
+    }
+    for reader in [&s.alice.token, &s.bob.token] {
+        let (_, mine) = get(&app, "/tournaments?mine=true", reader).await;
+        assert_eq!(mine[0]["id"], tid);
+    }
     let (status, error) = post(
         &app,
         &participants,

@@ -14,13 +14,17 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
 import { useTranslation } from '@/i18n';
-export default function MatchesScreen() {
+export default function MatchesScreen({
+  scope,
+}: {
+  scope?: { tournamentId: string; stepId: string };
+}) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [list, setList] = useState(false);
   const [group, setGroup] = useState('');
   const [status, setStatus] = useState<MatchStatus | ''>('');
-  const state = useMatchContext(group || undefined, status || undefined);
+  const state = useMatchContext(group || undefined, status || undefined, scope);
   const { data, tournamentId, stepId } = state;
   const { canReferee } = useTournamentAccess(tournamentId);
   if (!data) return <MatchState {...state} />;

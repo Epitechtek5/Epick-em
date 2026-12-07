@@ -1,6 +1,9 @@
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { getLocales } from 'expo-localization';
+import navigationEn from './locales/navigation.en.json';
+import navigationFr from './locales/navigation.fr.json';
+import navigationEs from './locales/navigation.es.json';
 import en from './locales/en.json';
 import fr from './locales/fr.json';
 import es from './locales/es.json';
@@ -15,9 +18,9 @@ const i18n = createInstance();
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { translation: en },
-    fr: { translation: fr },
-    es: { translation: es },
+    en: { translation: { ...en, navigation: navigationEn } },
+    fr: { translation: { ...fr, navigation: navigationFr } },
+    es: { translation: { ...es, navigation: navigationEs } },
   },
   lng: deviceLanguage(),
   fallbackLng: 'en',

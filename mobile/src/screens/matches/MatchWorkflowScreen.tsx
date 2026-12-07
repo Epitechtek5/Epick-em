@@ -35,7 +35,7 @@ import { Icon } from '@/components/ui/icon';
 import { FormMessage } from '@/components/ui/feedback';
 import { useTranslation } from '@/i18n';
 
-export default function MatchWorkflowScreen() {
+export default function MatchWorkflowScreen({ section }: { section?: string }) {
   const { t, i18n } = useTranslation();
   const { token } = useAuth();
   const context = useMatchContext();
@@ -46,14 +46,20 @@ export default function MatchWorkflowScreen() {
     [tournamentId, stepId, matchId],
   );
   const resource = useGameResource(load, matchError);
-  const action = useMatchAction();
+  const action = useMatchAction(Boolean(resource.error || context.error));
   const pending = useRef<{ key: string; request: WorkflowRequest } | null>(
     null,
   );
   const correction = useRef<CorrectionRequest | null>(null);
-  const [tab, setTab] = useState('reports');
-  const [editing, setEditing] = useState(false);
-  const [adminDecision, setAdminDecision] = useState(false);
+  const [tab, setTab] = useState(
+    section && ['schedule', 'disputes', 'history'].includes(section)
+      ? section
+      : 'reports',
+  );
+  const [editing, setEditing] = useState(
+    section === 'submit' || section === 'adjudicate',
+  );
+  const [adminDecision, setAdminDecision] = useState(section === 'adjudicate');
   const [reason, setReason] = useState('');
   const [selectedReport, setSelectedReport] = useState('');
   const [acceptClaim, setAcceptClaim] = useState(true);
@@ -181,10 +187,10 @@ export default function MatchWorkflowScreen() {
       <MatchScoreboard match={match} data={data} />
       <Button
         variant="outline"
-        disabled={action.busy}
+        disabled={resource.refreshing || context.refreshing}
         onPress={() => {
-          void resource.reload();
-          void context.reload();
+          void resource.reload(true);
+          void context.reload(true);
         }}
       >
         <Icon icon={RefreshIcon} />
@@ -349,7 +355,10 @@ export default function MatchWorkflowScreen() {
               </Text>
             </Button>
           ) : null}
-          {editing ? (
+          {editing &&
+          (adminDecision
+            ? view.can_manage && (open || match.status === 'finished')
+            : view.participant_id && open) ? (
             <>
               {adminDecision ? (
                 <>

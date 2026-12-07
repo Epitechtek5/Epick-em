@@ -27,6 +27,12 @@ npm audit --omit=dev --audit-level=moderate
 
 Run `node scripts/audit-security.mjs` to apply the CI audit policy to both dependency trees. `npm run build` exports JavaScript bundles; native artifacts require the platform build scripts.
 
+## Finding a match
+
+**Home** opens your current or next scheduled match in one tap. **Matches** opens the day’s agenda. Tap the month to jump to a date or select **All dates** to include unscheduled fixtures. Match cards open the score, games and activity for the selected match. **Tournaments → a tournament → Bracket** opens its elimination stages, with zoom and an accessible match list. **Profile → Account and settings** contains account and security controls.
+
+New accounts can follow a guided visit after authentication. **Profile → Help centre** reopens the searchable offline guide and offers **Replay the tour**. See the [player guide](../docs/utilisation/joueur.md) and [spectator guide](../docs/utilisation/spectateur.md) for the full navigation.
+
 ## External tournament discovery and consultation
 
 Administrators can use **Tournaments → Import external** to resolve a tournament URL or search a configured connector by name. Select 1–20 source events and a local game, review the available event metadata, then confirm the import. Existing imports are opened rather than duplicated. **External imports** lists synchronization freshness and provides manual synchronization and confirmed removal; removal also deletes the imported tournament's local predictions and Pick'em answers.
@@ -35,7 +41,7 @@ Confirmation requests `POST /external-tournaments?background=true`. The server r
 
 Imported tournaments display their original source, a safe HTTP(S) link when available, and the last successful synchronization time. Competition writes and direct editor links are blocked, including for administrators. Existing phases and bracket views remain available; **Competition** shows canonical event phases, participants/seeds, standings, scores, games, stages and characters according to observed backend capabilities. Missing values remain explicitly unavailable. Imported entrant names do not require local user accounts. Source scores are displayed separately from local scoring points.
 
-The authenticated source endpoint accepts `?details=true` to include the canonical snapshot and observed capabilities. It excludes administrative error diagnostics. The app refreshes source metadata on focus and every 30 seconds while the screen is focused; a changed synchronization timestamp refreshes the affected screen. Previously loaded data remains in memory during temporary read failures for the same account and resource, with an error notice. Authentication, authorization and resource removal failures discard affected data. This does not provide persistent offline storage or allow browsing never-loaded screens offline.
+The authenticated source endpoint accepts `?details=true` to include the canonical snapshot and observed capabilities. It excludes administrative error diagnostics. The app refreshes source metadata on focus and every 30 seconds while the screen is focused; a changed synchronization timestamp refreshes the affected screen. Previously loaded data remains in memory during temporary read failures for the same account and resource. Match details show the last update, keep the score and saved predictions visible, and disable changes until a successful read. Retry checks the connection immediately. Changes made offline are never queued. Authentication, authorization and resource removal failures discard affected data. This does not provide persistent offline storage or allow browsing never-loaded screens offline.
 
 The client calls the generic backend connector API. Provider credentials, synchronization and result recalculation stay on the server. A projected match can open its prediction panel from the imported competition.
 
@@ -43,7 +49,7 @@ The client calls the generic backend connector API. Provider credentials, synchr
 
 Open **Match predictions** on a match card or use the prediction panel in match details. Pick the duel winner or tap FFA participants in finishing order. A recorded best-of-three or best-of-five format also offers an optional exact score. The countdown displays the scheduled start. The API controls the lock, distribution and awarded points.
 
-**Tournaments → My predictions** groups saved entries by tournament and filters them by status. A tournament’s **Pick’em** displays its questions, answers and official results. **Prediction leaderboard** ranks spectators in that tournament. **Global leaderboard** combines points across tournaments. Both rankings update through the authenticated WebSocket and support focus refresh and pull-to-refresh. Imported competitions use the same spectator API.
+**Picks → Open** lists matches accepting predictions. **Picks → History** groups saved entries by tournament and filters them by status. A tournament’s **Pick’em** displays its questions, answers and official results. **Prediction leaderboard** ranks spectators in that tournament. **Global leaderboard** combines points across tournaments. Both rankings update through the authenticated WebSocket and support focus refresh and pull-to-refresh. Imported competitions use the same spectator API.
 
 ## Tournament import previews
 
@@ -63,7 +69,7 @@ Configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and 
 
 For an Android emulator with the `demo-emulator` profile or a compatible native debug build, the local Google Web OAuth client can use `http://localhost:3000/auth/google/callback`. Run the Compose web service and forward its port with `adb reverse tcp:3000 tcp:3000`. See [Google sign-in on the Android emulator](docs/development.md#google-sign-in-on-the-android-emulator).
 
-Settings contains a Security section for Google linking/unlinking, manual TOTP enrollment, disabling 2FA and replacing recovery codes. Copy the setup key into an authenticator and verify its first code before 2FA becomes active. Recovery codes are displayed once in a dedicated modal with an accessible clipboard action and are never persisted by the app. Setup keys and recovery codes are hidden on screen blur or app backgrounding. Android clipboard copies use the sensitive-content flag; users should save the codes securely and clear their clipboard afterwards.
+**Profile → Account and settings** contains a Security section for Google linking/unlinking, manual TOTP enrollment, disabling 2FA and replacing recovery codes. Copy the setup key into an authenticator and verify its first code before 2FA becomes active. Recovery codes are displayed once in a dedicated modal with an accessible clipboard action and are never persisted by the app. Setup keys and recovery codes are hidden on screen blur or app backgrounding. Android clipboard copies use the sensitive-content flag; users should save the codes securely and clear their clipboard afterwards.
 
 Security changes require a valid authenticated session and an existing second factor where enabled; there is no additional authentication-age limit. Unlinking, disabling and replacing recovery codes revoke refresh tokens on the backend and require signing in again. Google-only users must first set a password through the existing recovery flow before unlinking Google. Invalid verification codes do not trigger session refresh/replay. Expired challenges, rate limits and account conflicts use localized messages (English, French and Spanish).
 

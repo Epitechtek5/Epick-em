@@ -706,6 +706,21 @@ async fn teams_have_an_owner_member_and_unique_names_per_game() {
             .is_none()
     );
 
+    assert_eq!(
+        store
+            .list_teams_for_member(Some(alice), Some(game_id), 10, 0)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(
+        store
+            .list_teams_for_member(Some(bob), Some(game_id), 10, 0)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let listed = store.list_teams(Some(game_id), 10, 0).await.unwrap();
     assert_eq!(listed.iter().map(|t| t.id).collect::<Vec<_>>(), [team.id]);
 
@@ -851,6 +866,31 @@ async fn tournament_teams_are_independent_copies() {
             .unwrap()
             .is_none()
     );
+    let page = [copy.id, scratch.id];
+    let owned: std::collections::HashMap<_, _> = store
+        .tournament_team_roles(alice, &page)
+        .await
+        .unwrap()
+        .into_iter()
+        .collect();
+    assert_eq!(owned.get(&copy.id), Some(&TeamRole::Owner));
+    assert_eq!(owned.get(&scratch.id), Some(&TeamRole::Owner));
+    assert_eq!(
+        store.tournament_team_roles(carol, &page).await.unwrap(),
+        vec![(scratch.id, TeamRole::Member)]
+    );
+    assert_eq!(
+        store.tournament_team_roles(bob, &page).await.unwrap(),
+        vec![(copy.id, TeamRole::Member)]
+    );
+    assert!(
+        store
+            .tournament_team_roles(bob, &[scratch.id])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
     // Même joueur, autre tournoi : permis.
     let elsewhere = TournamentTeamInput {
         tournament_id: insert_tournament(game_id).await,

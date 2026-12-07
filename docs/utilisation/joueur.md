@@ -9,6 +9,22 @@
    notifications par catégorie (e-mail, push), liaison Google et **double authentification** (gardez
    les dix codes de récupération : ils ne s'affichent qu'une fois).
 
+## Se repérer sur mobile
+
+Après la création du compte et les vérifications demandées, une visite guidée propose de passer de l’accueil à la fiche d’un match. Si l’agenda est vide, la visite utilise une rencontre marquée **Exemple**. Vous pouvez passer la visite, reprendre une visite interrompue ou la rejouer depuis **Profil → Centre d’aide**. Le guide est aussi accessible depuis la connexion et le bouton **?**. Ses articles en français, anglais et espagnol se consultent hors ligne.
+
+En cas de coupure pendant la consultation d’un match, la fiche conserve son score et ses pronostics déjà affichés avec la date de dernière mise à jour. La saisie des scores, des rapports et des pronostics reprend après une lecture réussie. **Réessayer** permet de vérifier immédiatement la connexion. Il faut ensuite valider soi-même toute modification.
+
+| Onglet | Parcours |
+| --- | --- |
+| **Accueil** | Touchez la carte de votre match en cours ou à venir pour ouvrir sa fiche. L’enveloppe ouvre les invitations et les réponses. |
+| **Matchs** | Choisissez **Mes matchs** ou **Tous les matchs**. Touchez un jour, ou le mois pour ouvrir le calendrier. **Toutes les dates** inclut les rencontres sans horaire. Les filtres combinent jeu, tournoi et état. |
+| **Tournois** | Retrouvez vos tournois, les annuaires des jeux et des équipes. Dans un tournoi, **Aperçu** donne accès aux inscriptions, aux étapes et au Pick’em. **Matchs**, **Tableau** et **Classement** ouvrent les autres vues. |
+| **Pronos** | **À jouer** ouvre les rencontres dont les pronostics sont encore ouverts. **Historique** retrouve le choix enregistré et ses points. |
+| **Profil** | **Mes équipes**, **Invitations** et **Mon compte et mes réglages** donnent accès à votre équipe, à la sécurité du compte, à la langue, au thème et aux notifications. |
+
+En revenant dans un onglet, l’application réutilise les lectures récentes de votre session. Tirez la liste vers le bas pour demander les dernières données. L’indication **En direct** sur un match en cours correspond à un abonnement actif. Lorsqu’il est interrompu, la fiche indique la date de la dernière mise à jour disponible.
+
 ## Équipe
 
 Tout compte peut créer une équipe pour un jeu. Le propriétaire **invite** (personne précise ou lien) ;
@@ -24,7 +40,7 @@ délai, vous êtes noté absent.
 
 ## Jouer
 
-Sur la page du match : heure, lieu, présence et convocation. Après le match :
+Sur mobile, ouvrez la carte du match. **Score** présente les adversaires et le résultat. **Manches** donne accès aux parties d’une rencontre locale. **Suivi** donne accès au planning, aux présences, aux litiges et à l’historique selon votre rôle. Après le match :
 
 1. l'un déclare le résultat (score et statistiques, partie par partie en BO3/BO5) ;
 2. l'autre participant le **confirme** de son côté ;

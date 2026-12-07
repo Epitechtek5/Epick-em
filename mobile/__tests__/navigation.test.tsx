@@ -8,7 +8,11 @@ import {
   fireEvent,
   act,
 } from 'expo-router/testing-library';
-import { Slot, router } from 'expo-router';
+import {
+  InvitationReturnProvider,
+  useInvitationReturn,
+} from '@/features/invitations/navigation';
+import { Redirect, Slot, router } from 'expo-router';
 import {
   ThemeProvider,
   DefaultTheme,
@@ -67,6 +71,10 @@ const routes = {
       <Slot />
     </ThemeProvider>
   ),
+  '(authenticated)/(tabs)/home': () => <Text>Home content</Text>,
+  '(authenticated)/(tabs)/matches': () => <Text>Agenda content</Text>,
+  '(authenticated)/(tabs)/tournaments': () => <Text>Tournaments content</Text>,
+  '(authenticated)/(tabs)/picks': () => <Text>Predictions content</Text>,
   '(authenticated)/(tabs)/games': () => <Text>Games content</Text>,
   '(authenticated)/(tabs)/teams': () => <Text>Teams content</Text>,
   '(authenticated)/games/[id]/index': () => <Text>Game details</Text>,
@@ -113,28 +121,29 @@ it.each([DefaultTheme, DarkTheme])(
       { initialUrl: '/profile' },
     );
     expect(await screen.findByText('Profile content')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Games')).toBeOnTheScreen();
-    expect(screen.getAllByTestId('games-tab-icon')[0].props).toMatchObject({
-      vbWidth: 24,
-      vbHeight: 24,
-    });
-    expect(screen.queryByLabelText('Users')).toBeNull();
-    expect(screen.getByLabelText('Teams')).toBeOnTheScreen();
-    expect(screen.getAllByTestId('teams-tab-icon').length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('Settings')).toBeOnTheScreen();
-    expect(screen.getAllByTestId('settings-tab-icon').length).toBeGreaterThan(
-      0,
-    );
+    for (const [label, name] of [
+      ['Home', 'home'],
+      ['Matches', 'matches'],
+      ['Tournaments', 'tournaments'],
+      ['Picks', 'picks'],
+      ['Profile', 'profile'],
+    ]) {
+      expect(screen.getByLabelText(label)).toBeOnTheScreen();
+      expect(screen.getAllByTestId(name + '-tab-icon')[0].props).toMatchObject({
+        vbWidth: 24,
+        vbHeight: 24,
+      });
+    }
+    for (const label of ['Games', 'Teams', 'Users'])
+      expect(screen.queryByLabelText(label)).toBeNull();
     expect(screen.queryByTestId('users-tab-icon')).toBeNull();
     expect(screen.queryByText('⏷')).toBeNull();
-    expect(screen.getAllByTestId('settings-tab-icon')[0].props).toMatchObject({
+    expect(screen.getAllByTestId('profile-tab-icon')[0].props).toMatchObject({
       vbWidth: 24,
       vbHeight: 24,
     });
     expect(
-      screen
-        .getAllByTestId('settings-tab-icon')
-        .map((icon) => icon.props.color),
+      screen.getAllByTestId('profile-tab-icon').map((icon) => icon.props.color),
     ).toContain(colors[theme.dark ? 'dark' : 'light']['primary-foreground']);
   },
 );
@@ -235,3 +244,56 @@ it.each(['user', 'watcher'] as const)(
     }
   },
 );
+
+it('resumes a shared match after authentication and clears the pending destination on arrival', async () => {
+  session(null);
+  let snapshot = jest.mocked(useAuth)();
+  const listeners = new Set<() => void>();
+  jest.mocked(useAuth).mockImplementation(() =>
+    useSyncExternalStore(
+      (callback) => {
+        listeners.add(callback);
+        return () => {
+          listeners.delete(callback);
+        };
+      },
+      () => snapshot,
+    ),
+  );
+  function Login() {
+    const { target } = useInvitationReturn();
+    const { user: current } = useAuth();
+    return current ? (
+      <Redirect href={target ?? '/(authenticated)/(tabs)/home'} />
+    ) : (
+      <Text>Awaiting sign-in</Text>
+    );
+  }
+  function Destination() {
+    const { target } = useInvitationReturn();
+    return <Text>{target ? 'Opening fixture' : 'Requested fixture'}</Text>;
+  }
+  await renderRouter(
+    {
+      ...routes,
+      _layout: () => (
+        <InvitationReturnProvider>
+          <Slot />
+        </InvitationReturnProvider>
+      ),
+      login: Login,
+      '(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/index':
+        Destination,
+    },
+    {
+      initialUrl:
+        '/tournaments/' + user.id + '/steps/' + user.id + '/matches/' + user.id,
+    },
+  );
+  expect(await screen.findByText('Awaiting sign-in')).toBeOnTheScreen();
+  await act(async () => {
+    snapshot = { ...snapshot, user, token: 'test' };
+    listeners.forEach((callback) => callback());
+  });
+  expect(await screen.findByText('Requested fixture')).toBeOnTheScreen();
+});

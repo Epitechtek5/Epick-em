@@ -13,7 +13,7 @@ import { useAuth } from '@/features/auth/session';
 import type { Match } from '@/features/matches/types';
 import type { MatchPrediction, PickemAnswer } from '@/features/predictions/api';
 import { predictionError } from '@/features/predictions/api';
-import { ApiError } from '@/lib/api';
+import { apiRequest, ApiError } from '@/lib/api';
 import { liveUrl, useLiveUpdates } from '@/features/predictions/live';
 import i18n from '@/i18n';
 import LeaderboardScreen from '@/screens/tournaments/LeaderboardScreen';
@@ -82,7 +82,12 @@ function response(value: unknown, status = 200) {
   } as Response;
 }
 
-function mockApi(handler: (path: string, options?: RequestInit) => Response) {
+function mockApi(
+  handler: (
+    path: string,
+    options?: RequestInit,
+  ) => Response | Promise<Response>,
+) {
   globalThis.fetch = jest.fn(
     async (request: URL | RequestInfo, options?: RequestInit) => {
       const url = new URL(String(request));
@@ -600,6 +605,282 @@ it('rechecks the match deadline with the server and displays the official rankin
         i18n.t('predictions.position', { rank: 2, name: 'Solary' }),
       ),
     ).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('shares a socket between topics, skips the first acknowledgement and batches relevant match events', async () => {
+  const left = jest.fn();
+  const right = jest.fn();
+  const events = ['tournament.updated'];
+  const first = await renderHook(() =>
+    useLiveUpdates('tournament:a', events, left, 'one'),
+  );
+  const second = await renderHook(() =>
+    useLiveUpdates('tournament:a', events, right, 'two'),
+  );
+  const third = await renderHook(() =>
+    useLiveUpdates('leaderboard', events, right),
+  );
+  expect(TestSocket.opened).toHaveLength(1);
+  const socket = TestSocket.opened[0];
+  await act(async () => {
+    socket.message({ type: 'ready' });
+    socket.message({ type: 'subscribed', topic: 'tournament:a' });
+    socket.message({ type: 'subscribed', topic: 'leaderboard' });
+  });
+  expect(left).not.toHaveBeenCalled();
+  expect(right).not.toHaveBeenCalled();
+  const change = {
+    type: 'event',
+    topic: 'tournament:a',
+    event: 'tournament.updated',
+    data: { match_id: 'one' },
+  };
+  await act(async () => {
+    socket.message(change);
+    socket.message(change);
+  });
+  expect(left).toHaveBeenCalledTimes(1);
+  expect(right).not.toHaveBeenCalled();
+  await act(async () => socket.message({ type: 'resync' }));
+  expect(left).toHaveBeenCalledTimes(2);
+  expect(right).toHaveBeenCalledTimes(2);
+  await second.unmount();
+  expect(socket.close).not.toHaveBeenCalled();
+  await first.unmount();
+  expect(socket.send).toHaveBeenCalledWith(
+    JSON.stringify({ type: 'unsubscribe', topic: 'tournament:a' }),
+  );
+  await third.unmount();
+  expect(socket.close).toHaveBeenCalledTimes(1);
+});
+
+it('subscribes an agenda page to each visible tournament once and catches up only the interrupted topics', async () => {
+  const events = ['tournament.updated'];
+  const update = jest.fn();
+  const hook = await renderHook(() =>
+    useLiveUpdates(
+      ['tournament:a', 'tournament:b', 'tournament:a'],
+      events,
+      update,
+    ),
+  );
+  const socket = TestSocket.opened[0];
+  await act(async () => {
+    socket.message({ type: 'ready' });
+    socket.message({ type: 'subscribed', topic: 'tournament:a' });
+  });
+  expect(hook.result.current).toBe(false);
+  await act(async () =>
+    socket.message({ type: 'subscribed', topic: 'tournament:b' }),
+  );
+  expect(hook.result.current).toBe(true);
+  expect(socket.send).toHaveBeenCalledTimes(2);
+  expect(update).not.toHaveBeenCalled();
+  await act(async () =>
+    socket.message({
+      type: 'event',
+      topic: 'tournament:b',
+      event: 'tournament.updated',
+    }),
+  );
+  expect(update).toHaveBeenCalledTimes(1);
+  await hook.unmount();
+});
+
+it('retains the saved pick offline and never replays a pending deletion when the service recovers', async () => {
+  let reachable = true;
+  const writes = jest.fn();
+  mockApi((path, options) => {
+    if (!reachable) return response(null, 503);
+    if (path.endsWith('/predictions'))
+      return response({
+        locked: false,
+        count: 0,
+        distribution: {},
+        score_wins_required: 2,
+      });
+    if (options?.method === 'DELETE') {
+      writes();
+      return response(null, 204);
+    }
+    return response({ ...basePrediction, winner_id: 'vitality' });
+  });
+  const dialogs = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(
+    <MatchPredictionPanel
+      tournamentId="cup"
+      match={match}
+      type="duel"
+      names={names}
+    />,
+  );
+  const label = { name: 'Delete prediction' };
+  await fireEvent.press(await screen.findByRole('button', label));
+  const pending = dialogs.mock.calls[0][2]?.[1].onPress;
+  reachable = false;
+  const probe = () =>
+    apiRequest('/tournaments/cup/matches/match/predictions', {
+      headers: { Authorization: 'Bearer session-token' },
+    });
+  await act(async () => {
+    await expect(probe()).rejects.toMatchObject({ status: 503 });
+  });
+  expect(screen.getByRole('button', label)).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Team Vitality' })).toBeSelected();
+  expect(screen.getByRole('button', { name: 'Update' })).toBeDisabled();
+  await act(async () => {
+    pending?.();
+  });
+  reachable = true;
+  await act(async () => {
+    await probe();
+  });
+  expect(screen.getByRole('button', label)).toBeEnabled();
+  expect(writes).not.toHaveBeenCalled();
+});
+
+it.each(['before', 'after', 'missing'] as const)(
+  'reconciles once when the prediction event is %s the HTTP response and accepts subsequent external updates',
+  async (timing) => {
+    jest.useFakeTimers();
+    try {
+      const cup = basePrediction.tournament_id;
+      const topic = 'tournament:' + cup;
+      const reads = jest.fn();
+      let mine: MatchPrediction | null = null;
+      let commit: (() => void) | undefined;
+      mockApi((path, options) => {
+        if (options?.method === 'PUT') {
+          return new Promise<Response>((resolve) => {
+            commit = () => {
+              mine = { ...basePrediction, winner_id: 'navi' };
+              resolve(response(mine));
+            };
+          });
+        }
+        reads(path);
+        if (path.endsWith('/predictions'))
+          return response({
+            locked: false,
+            count: Number(Boolean(mine)),
+            distribution: {},
+            score_wins_required: 2,
+          });
+        return mine ? response(mine) : response({}, 404);
+      });
+      const view = await render(
+        <MatchPredictionPanel
+          tournamentId={cup}
+          match={match}
+          type="duel"
+          names={names}
+        />,
+      );
+      const socket = TestSocket.opened[0];
+      const emit = () =>
+        socket.message({
+          type: 'event',
+          topic,
+          event: 'predictions.updated',
+          data: { match_id: match.id },
+        });
+      await act(async () => socket.message({ type: 'subscribed', topic }));
+      await fireEvent.press(
+        await screen.findByRole('button', { name: 'NAVI' }),
+      );
+      reads.mockClear();
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Save prediction' }),
+      );
+      expect(commit).toBeDefined();
+      if (timing === 'before') {
+        await act(async () => {
+          emit();
+          await jest.advanceTimersByTimeAsync(0);
+        });
+        expect(reads).not.toHaveBeenCalled();
+      }
+      await act(async () => commit?.());
+      expect(screen.getByText('Prediction saved.')).toBeOnTheScreen();
+      if (timing === 'after') {
+        expect(reads).not.toHaveBeenCalled();
+        await act(async () => {
+          emit();
+          await jest.advanceTimersByTimeAsync(0);
+        });
+      }
+      await act(async () => jest.advanceTimersByTimeAsync(2000));
+      const path = '/tournaments/' + cup + '/matches/match/prediction';
+      expect(reads.mock.calls.map(([url]) => url).sort()).toEqual([
+        path,
+        path + 's',
+      ]);
+      await act(async () => {
+        emit();
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(reads).toHaveBeenCalledTimes(4);
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
+
+it('rechecks revoked access while a prediction write is still waiting for its HTTP response', async () => {
+  jest.useFakeTimers();
+  try {
+    let access = true;
+    let finish: (() => void) | undefined;
+    const reads = jest.fn();
+    mockApi((path, options) => {
+      if (options?.method === 'PUT')
+        return new Promise<Response>((resolve) => {
+          finish = () => resolve(response({}, 403));
+        });
+      reads(path);
+      if (!access) return response({}, 403);
+      if (path.endsWith('/predictions'))
+        return response({
+          locked: false,
+          count: 0,
+          distribution: {},
+          score_wins_required: 2,
+        });
+      return response({}, 404);
+    });
+    const view = await render(
+      <MatchPredictionPanel
+        tournamentId="cup"
+        match={match}
+        type="duel"
+        names={names}
+      />,
+    );
+    const socket = TestSocket.opened[0];
+    await act(async () =>
+      socket.message({ type: 'subscribed', topic: 'tournament:cup' }),
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: 'NAVI' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Save prediction' }),
+    );
+    expect(finish).toBeDefined();
+    access = false;
+    reads.mockClear();
+    await act(async () => {
+      socket.message({ type: 'resync' });
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(i18n.t('errors.forbidden'))).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'NAVI' })).toBeNull();
+    await view.unmount();
+    await act(async () => finish?.());
+    expect(reads).toHaveBeenCalledTimes(2);
   } finally {
     jest.useRealTimers();
   }
