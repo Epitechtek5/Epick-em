@@ -52,7 +52,12 @@ jest.mock('react-native-gesture-handler', () => {
 });
 jest.mock('expo-router', () => ({
   useFocusEffect: jest.requireActual('react').useEffect,
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: {
+    navigate: jest.fn(),
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+  },
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -444,4 +449,284 @@ it('uses game results for BO3 and locks the format after the first game starts',
   expect(screen.getByLabelText(/^Match format:/)).toBeDisabled();
   await view.rerender(<MatchResultsScreen />);
   expect(screen.queryByText('Save changes')).toBeNull();
+});
+
+it('validates an edited match and patches only changed slots and schedule fields', async () => {
+  auth('admin');
+  const scheduled = {
+    ...groupMatch,
+    status: 'scheduled' as const,
+    group_id: stepId,
+  };
+  const participants = [tournamentId, stepId, matchId].map((id, index) => ({
+    participant_id: id,
+    points: 0,
+    rank: index + 1,
+    status: 'in' as const,
+  }));
+  jest.mocked(useMatchContext).mockReturnValue(
+    resource({
+      ...context,
+      match: scheduled,
+      groups: [{ group_id: stepId, index: 1, participants }],
+      names: {
+        [tournamentId]: 'Falcons',
+        [stepId]: 'Foxes',
+        [matchId]: 'Wolves',
+      },
+    }),
+  );
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => scheduled,
+  } as Response);
+  await render(<MatchEditorScreen />);
+  await fireEvent.changeText(
+    screen.getByLabelText(i18n.t('matches.round')),
+    '0',
+  );
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect(
+    screen.getByText(i18n.t('matches.validation.round')),
+  ).toBeOnTheScreen();
+  expect(fetch).not.toHaveBeenCalled();
+  await fireEvent.changeText(
+    screen.getByLabelText(i18n.t('matches.round')),
+    '2',
+  );
+  await fireEvent.press(screen.getByRole('checkbox', { name: /Falcons/ }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Wolves' }));
+  await fireEvent.press(screen.getByText('Save changes'));
+  await waitFor(() => expect(router.back).toHaveBeenCalled());
+  const [url, options] = jest.mocked(fetch).mock.calls[0];
+  expect(url).toEqual(expect.stringContaining('/matches/' + matchId));
+  expect(options?.method).toBe('PATCH');
+  expect(JSON.parse(String(options?.body))).toEqual({
+    round: 2,
+    participant_ids: [stepId, matchId],
+  });
+});
+
+it('navigates match administration and requires confirmation before deleting a match', async () => {
+  auth('admin');
+  const next = { ...match, id: stepId, round: 2 };
+  const first = {
+    ...groupMatch,
+    status: 'scheduled' as const,
+    next_match_id: stepId,
+  };
+  jest
+    .mocked(useMatchContext)
+    .mockReturnValue(
+      resource({ ...context, match: first, matches: [first, next] }),
+    );
+  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.mocked(fetch).mockResolvedValue({ ok: true, status: 204 } as Response);
+  await render(<MatchDetailsScreen />);
+  await fireEvent.press(screen.getByText(i18n.t('matchWorkflow.title')));
+  expect(router.push).toHaveBeenLastCalledWith(
+    expect.objectContaining({ pathname: expect.stringMatching(/\/workflow$/) }),
+  );
+  await fireEvent.press(
+    screen.getByText(new RegExp(i18n.t('matches.next') + ' ·')),
+  );
+  expect(router.push).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      params: { tournamentId, stepId, matchId: stepId },
+    }),
+  );
+  await fireEvent.press(screen.getByText(i18n.t('matches.results')));
+  expect(router.push).toHaveBeenLastCalledWith(
+    expect.objectContaining({ pathname: expect.stringMatching(/\/results$/) }),
+  );
+  await fireEvent.press(screen.getByText(i18n.t('matches.action.ongoing')));
+  expect(dialog.mock.lastCall?.[0]).toBe(i18n.t('matches.action.ongoing'));
+  await fireEvent.press(screen.getByText(i18n.t('matches.manage') + ' +'));
+  await fireEvent.press(screen.getByText(i18n.t('matches.edit')));
+  expect(router.push).toHaveBeenLastCalledWith(
+    expect.objectContaining({ pathname: expect.stringMatching(/\/edit$/) }),
+  );
+  for (const action of ['finished', 'cancelled', 'delete']) {
+    const label = i18n.t('matches.action.' + action);
+    await fireEvent.press(screen.getByText(label));
+    expect(dialog.mock.lastCall?.[0]).toBe(label);
+    expect(fetch).not.toHaveBeenCalled();
+  }
+  await act(() =>
+    dialog.mock.lastCall?.[2]
+      ?.find((button) => button.style === 'destructive')
+      ?.onPress?.(),
+  );
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/matches/' + matchId),
+    expect.objectContaining({ method: 'DELETE' }),
+  );
+  expect(router.replace).toHaveBeenLastCalledWith(
+    expect.objectContaining({ params: { tournamentId, stepId } }),
+  );
+});
+
+it('resets filters when returning to the bracket and exposes scheduling and groups in both views', async () => {
+  auth('admin');
+  const groups = [{ group_id: stepId, index: 1, participants: [] }];
+  jest
+    .mocked(useMatchContext)
+    .mockReturnValue(resource({ ...context, groups }));
+  await render(matchesScreen());
+  for (const layout of ['graph', 'list']) {
+    await fireEvent.press(screen.getByText(i18n.t('matches.create')));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pathname: expect.stringMatching(/\/create$/),
+        params: { tournamentId, stepId },
+      }),
+    );
+    await fireEvent.press(screen.getByText(i18n.t('steps.groups')));
+    expect(router.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: { tournamentId, stepId } }),
+    );
+    if (layout === 'graph')
+      await fireEvent.press(screen.getByText(i18n.t('matches.list')));
+  }
+  await fireEvent.press(screen.getByLabelText(/^Group:/));
+  await fireEvent.press(
+    screen.getByRole('radio', { name: i18n.t('steps.group', { index: 1 }) }),
+  );
+  expect(useMatchContext).toHaveBeenLastCalledWith(stepId, undefined);
+  await fireEvent.press(screen.getByText(i18n.t('matches.bracket')));
+  expect(useMatchContext).toHaveBeenLastCalledWith(undefined, undefined);
+  expect(
+    screen.getByLabelText('Interactive tournament bracket'),
+  ).toBeOnTheScreen();
+});
+it('validates ranks and saves a participant selection with its outcome', async () => {
+  auth('admin');
+  jest.mocked(useMatchContext).mockReturnValue(
+    resource({
+      ...context,
+      match: groupMatch,
+      names: { ...context.names, [stepId]: 'Foxes' },
+    }),
+  );
+  jest.mocked(useGameResource).mockReturnValue({
+    ...resource(),
+    data: {
+      stats: [
+        { id: 'kills', key: 'kills', name: 'Kills', type: 'flat' },
+        {
+          id: 'map',
+          key: 'map',
+          name: 'Map',
+          type: 'select',
+          options: [{ key: 'ice', label: 'Ice' }],
+        },
+      ],
+      rules: [{ stat_id: 'map' }],
+      rosters: { [stepId]: null },
+    },
+  });
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => groupMatch,
+  } as Response);
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<MatchResultsScreen />);
+  await fireEvent.press(screen.getByText('Foxes'));
+  await fireEvent.press(screen.getByLabelText(/^Foxes · Map:/));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Ice' }));
+  await fireEvent.changeText(
+    screen.getByLabelText('Foxes · ' + i18n.t('matches.rank')),
+    '3',
+  );
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect(screen.getByText(i18n.t('matches.invalidRank'))).toBeOnTheScreen();
+  expect(fetch).not.toHaveBeenCalled();
+  await fireEvent.changeText(
+    screen.getByLabelText('Foxes · ' + i18n.t('matches.rank')),
+    '1',
+  );
+  await fireEvent.press(
+    screen.getByLabelText(
+      i18n.t('matches.outcomeLabel') + ': ' + i18n.t('matches.unset'),
+    ),
+  );
+  await fireEvent.press(
+    screen.getByRole('radio', { name: i18n.t('matches.outcome.win') }),
+  );
+  await fireEvent.press(screen.getByText('Save changes'));
+  await waitFor(() => expect(router.back).toHaveBeenCalled());
+  expect(
+    JSON.parse(String(jest.mocked(fetch).mock.calls[0][1]?.body)).results,
+  ).toEqual([
+    {
+      participant_id: stepId,
+      rank: 1,
+      result: 'win',
+      stats: { kills: 0, map: 'ice' },
+    },
+  ]);
+});
+
+it('displays the winner and map of a completed game and starts the next game of its series', async () => {
+  auth('admin');
+  const participants = groupMatch.participants.map((p, index) => ({
+    ...p,
+    result: index === 0 ? ('win' as const) : ('loss' as const),
+  }));
+  const completed = {
+    id: stepId,
+    match_id: matchId,
+    number: 1,
+    status: 'finished' as const,
+    attributes: { map: 'ice' },
+    participants,
+    started_at: null,
+    ended_at: null,
+    created_at: '',
+    updated_at: '',
+  };
+  const series = { ...groupMatch, best_of: 3 as const, games: [completed] };
+  jest.mocked(useMatchContext).mockReturnValue(
+    resource({
+      ...context,
+      match: series,
+      statDefinitions: [
+        {
+          id: 'map',
+          key: 'map',
+          type: 'select',
+          name: 'Map',
+          scope: 'match',
+          options: [{ key: 'ice', label: 'Ice Arena' }],
+        },
+      ],
+    }),
+  );
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    status: 201,
+    json: async () => ({ ...completed, number: 2, status: 'ongoing' }),
+  } as Response);
+  await render(<MatchDetailsScreen />);
+  expect(screen.getByText('Map · Ice Arena')).toBeOnTheScreen();
+  expect(
+    screen.getByText(i18n.t('matchGames.wonBy', { name: 'Falcons' })),
+  ).toBeOnTheScreen();
+  await fireEvent.press(
+    screen.getByText(i18n.t('matchGames.start', { number: 2 })),
+  );
+  await waitFor(() =>
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: { tournamentId, stepId, matchId, number: 2 },
+      }),
+    ),
+  );
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/games'),
+    expect.objectContaining({ method: 'POST' }),
+  );
 });

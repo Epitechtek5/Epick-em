@@ -1356,17 +1356,6 @@ async fn finish_match_in(
         .execute(&mut **tx)
         .await?;
     }
-    for (participant_id, points) in finish.step_points {
-        sqlx::query(
-            "UPDATE step_participant SET points = $3::float8::numeric \
-                 WHERE step_id = $1 AND participant_id = $2",
-        )
-        .bind(step_id)
-        .bind(participant_id)
-        .bind(points)
-        .execute(&mut **tx)
-        .await?;
-    }
     let row = sqlx::query_as::<_, MatchRow>(&format!(
         "UPDATE match SET status = 'finished', started_at = COALESCE(started_at, now()), \
                  ended_at = now(), updated_at = now() WHERE id = $1 RETURNING {}",
@@ -1374,6 +1363,19 @@ async fn finish_match_in(
     ))
     .bind(finish.match_id)
     .fetch_one(&mut **tx)
+    .await?;
+    sqlx::query(
+        "UPDATE step_participant sp SET points = COALESCE(( \
+             SELECT SUM(mp.points) FROM match_participant mp \
+             JOIN match m ON m.id = mp.match_id \
+             WHERE m.step_id = sp.step_id AND m.status = 'finished' \
+               AND mp.participant_id = sp.participant_id), 0) \
+         WHERE sp.step_id = $1 AND sp.participant_id IN \
+             (SELECT participant_id FROM match_participant WHERE match_id = $2)",
+    )
+    .bind(step_id)
+    .bind(finish.match_id)
+    .execute(&mut **tx)
     .await?;
     Ok(Some(match_from(row)?))
 }
@@ -4451,6 +4453,9 @@ impl AuthStore for PgStore {
 
     async fn finish_match(&self, finish: MatchFinish) -> Result<Option<Match>, StoreError> {
         let mut tx = self.pool.begin().await?;
+        // Les fins de match d'une même étape passent l'une après l'autre (verrou de l'étape,
+        // pris avant celui du match) : chacune voit les précédentes et le total de l'étape,
+        // recalculé dans `finish_match_in`, n'en perd aucune.
         lock_match_step(&mut tx, finish.match_id).await?;
         let document = sqlx::query_scalar::<_, serde_json::Value>(
             "SELECT document FROM match_workflow WHERE match_id = $1",

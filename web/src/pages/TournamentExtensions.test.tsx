@@ -331,6 +331,23 @@ describe('Organisation du tournoi', () => {
 })
 
 describe('Doublons et modèles', () => {
+  it('removes only the selected template once the administrator confirms', async () => {
+    signInAs('admin')
+    const template = { ...CONFIGURED, name: 'Modèle été', is_template: true }
+    const { state, fetchMock } = server({ templates: [template], access: GLOBAL_ADMIN })
+    const user = userEvent.setup()
+    renderApp('/tournament-templates')
+    const open = await screen.findByRole('button', { name: 'Supprimer le modèle Modèle été' })
+    await user.click(open)
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annuler' }))
+    expect(state.templates).toEqual([template])
+    await user.click(open)
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    expect(await screen.findByText('Le modèle Modèle été a été supprimé.')).toBeVisible()
+    expect(calls(fetchMock, 'DELETE', `/tournament-templates/${template.id}`)).toHaveLength(1)
+    expect(state.templates).toEqual([])
+  })
+
   it('un administrateur global duplique le tournoi', async () => {
     signInAs('admin')
     const { fetchMock } = server({ access: GLOBAL_ADMIN })

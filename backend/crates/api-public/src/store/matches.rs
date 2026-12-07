@@ -137,16 +137,15 @@ pub struct Placement {
 
 /// Clôture d'un match, en une seule opération : les résultats de chaque participant, le
 /// participants placés dans les matchs suivants (`placements`), les matchs annulés par la
-/// progression (manche de « reset » inutile) et le total de points de chaque participant dans
-/// l'étape. Quand la série se joue en parties, `game` est la dernière partie, terminée dans la
-/// même opération.
+/// progression (manche de « reset » inutile). Le store recalcule dans la même transaction le
+/// total de points de chaque participant dans l'étape. Quand la série se joue en parties, `game`
+/// est la dernière partie, terminée dans la même opération.
 #[derive(Debug, Clone)]
 pub struct MatchFinish {
     pub match_id: Uuid,
     pub scores: Vec<MatchScore>,
     pub placements: Vec<Placement>,
     pub cancel: Vec<Uuid>,
-    pub step_points: Vec<(Uuid, f64)>,
     pub game: Option<GameFinish>,
 }
 

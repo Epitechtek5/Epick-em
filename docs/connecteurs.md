@@ -316,6 +316,9 @@ chaque fois, il est rattrapé au passage suivant. Le tournoi reste en lecture se
 - La limite de requêtes est tenue par processus et par jeton : api-public et api-internal ont
   chacun leur seau.
 
-### Atomic projection
+### Projection atomique
 
-The projector prepares serialized cache records without writing. Redis commits these records, the source snapshot, cursor and result events in one Lua operation that verifies the lease before releasing it. A stale execution cannot write either the snapshot or the visible tournament model. The in-memory implementation holds its synchronization mutex through the corresponding cache writes.
+Le projecteur prépare les enregistrements du cache sans écrire. Redis valide ces enregistrements,
+l'instantané, le curseur et les événements de résultat en une seule opération Lua, qui vérifie le bail
+avant de le libérer. Une exécution périmée n'écrit donc ni l'instantané ni le tournoi visible. En mémoire,
+le mutex de synchronisation couvre les écritures correspondantes.

@@ -2085,7 +2085,6 @@ async fn steps_export_and_reimport_into_another_tournament() {
             ],
             placements: Vec::new(),
             cancel: Vec::new(),
-            step_points: vec![(players[0], 2.5), (players[1], 1.0)],
             game: None,
         })
         .await
@@ -2608,7 +2607,6 @@ async fn matches_are_stored_scored_and_finished_atomically() {
                 slot: None,
             }],
             cancel: Vec::new(),
-            step_points: vec![(players[0], 4.5), (players[1], 1.5)],
             game: None,
         })
         .await
@@ -2641,7 +2639,6 @@ async fn matches_are_stored_scored_and_finished_atomically() {
                 scores: vec![],
                 placements: Vec::new(),
                 cancel: Vec::new(),
-                step_points: vec![],
                 game: None,
             })
             .await
@@ -3066,7 +3063,6 @@ async fn generated_matches_persist_their_links_and_are_generated_once() {
                 },
             ],
             cancel: vec![created[1].id],
-            step_points: vec![(players[0], 3.0)],
             game: None,
         })
         .await
@@ -3418,7 +3414,6 @@ async fn match_games_are_stored_finished_and_aggregated_atomically() {
             scores: totals.clone(),
             placements: Vec::new(),
             cancel: Vec::new(),
-            step_points: vec![(players[0], 9.0), (players[1], 3.0)],
             game: Some(GameFinish {
                 game_id: second.id,
                 scores: totals.clone(),
@@ -4678,6 +4673,25 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
         .unwrap()
         .status = MatchStatus::Finished;
     next.members[0].rank = Some(1);
+    let corrected_game = api_public::store::MatchGame {
+        id: Uuid::new_v4(),
+        match_id: found.id,
+        number: 1,
+        status: MatchStatus::Finished,
+        attributes: serde_json::json!({"map":"final"}),
+        started_at: None,
+        ended_at: Some(found.created_at.clone()),
+        created_at: found.created_at.clone(),
+        updated_at: found.updated_at.clone(),
+        participants: vec![api_public::store::MatchGameParticipant {
+            participant_id: participant.id,
+            stats: serde_json::json!({"kills":3}),
+            points: 3.0,
+            rank: Some(1),
+            result: Some(MatchResult::Win),
+        }],
+    };
+    next.games.push(corrected_game.clone());
     let mut audit = workflow.clone();
     audit.revision += 1;
     audit.history.push(MatchAuditEntry {
@@ -4712,6 +4726,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
     );
     assert_eq!(store.match_workflow(found.id).await.unwrap(), audit);
     let latest = store.competition_snapshot(tournament.id).await.unwrap();
+    assert_eq!(latest.games, [corrected_game]);
     store
         .commit_competition_resolution(
             tournament.id,
@@ -5460,4 +5475,513 @@ async fn totp_steps_recovery_codes_and_challenges_are_single_use() {
     let status = store.security_status(id).await.unwrap();
     assert!(!status.totp_enabled);
     assert_eq!(status.recovery_codes_remaining, 0);
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL (DATABASE_URL)"]
+async fn private_tournament_guests_and_referees_keep_independent_access() {
+    let store = store().await;
+    let owner = user(&store, "organizer").await;
+    let guest = user(&store, "guest").await;
+    let tid = registration_tournament(&store, 4).await;
+    let invitation = store
+        .add_invitation(tid, guest, owner)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(invitation.invited_by, Some(owner));
+    assert_eq!(
+        store.add_invitation(tid, guest, owner).await.unwrap(),
+        Some(invitation.clone())
+    );
+    assert_eq!(
+        store.list_tournament_invitations(tid).await.unwrap(),
+        [invitation]
+    );
+    assert!(store.has_invitation(tid, guest).await.unwrap());
+    assert!(
+        store
+            .add_invitation(tid, Uuid::new_v4(), owner)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let assignment = store
+        .assign_tournament_role(tid, guest, TournamentRole::Referee, owner)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        store.find_tournament_role(tid, guest).await.unwrap(),
+        Some(TournamentRole::Referee)
+    );
+    assert_eq!(
+        store.list_tournament_roles(tid).await.unwrap(),
+        [assignment]
+    );
+    assert!(store.remove_invitation(tid, guest).await.unwrap());
+    assert!(!store.has_invitation(tid, guest).await.unwrap());
+    assert!(!store.remove_invitation(tid, guest).await.unwrap());
+    assert!(
+        store
+            .revoke_tournament_role(tid, guest, owner)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .revoke_tournament_role(tid, guest, owner)
+            .await
+            .unwrap()
+    );
+    assert!(store.list_tournament_roles(tid).await.unwrap().is_empty());
+    let audit = store.list_role_audit(tid).await.unwrap();
+    assert_eq!(
+        audit.iter().map(|event| event.action).collect::<Vec<_>>(),
+        [RoleAuditAction::Assign, RoleAuditAction::Revoke]
+    );
+    assert!(
+        audit
+            .iter()
+            .all(|event| event.target_user_id == Some(guest) && event.actor_id == Some(owner))
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL (DATABASE_URL)"]
+async fn tournament_team_invitations_recheck_owner_and_registration_at_acceptance() {
+    let store = store().await;
+    let owner = user(&store, "captain").await;
+    let member = user(&store, "teammate").await;
+    let reserve = user(&store, "reserve").await;
+    let mut input = tournament_input(game(&store).await);
+    input.participant_type = ParticipantType::Team;
+    input.settings = TournamentSettings::team(3);
+    let tid = store.create_tournament(input).await.unwrap().id;
+    let team = store
+        .create_tournament_team(TournamentTeamInput {
+            tournament_id: tid,
+            team_id: None,
+            name: unique("squad"),
+            tag: None,
+            picture_url: None,
+            owner_id: owner,
+            members: vec![(owner, TeamRole::Owner)],
+        })
+        .await
+        .unwrap();
+    for (inviter, recipient, permitted) in [
+        (member, reserve, false),
+        (owner, member, true),
+        (owner, reserve, false),
+    ] {
+        let mut input = invitation_input(
+            InvitationType::TournamentTeam,
+            team.id,
+            inviter,
+            Some(recipient),
+        );
+        input.role = Some(TeamRole::Member);
+        let invitation = store.create_invitation(input).await.unwrap();
+        if inviter == owner && recipient == reserve {
+            store
+                .set_tournament_status(tid, TournamentStatus::Ongoing)
+                .await
+                .unwrap();
+        }
+        let response = store
+            .respond_invitation(invitation.id, recipient, InvitationAction::Accept)
+            .await;
+        if permitted {
+            assert_eq!(
+                response.unwrap().unwrap().status,
+                InvitationStatus::Accepted
+            );
+        } else {
+            assert!(
+                matches!(response, Err(StoreError::InvitationUnavailable)),
+                "{response:?}"
+            );
+            assert_eq!(
+                store
+                    .list_invitation_events(invitation.id)
+                    .await
+                    .unwrap()
+                    .len(),
+                1
+            );
+            store
+                .respond_invitation(invitation.id, inviter, InvitationAction::Revoke)
+                .await
+                .unwrap()
+                .unwrap();
+        }
+    }
+    let members = store
+        .list_tournament_team_members(team.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(members.len(), 2);
+    assert!(
+        members
+            .iter()
+            .any(|m| m.user_id == member && m.role == TeamRole::Member)
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL (DATABASE_URL)"]
+async fn approved_registrations_wait_for_a_seat_and_check_in_settles_once() {
+    use api_public::store::RegistrationPolicy;
+    let store = store().await;
+    let mut input = tournament_input(game(&store).await);
+    input.max_participants = 1;
+    input.settings.waiting_list_enabled = true;
+    input.settings.registration_policy = RegistrationPolicy::ApprovalRequired;
+    let tid = store.create_tournament(input).await.unwrap().id;
+    let mut players = vec![];
+    for _ in 0..3 {
+        let p = store
+            .add_participant(ParticipantInput {
+                tournament_id: tid,
+                user_id: Some(user(&store, "applicant").await),
+                tournament_team_id: None,
+                responses: no_responses(),
+            })
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(p.status, ParticipantStatus::Pending);
+        players.push(p.id);
+    }
+    assert_eq!(
+        store
+            .approve_participant(players[0])
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        ParticipantStatus::Registered
+    );
+    assert!(matches!(
+        store.reject_participant(players[0]).await,
+        Err(StoreError::ParticipantState)
+    ));
+    assert_eq!(
+        store
+            .approve_participant(players[1])
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        ParticipantStatus::Waitlisted
+    );
+    assert_eq!(
+        store
+            .reject_participant(players[2])
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        ParticipantStatus::Rejected
+    );
+    assert!(matches!(
+        store.approve_participant(players[2]).await,
+        Err(StoreError::ParticipantState)
+    ));
+    let settlement = store.settle_check_in(tid).await.unwrap().unwrap();
+    assert_eq!(settlement.absent[0].id, players[0]);
+    assert_eq!(settlement.promoted[0].id, players[1]);
+    assert!(store.settle_check_in(tid).await.unwrap().is_none());
+    assert!(
+        store
+            .approve_participant(Uuid::new_v4())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        store
+            .reject_participant(Uuid::new_v4())
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+async fn check_imported_schedule(store: &dyn AuthStore) {
+    use api_public::store::{MatchEvidence, MatchImport, MatchSchedule, WorkflowCommit};
+    let actor = store
+        .create_user(&unique("referee"), None, "hash")
+        .await
+        .unwrap()
+        .id;
+    let game = store
+        .create_game(GameInput {
+            name: unique("league"),
+            description: String::new(),
+            images: vec![],
+        })
+        .await
+        .unwrap();
+    let tid = store
+        .create_tournament(tournament_input(game.id))
+        .await
+        .unwrap()
+        .id;
+    let step = store
+        .create_step(StepInput {
+            tournament_id: tid,
+            definition: step_definition(1, 1, 2, 1),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let schedule = MatchSchedule {
+        venue: Some("Arena".into()),
+        station: Some("Court 1".into()),
+        duration_minutes: Some(30),
+        ..Default::default()
+    };
+    let semifinal = MatchImport {
+        schedule: Some(schedule.clone()),
+        group_id: None,
+        round: Some(1),
+        bracket: None,
+        next: Some(1),
+        next_slot: Some(1),
+        loser_next: None,
+        loser_next_slot: None,
+        number: Some(1),
+        best_of: 1,
+        scheduled_at: None,
+        started_at: None,
+        ended_at: None,
+        status: MatchStatus::Scheduled,
+        participants: vec![],
+        games: vec![],
+    };
+    let final_match = MatchImport {
+        round: Some(2),
+        next: None,
+        next_slot: None,
+        ..semifinal.clone()
+    };
+    assert!(
+        store
+            .replace_step_matches(step.id, game.id, vec![semifinal, final_match])
+            .await
+            .unwrap()
+    );
+    let mut matches = store.list_matches(step.id, None, None).await.unwrap();
+    matches.sort_by_key(|m| m.round);
+    assert_eq!(matches[0].next_match_id, Some(matches[1].id));
+    let mut updates = Vec::new();
+    for found in &matches {
+        let workflow = store.match_workflow(found.id).await.unwrap();
+        assert_eq!(workflow.schedule, schedule);
+        let mut next = workflow.clone();
+        next.revision += 1;
+        next.schedule.station = Some("Court 2".into());
+        updates.push(WorkflowCommit {
+            match_id: found.id,
+            expected_revision: workflow.revision,
+            expected_updated_at: found.updated_at.clone(),
+            workflow: next,
+            finish: None,
+            games: None,
+            archive_games: None,
+        });
+    }
+    let mut invalid = updates.clone();
+    invalid[1].expected_revision += 1;
+    assert!(matches!(
+        store.commit_schedule_batch(invalid).await,
+        Err(StoreError::MatchState)
+    ));
+    for found in &matches {
+        assert_eq!(
+            store.match_workflow(found.id).await.unwrap().schedule,
+            schedule
+        );
+    }
+    store.commit_schedule_batch(updates.clone()).await.unwrap();
+    for update in &updates {
+        assert_eq!(
+            store.match_workflow(update.match_id).await.unwrap(),
+            update.workflow
+        );
+    }
+    assert!(matches!(
+        store.commit_schedule_batch(updates).await,
+        Err(StoreError::MatchState)
+    ));
+
+    let evidence = MatchEvidence {
+        id: Uuid::new_v4(),
+        match_id: matches[0].id,
+        actor_id: actor,
+        filename: "scores.pdf".into(),
+        media_type: "application/pdf".into(),
+        bytes: b"%PDF-1.4 score sheet".to_vec(),
+        created_at: matches[0].created_at.clone(),
+    };
+    assert!(store.match_evidence(evidence.id).await.unwrap().is_none());
+    store.insert_match_evidence(evidence.clone()).await.unwrap();
+    store.insert_match_evidence(evidence.clone()).await.unwrap();
+    let corrected = MatchEvidence {
+        bytes: b"%PDF-1.4 revised score sheet".to_vec(),
+        ..evidence.clone()
+    };
+    assert!(matches!(
+        store.insert_match_evidence(corrected).await,
+        Err(StoreError::MatchState)
+    ));
+    let stored = store.match_evidence(evidence.id).await.unwrap().unwrap();
+    assert_eq!(stored.bytes, evidence.bytes);
+    assert_eq!(stored.actor_id, actor);
+    assert_eq!(stored.match_id, matches[0].id);
+}
+
+#[tokio::test]
+async fn memory_persists_imported_brackets_atomic_schedule_changes_and_evidence() {
+    check_imported_schedule(&api_public::store::MemoryStore::new()).await;
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL (DATABASE_URL)"]
+async fn postgres_persists_imported_brackets_atomic_schedule_changes_and_evidence() {
+    check_imported_schedule(&store().await).await;
+}
+
+#[tokio::test]
+#[ignore = "requires migrated PostgreSQL (DATABASE_URL)"]
+async fn imported_tournament_indexes_remain_consistent_across_feed_updates() {
+    use api_public::store::{
+        ProjectedEntry, ProjectedGroup, ProjectedMatch, ProjectedMember, ProjectedParticipant,
+        ProjectedStep, Projection,
+    };
+    let store = store().await;
+    let tid = registration_tournament(&store, 2).await;
+    let participant = ProjectedParticipant {
+        external_id: "athlete".into(),
+        display_name: "Competitor".into(),
+        status: ParticipantStatus::Registered,
+    };
+    let member = ProjectedMember {
+        participant: "athlete".into(),
+        points: 4.0,
+        final_rank: Some(1),
+        status: StepParticipantStatus::Qualified,
+    };
+    let entry = ProjectedEntry {
+        participant: "athlete".into(),
+        stats: serde_json::json!({}),
+        points: 4.0,
+        rank: Some(1),
+        result: Some(MatchResult::Win),
+    };
+    let found = ProjectedMatch {
+        external_id: "qualifier".into(),
+        round: Some(1),
+        bracket: None,
+        status: MatchStatus::Finished,
+        started_at: None,
+        ended_at: None,
+        entries: vec![
+            entry.clone(),
+            ProjectedEntry {
+                participant: "removed".into(),
+                ..entry
+            },
+        ],
+    };
+    let group = ProjectedGroup {
+        external_id: "A".into(),
+        members: vec![
+            member.clone(),
+            ProjectedMember {
+                participant: "removed".into(),
+                ..member.clone()
+            },
+        ],
+        matches: vec![found.clone()],
+    };
+    let group_b = ProjectedGroup {
+        external_id: "B".into(),
+        members: vec![member],
+        matches: vec![found],
+    };
+    let mut feed = Projection {
+        status: TournamentStatus::Ongoing,
+        participants: vec![participant.clone(), participant],
+        steps: vec![ProjectedStep {
+            external_id: "qualifying".into(),
+            definition: step_definition(1, 2, 2, 1),
+            status: StepStatus::Ongoing,
+            groups: vec![group, group_b],
+        }],
+    };
+    assert!(
+        !store
+            .project_external(Uuid::new_v4(), feed.clone())
+            .await
+            .unwrap()
+    );
+    assert!(store.project_external(tid, feed.clone()).await.unwrap());
+    let imports = store.imports();
+    let first = imports.tournament(tid).await.unwrap();
+    assert_eq!(first.participants.len(), 1);
+    let entrant = &first.participants[0];
+    assert_eq!(
+        store
+            .find_participant(entrant.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .display_name
+            .as_deref(),
+        Some("Competitor")
+    );
+    let step = first.steps[0].id;
+    let groups = store.list_step_groups(step).await.unwrap();
+    assert_eq!(groups.len(), 2);
+    assert_eq!(store.list_step_participants(step).await.unwrap().len(), 1);
+    assert_eq!(store.list_matches(step, None, None).await.unwrap().len(), 1);
+    assert_eq!(
+        store
+            .list_step_match_participants(step)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        store.participant_points(tid).await.unwrap()[&entrant.id],
+        4.0
+    );
+
+    feed.participants.truncate(1);
+    feed.participants[0].display_name = "Renamed competitor".into();
+    feed.status = TournamentStatus::Finished;
+    assert!(store.project_external(tid, feed).await.unwrap());
+    let updated = imports.owner(entrant.id).await.unwrap();
+    assert_eq!(updated.participants[0].id, entrant.id);
+    assert_eq!(updated.participants[0].registered_at, entrant.registered_at);
+    assert_eq!(updated.matches[0].id, first.matches[0].id);
+    assert_eq!(updated.matches[0].created_at, first.matches[0].created_at);
+    assert_eq!(
+        updated.participants[0].display_name.as_deref(),
+        Some("Renamed competitor")
+    );
+    assert_eq!(
+        imports.summary(tid).await.unwrap().status,
+        TournamentStatus::Finished
+    );
+    imports.forget(tid).await;
+    assert!(imports.owner(entrant.id).await.is_none());
+    imports.save(&updated).await.unwrap();
+    assert_eq!(imports.owner(updated.matches[0].id).await, Some(updated));
 }

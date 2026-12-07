@@ -88,8 +88,9 @@ async fn run() -> Result<(), Box<dyn Error>> {
     api_public::invitations::spawn_expiry_task(state.clone());
     let server = HttpServer::new(move || app(state.clone())).bind(format!("0.0.0.0:{port}"))?;
     println!(
-        "api-public (domain {}) en écoute sur :{port}",
-        domain::VERSION
+        "api-public (domain {}) en écoute sur :{}",
+        domain::VERSION,
+        server.addrs()[0].port()
     );
     server.run().await?;
     Ok(())

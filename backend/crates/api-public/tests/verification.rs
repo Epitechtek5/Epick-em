@@ -561,3 +561,77 @@ async fn failed_delivery_keeps_registration_unverified_and_retry_safe() {
         "email_unverified"
     );
 }
+
+#[actix_web::test]
+async fn verification_limits_are_shared_by_enrollment_and_resend_but_scoped_to_the_peer() {
+    let store = Arc::new(MemoryStore::new());
+    let app = common::app_with_mailer(store, Arc::new(MemoryMailer::new())).await;
+    let email = json!({"email":"missing@example.test"});
+    let enrollment =
+        json!({"username":"missing","password":"test-password","email":"missing@example.test"});
+    let first = "192.0.2.1:8080".parse().unwrap();
+    let second = "192.0.2.2:8080".parse().unwrap();
+    for _ in 0..30 {
+        let req = test::TestRequest::post()
+            .uri("/resend-verification-email")
+            .peer_addr(first)
+            .set_json(&email);
+        assert_eq!(common::call(&app, req).await.0, StatusCode::NO_CONTENT);
+    }
+    let req = test::TestRequest::post()
+        .uri("/resend-verification-email")
+        .peer_addr(first)
+        .set_json(&email);
+    assert_eq!(common::call(&app, req).await.0, StatusCode::NO_CONTENT);
+    let req = test::TestRequest::post()
+        .uri("/enroll-email")
+        .peer_addr(first)
+        .set_json(&enrollment);
+    let (status, error) = common::call(&app, req).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(error["error"], "verification_limited");
+    let req = test::TestRequest::post()
+        .uri("/enroll-email")
+        .peer_addr(second)
+        .set_json(&enrollment);
+    assert_eq!(common::call(&app, req).await.0, StatusCode::UNAUTHORIZED);
+}
+
+#[actix_web::test]
+async fn legacy_enrollment_refuses_an_existing_address_and_invalid_inputs() {
+    let store = Arc::new(MemoryStore::new());
+    let app = common::app_with_mailer(store.clone(), Arc::new(MemoryMailer::new())).await;
+    let password = "Password123!";
+    common::register(&app, "owner", password).await;
+    let user = store.find_user_by_username("owner").await.unwrap().unwrap();
+    let existing = user.email.unwrap();
+    let legacy = store
+        .create_user("legacy", None, &user.password_hash)
+        .await
+        .unwrap();
+    let body = json!({"email":existing, "username":"legacy", "password":password});
+    let (status, error) = post(&app, "/enroll-email", body.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["error"], "email_taken");
+    let mut invalid = body;
+    invalid["email"] = json!("invalid");
+    assert_eq!(
+        post(&app, "/enroll-email", invalid.clone()).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    invalid["email"] = json!("valid@example.test");
+    invalid["password"] = json!("x".repeat(1024));
+    assert_eq!(
+        post(&app, "/enroll-email", invalid).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert!(
+        store
+            .find_user_by_id(legacy.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .email
+            .is_none()
+    );
+}

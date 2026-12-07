@@ -35,7 +35,7 @@ export default defineConfig({
       exclude: ['**/*.{test,spec}.*', '**/*.d.ts', 'src/test/**'],
       reporter: ['text-summary', 'lcov', 'json-summary'],
       reportOnFailure: true,
-      thresholds: { lines: 90 },
+      thresholds: { lines: 95 },
     },
     // Les tests d'écran (user-event) dépassent parfois 5 s quand tous les fichiers tournent en
     // parallèle sur une machine chargée ; la marge évite les faux échecs sans masquer un blocage.

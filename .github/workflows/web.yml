@@ -19,7 +19,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - name: Test web line coverage (90% minimum)
+      - name: Test web line coverage (95% minimum)
         id: coverage
         run: npm run test:coverage
       - name: Upload web line coverage

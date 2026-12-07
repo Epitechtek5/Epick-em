@@ -5,8 +5,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { router } from 'expo-router';
-import { Alert, Text } from 'react-native';
+import { router, usePathname } from 'expo-router';
+import { Alert, Linking, Text } from 'react-native';
 import ExternalImportsScreen from '@/screens/tournaments/ExternalImportsScreen';
 import { useAuth } from '../src/features/auth/session';
 import { useGameResource } from '../src/features/games/use-game-resource';
@@ -34,7 +34,7 @@ jest.mock('expo-router', () => ({
     jest.requireActual('react').useEffect(effect, [effect]);
   },
   useLocalSearchParams: () => ({ tournamentId: 'tournament' }),
-  usePathname: () => '/tournaments/tournament/external',
+  usePathname: jest.fn(() => '/tournaments/tournament/external'),
   router: { push: jest.fn(), replace: jest.fn() },
 }));
 jest.mock('../src/components/teams/game-filter-select', () => ({
@@ -374,4 +374,164 @@ it('lets administrators resynchronize a stale import, open its tournament, and c
   } finally {
     alert.mockRestore();
   }
+});
+
+it('recovers connector discovery, switches providers and reviews selected search results', async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    ...useAuth(),
+    refreshUser: jest.fn().mockResolvedValue(undefined),
+  });
+  jest
+    .mocked(useGameResource)
+    .mockImplementation(
+      jest.requireActual('../src/features/games/use-game-resource')
+        .useGameResource,
+    );
+  const capabilities = { search: true, url_resolution: true };
+  api.connectors
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([])
+    .mockResolvedValue([
+      { id: 'one', display_name: 'Provider one', capabilities },
+      { id: 'two', display_name: 'Provider two', capabilities },
+    ]);
+  api.search
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([
+      { ...source.snapshot, starts_at: 1730000000, url: source.url },
+    ]);
+  api.resolve.mockResolvedValue({
+    tournament: source.snapshot,
+    events: source.snapshot!.events,
+    already_imported: null,
+  });
+  await render(<ImportScreen />);
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  expect(
+    await screen.findByText(i18n.t('external.noConnectors')),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('common.retry')));
+  await fireEvent.changeText(
+    await screen.findByLabelText(i18n.t('external.name')),
+    'Cup',
+  );
+  await fireEvent.press(screen.getByText(i18n.t('external.search')));
+  expect(
+    await screen.findByText(i18n.t('external.noResults')),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Provider two'));
+  expect(screen.queryByText(i18n.t('external.noResults'))).toBeNull();
+  await fireEvent.press(screen.getByText(i18n.t('external.search')));
+  expect(api.search).toHaveBeenLastCalledWith('two', 'Cup');
+  await fireEvent.press(await screen.findByText(i18n.t('external.select')));
+  await fireEvent.press(await screen.findByText(i18n.t('external.select')));
+  await fireEvent.press(screen.getByText(i18n.t('external.selected')));
+  expect(screen.getByText(i18n.t('external.review'))).toBeDisabled();
+  await fireEvent.press(screen.getByText(i18n.t('external.select')));
+  await fireEvent.press(screen.getByText('Choose game'));
+  await fireEvent.press(screen.getByText(i18n.t('external.review')));
+  api.import.mockResolvedValueOnce({ tournament_id: null });
+  await fireEvent.press(screen.getByText(i18n.t('external.confirm')));
+  expect(await screen.findByText(i18n.t('external.invalid'))).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('common.back')));
+  expect(screen.getByText(i18n.t('external.selected'))).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('external.newSearch')));
+  expect(screen.getByLabelText(i18n.t('external.name'))).toBeOnTheScreen();
+});
+
+it('recovers an unavailable source, refreshes the snapshot and routes to its competition', async () => {
+  const path = jest.mocked(usePathname);
+  path.mockReturnValue('/tournaments/tournament');
+  const open = jest
+    .spyOn(Linking, 'openURL')
+    .mockRejectedValueOnce(new Error('no handler'));
+  try {
+    api.source.mockRejectedValueOnce(new Error('offline'));
+    api.sync
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(source);
+    const Reader = withTournamentSource(() => (
+      <Text>Competition snapshot</Text>
+    ));
+    await render(<Reader />);
+    await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+    await fireEvent.press(await screen.findByText(i18n.t('external.sync')));
+    expect(await screen.findByText(/Previously loaded data/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(i18n.t('common.retry')));
+    await fireEvent.press(screen.getByText(i18n.t('external.sync')));
+    await waitFor(() => expect(api.source).toHaveBeenCalledTimes(4));
+    await fireEvent.press(
+      screen.getByText(i18n.t('external.openSource', { source: 'Example' })),
+    );
+    expect(open).toHaveBeenCalledWith(source.url);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      new RegExp(i18n.t('external.linkError')),
+    );
+    await fireEvent.press(screen.getByText(i18n.t('external.competition')));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: { tournamentId: 'tournament' } }),
+    );
+  } finally {
+    open.mockRestore();
+    path.mockReturnValue('/tournaments/tournament/external');
+  }
+});
+
+it('switches external events and opens their stage and match routes', async () => {
+  const snapshot = source.snapshot!;
+  const singles = snapshot.events[0];
+  const doubles = {
+    ...singles,
+    name: 'Doubles',
+    external_id: 'doubles',
+    phases: [
+      {
+        external_id: 'p',
+        name: 'Pools',
+        format: 'pool',
+        groups: [{ external_id: 'g', label: 'Group A' }],
+      },
+    ],
+    standings: [
+      { entrant_id: 'b', placement: 2 },
+      { entrant_id: 'a', placement: 1 },
+    ],
+  };
+  await render(
+    <TournamentSourceContext.Provider
+      value={{
+        ...source,
+        snapshot: { ...snapshot, events: [singles, doubles] },
+        match_routes: {
+          doubles: { match: { step_id: 'stage-id', match_id: 'local-match' } },
+        },
+      }}
+    >
+      <CompetitionScreen />
+    </TournamentSourceContext.Provider>,
+  );
+  await fireEvent.press(screen.getByText('Doubles'));
+  expect(screen.getByText('Pools')).toBeOnTheScreen();
+  expect(screen.getByText(/Group A/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('external.brackets')));
+  expect(router.push).toHaveBeenLastCalledWith(
+    expect.objectContaining({ pathname: expect.stringMatching(/\/steps$/) }),
+  );
+  await fireEvent.press(screen.getByText('Standings'));
+  expect(
+    screen.getAllByText(/^#[12]$/).map((item) => item.props.children),
+  ).toEqual(['#1', '#2']);
+  await fireEvent.press(screen.getByText('Matches'));
+  await fireEvent.press(
+    screen.getByText(i18n.t('predictions.matchPredictions')),
+  );
+  expect(router.push).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      params: {
+        tournamentId: 'tournament',
+        stepId: 'stage-id',
+        matchId: 'local-match',
+      },
+    }),
+  );
 });

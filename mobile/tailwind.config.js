@@ -61,6 +61,13 @@ module.exports = {
   theme: {
     extend: {
       colors,
+      // Text color only: the brand purple is unreadable on dark surfaces.
+      textColor: {
+        primary: {
+          DEFAULT: color('primary-text'),
+          foreground: color('primary-foreground'),
+        },
+      },
       borderRadius: {
         lg: 7.2,
         md: 5.2,

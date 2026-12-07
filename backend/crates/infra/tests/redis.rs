@@ -27,3 +27,20 @@ async fn redis_set_get_delete() {
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert_eq!(cache.get(&key).await.unwrap(), None);
 }
+
+#[tokio::test]
+#[ignore = "requires Redis"]
+async fn taking_a_cached_value_concurrently_returns_it_only_once() {
+    let cache = RedisCache::connect(&std::env::var("REDIS_URL").unwrap())
+        .await
+        .unwrap();
+    let key = format!("infra-test:take:{}", uuid::Uuid::new_v4());
+    cache
+        .set(&key, b"single-use".to_vec(), Ttl::from_secs(60))
+        .await
+        .unwrap();
+    let (a, b) = tokio::join!(cache.take(&key), cache.take(&key));
+    let found: Vec<_> = [a.unwrap(), b.unwrap()].into_iter().flatten().collect();
+    assert_eq!(found, [b"single-use".to_vec()]);
+    assert!(cache.get(&key).await.unwrap().is_none());
+}

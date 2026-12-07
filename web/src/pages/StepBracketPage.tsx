@@ -143,7 +143,7 @@ export default function StepBracketPage() {
             <StepPredictionsProvider tournamentId={tournamentId} matchType={data.step.match_type} onTournamentUpdate={refresh}>
               {elimination ? (
                 <>
-                  <div role="group" aria-label={t('matches.viewLabel')} className="inline-flex w-fit rounded-lg bg-muted p-1">
+                  <div role="group" aria-label={t('matches.viewLabel')} className="inline-flex w-fit max-w-full flex-wrap rounded-lg bg-muted p-1">
                     {(
                       [
                         ['graph', HierarchyIcon, 'matches.viewGraph'],

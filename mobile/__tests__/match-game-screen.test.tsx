@@ -179,3 +179,78 @@ it('keeps edits when saving fails and offers retry for load failures', async () 
   await fireEvent.press(screen.getByText(i18n.t('common.retry')));
   expect(reload).toHaveBeenCalled();
 });
+
+it('saves team member statistics and selected map after correcting an incomplete ranking', async () => {
+  const third = { ...game.participants[0], participant_id: 'third' };
+  const ffa = { ...game, participants: [...game.participants, third] };
+  const rosterId = 'player';
+  jest.mocked(useGameResource).mockReturnValue(
+    resource({
+      game: ffa,
+      config: {
+        ...config,
+        rosters: {
+          ...config.rosters,
+          [alice]: [{ id: rosterId, name: 'Rookie' }],
+          third: null,
+        },
+      },
+    }),
+  );
+  api.saveGameResults.mockResolvedValue(ffa);
+  await render(<MatchGameScreen />);
+  await fireEvent.press(screen.getByLabelText(/^Map:/));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Ascent' }));
+  await fireEvent.changeText(
+    screen.getByLabelText('Rookie · Eliminations'),
+    '4',
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText('Alice · ' + i18n.t('matches.rank')),
+    '1',
+  );
+  await fireEvent.press(screen.getByText('Save results'));
+  expect(
+    screen.getByText(i18n.t('matchGames.incompleteRanks')),
+  ).toBeOnTheScreen();
+  expect(api.saveGameResults).not.toHaveBeenCalled();
+  await fireEvent.changeText(
+    screen.getByLabelText('Alice · ' + i18n.t('matches.rank')),
+    '',
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Bob' }));
+  await fireEvent.press(screen.getByLabelText(/^Champion:/));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Jett' }));
+  await fireEvent.press(screen.getByText('Save results'));
+  expect(api.saveGameResults).toHaveBeenCalledWith(
+    matchId,
+    1,
+    expect.objectContaining({
+      attributes: { map: 'ascent' },
+      results: expect.arrayContaining([
+        expect.objectContaining({
+          participant_id: alice,
+          stats: { total: {}, players: { [rosterId]: { kills: 4 } } },
+        }),
+        expect.objectContaining({
+          participant_id: bob,
+          stats: { character: 'jett' },
+        }),
+      ]),
+    }),
+  );
+});
+it('returns from a game only after the administrator confirms deletion', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  api.removeGame.mockResolvedValue(undefined);
+  await render(<MatchGameScreen />);
+  await fireEvent.press(screen.getByText('Delete this game'));
+  expect(api.removeGame).not.toHaveBeenCalled();
+  await act(() =>
+    alert.mock.lastCall?.[2]
+      ?.find((button) => button.style === 'destructive')
+      ?.onPress?.(),
+  );
+  expect(api.removeGame).toHaveBeenCalledWith(matchId, 1);
+  expect(router.back).toHaveBeenCalled();
+});

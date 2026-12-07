@@ -85,8 +85,12 @@ moteur : ils ignorent les préférences et ne peuvent pas être désactivés.
 | `match.started` | matches | participants du match | statut du match → `ongoing` | `kind:<match>` |
 | `match.finished` | matches | participants du match | statut du match → `finished` | `kind:<match>` |
 
-Les catégories `predictions`, `pickem`, `rankings` et `account` n'ont pas encore d'événement : elles
-sont réservées aux futures fonctions et déjà réglables.
+Autres événements du catalogue (`BUILTIN` et invitations, dans `notifications.rs`) : `match.called`,
+`match.rescheduled`, `match.attendance`, `match.result_submitted`, `match.confirmation_requested`,
+`match.confirmed`, `match.disputed`, `match.resolved`, `match.corrected`, `invitation.created`,
+`invitation.accepted`, `invitation.declined`, `invitation.revoked`, `invitation.expired`.
+
+Les catégories sans événement ci-dessus sont réservées aux futures fonctions et déjà réglables.
 
 Variables des textes : `tournament_id`, `tournament_name` (tournois, matchs), `team_id`,
 `team_name` (équipes), `step_id`, `match_id` (matchs).

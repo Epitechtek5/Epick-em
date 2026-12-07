@@ -74,8 +74,9 @@ async fn run() -> Result<(), Box<dyn Error>> {
 
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
     println!(
-        "api-internal (domain {}) en écoute sur :{port}",
-        domain::VERSION
+        "api-internal (domain {}) en écoute sur :{}",
+        domain::VERSION,
+        listener.local_addr()?.port()
     );
 
     loop {

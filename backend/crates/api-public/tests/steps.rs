@@ -133,9 +133,19 @@ async fn create_step(app: &app_type!(), s: &Setup, tid: &str, body: Value) -> St
 /// Un tournoi de 8 joueurs inscrits en deux étapes : deux groupes de 4 dont 2 passent, puis une
 /// finale de 4 dont 1 gagne.
 async fn running(app: &app_type!(), s: &Setup) -> (String, String, String) {
+    running_with_final_seeding(app, s, "random").await
+}
+
+async fn running_with_final_seeding(
+    app: &app_type!(),
+    s: &Setup,
+    seeding: &str,
+) -> (String, String, String) {
     let tid = tournament(app, s, 8).await;
     let first = create_step(app, s, &tid, step_body(1, 2, 4, 2)).await;
-    let last = create_step(app, s, &tid, step_body(2, 1, 4, 1)).await;
+    let mut final_step = step_body(2, 1, 4, 1);
+    final_step["rules"] = json!({ "seeding": seeding });
+    let last = create_step(app, s, &tid, final_step).await;
     assert_eq!(
         set_status(app, s, &tid, "registration").await,
         StatusCode::OK
@@ -1074,4 +1084,79 @@ async fn invalid_files_with_nested_data_are_refused_in_both_formats() {
     }
     assert_eq!(export_file(&app, &s.admin, "json").await, as_json);
     assert_eq!(export_file(&app, &s.admin, "csv").await, as_csv);
+}
+
+#[actix_web::test]
+async fn the_manual_final_only_accepts_the_qualified_players_in_the_supplied_order() {
+    let (app, s) = setup().await;
+    let (tid, first, last) = running_with_final_seeding(&app, &s, "manual").await;
+    let steps = format!("/tournaments/{tid}/steps");
+    let start = format!("{steps}/{last}/start");
+    let (status, _) = post(&app, &start, &s.admin, json!({})).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let (status, _) = post(&app, &format!("{steps}/{first}/start"), &s.admin, json!({})).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, closed) = post(&app, &format!("{steps}/{first}/close"), &s.admin, json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{closed}");
+    assert!(closed["next_step"].is_null());
+    let (_, ranking) = get(&app, &format!("{steps}/{first}/ranking"), &s.admin).await;
+    let mut qualified = Vec::new();
+    let mut eliminated = Vec::new();
+    for group in ranking.as_array().unwrap() {
+        for player in group["participants"].as_array().unwrap() {
+            if player["status"] == "qualified" {
+                qualified.push(player["participant_id"].clone());
+            } else {
+                eliminated.push(player["participant_id"].clone());
+            }
+        }
+    }
+    assert_eq!(qualified.len(), 4);
+    let (status, error) = post(&app, &start, &s.admin, json!({ "seed_order": eliminated })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(error["errors"]["seed_order"].is_string(), "{error}");
+    qualified.reverse();
+    let (status, result) = post(&app, &start, &s.admin, json!({ "seed_order": qualified })).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let (_, ranking) = get(&app, &format!("{steps}/{last}/ranking"), &s.admin).await;
+    let mut finalists = ranking[0]["participants"].as_array().unwrap().clone();
+    finalists.sort_by_key(|player| player["seed"].as_i64().unwrap());
+    assert_eq!(
+        finalists
+            .iter()
+            .map(|p| p["participant_id"].clone())
+            .collect::<Vec<_>>(),
+        qualified,
+    );
+}
+
+#[actix_web::test]
+async fn invalid_capacity_round_overrides_and_scoring_are_rejected_before_creation() {
+    let (app, s) = setup().await;
+    let tid = tournament(&app, &s, 8).await;
+    let steps = format!("/tournaments/{tid}/steps");
+    for (field, patch) in [
+        (
+            "group_size",
+            json!({ "group_count": 1000, "group_size": 11 }),
+        ),
+        (
+            "rules",
+            json!({ "match_type": "duel", "rules": { "best_of_by_round": { "0": 3 } } }),
+        ),
+        (
+            "rules",
+            json!({ "rules": { "scoring": { "placement": [1_000_000_001.0] } } }),
+        ),
+    ] {
+        let mut body = step_body(1, 1, 8, 1);
+        for (key, value) in patch.as_object().unwrap() {
+            body[key] = value.clone();
+        }
+        let (status, error) = post(&app, &steps, &s.admin, body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"][field].is_string(), "{error}");
+    }
+    let (_, existing) = get(&app, &steps, &s.admin).await;
+    assert_eq!(existing, json!([]));
 }

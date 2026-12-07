@@ -3,13 +3,21 @@ import {
   press,
   setupTournamentScreen,
 } from './fixtures/tournament-screen';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../src/features/auth/session';
 import * as teams from '../src/features/teams/api';
 import * as api from '../src/features/tournaments/api';
 import type { TournamentParticipant } from '../src/features/tournaments/types';
+import { useTournamentAccess } from '@/features/tournaments/use-tournament-access';
 import { getUser } from '../src/features/users/api';
 import { ApiError } from '../src/lib/api';
 import i18n from '../src/i18n';
@@ -287,4 +295,66 @@ it('links the owner to tournament sections and requires confirmation for lifecyc
   expect(router.replace).toHaveBeenCalledWith(
     '/(authenticated)/(tabs)/tournaments',
   );
+});
+
+it.each([
+  ['owner', true, true],
+  ['admin', true, true],
+  ['referee', false, true],
+  ['visitor', false, false],
+] as const)(
+  'grants the proper tournament permissions for %s',
+  async (role, canManage, canReferee) => {
+    jest.mocked(useAuth).mockReturnValue(session);
+    jest.mocked(api.listTournamentRoles).mockResolvedValue({
+      owner_id: role === 'owner' ? id : 'owner',
+      roles:
+        role === 'admin' || role === 'referee'
+          ? [{ user_id: id, role, granted_at: '', granted_by: null }]
+          : [],
+    });
+    const { result } = await renderHook(() => useTournamentAccess(id));
+    await waitFor(() =>
+      expect(api.listTournamentRoles).toHaveBeenCalledWith(session.token, id),
+    );
+    expect(result.current).toEqual({
+      role: role === 'visitor' ? null : role,
+      canManage,
+      canReferee,
+    });
+  },
+);
+it('pages through a solo roster after retrying an outage even when optional team and user profiles are unavailable', async () => {
+  jest.mocked(useAuth).mockReturnValue(session);
+  const roster = Array.from({ length: 21 }, (_, n) => ({
+    ...participant,
+    id: 'p' + n,
+    user_id: 'user' + n,
+    display_name: n === 1 ? undefined : 'Entrant ' + (n + 1),
+    tournament_team_id: n === 1 ? 'unknown-team' : null,
+  }));
+  jest.mocked(api.getTournament).mockRejectedValueOnce(new Error('offline'));
+  jest.mocked(api.listParticipants).mockResolvedValue(roster);
+  jest.mocked(api.listTournamentRoles).mockRejectedValue(new Error('no roles'));
+  jest
+    .mocked(teams.listTournamentTeams)
+    .mockResolvedValue([team, { ...team, id: 'other' }]);
+  jest
+    .mocked(teams.getTournamentTeam)
+    .mockRejectedValue(new Error('unavailable'));
+  jest
+    .mocked(teams.listTournamentTeamMembers)
+    .mockImplementation(async (_token, teamId) => {
+      if (teamId === 'other') throw new Error('unavailable');
+      return [{ user_id: 'other-user', role: 'owner' }];
+    });
+  jest.mocked(getUser).mockRejectedValue(new Error('unavailable'));
+  await render(<TournamentParticipantsScreen />);
+  await press(i18n.t('common.retry'));
+  expect(await screen.findByText('Entrant 1')).toBeOnTheScreen();
+  expect(screen.queryByText('Entrant 21')).toBeNull();
+  await press(i18n.t('users.next'));
+  expect(await screen.findByText('Entrant 21')).toBeOnTheScreen();
+  await press(i18n.t('users.previous'));
+  expect(await screen.findByText('Entrant 1')).toBeOnTheScreen();
 });

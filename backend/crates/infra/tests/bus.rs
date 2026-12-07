@@ -50,7 +50,22 @@ async fn stream_delivers_once_per_group_and_keeps_unacked() {
     let other = b.read(10, Duration::from_millis(100)).await.unwrap();
     assert_eq!(other.len(), 1);
     assert_eq!(other[0].event.as_ref(), Some(&second));
-    a.ack(&[read[0].id.clone()]).await.unwrap();
+    // Age just this pending entry so another worker can exercise crash recovery immediately.
+    redis::cmd("XCLAIM")
+        .arg(&stream)
+        .arg("g")
+        .arg("a")
+        .arg(0)
+        .arg(&read[0].id)
+        .arg("IDLE")
+        .arg(61_000)
+        .arg("JUSTID")
+        .query_async::<Vec<String>>(&mut cache.connection())
+        .await
+        .unwrap();
+    let reclaimed = b.read(1, Duration::from_millis(100)).await.unwrap();
+    assert_eq!(reclaimed, read);
+    b.ack(&[reclaimed[0].id.clone()]).await.unwrap();
     b.ack(&[other[0].id.clone()]).await.unwrap();
     // Rien de neuf : la lecture bloque puis rend la main, vide.
     assert!(

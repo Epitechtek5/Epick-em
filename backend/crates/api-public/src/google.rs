@@ -209,6 +209,8 @@ pub fn verify_id_token(
 /// Accès HTTP réel à Google.
 struct GoogleHttp {
     client: reqwest::Client,
+    token_endpoint: String,
+    jwks_uri: String,
     client_id: String,
     client_secret: String,
     keys: Mutex<Option<(JwkSet, Instant)>>,
@@ -221,6 +223,8 @@ impl GoogleHttp {
                 .timeout(HTTP_TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
+            token_endpoint: TOKEN_ENDPOINT.into(),
+            jwks_uri: JWKS_URI.into(),
             client_id: config.client_id.clone(),
             client_secret: config.client_secret.clone(),
             keys: Mutex::new(None),
@@ -243,7 +247,7 @@ impl OidcProvider for GoogleHttp {
     ) -> Result<String, OidcError> {
         let response = self
             .client
-            .post(TOKEN_ENDPOINT)
+            .post(&self.token_endpoint)
             .form(&[
                 ("grant_type", "authorization_code"),
                 ("code", code),
@@ -277,7 +281,7 @@ impl OidcProvider for GoogleHttp {
         }
         let keys = self
             .client
-            .get(JWKS_URI)
+            .get(&self.jwks_uri)
             .send()
             .await
             .and_then(reqwest::Response::error_for_status)
@@ -293,6 +297,129 @@ impl OidcProvider for GoogleHttp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn provider(server: &actix_test::TestServer) -> GoogleHttp {
+        let config = GoogleConfig {
+            client_id: "test-client".into(),
+            client_secret: "test-secret".into(),
+            redirect_uri: "http://localhost:3000/auth/google/callback".into(),
+            web_redirect_uri: None,
+        };
+        GoogleHttp {
+            token_endpoint: server.url("/token"),
+            jwks_uri: server.url("/certs"),
+            ..GoogleHttp::new(&config).unwrap()
+        }
+    }
+
+    #[actix_web::test]
+    async fn token_exchange_binds_the_original_redirect_and_verifier_and_handles_refusals() {
+        use actix_web::{App, HttpResponse, web};
+        use std::collections::HashMap;
+
+        let server = actix_test::start(|| {
+            App::new().route(
+                "/token",
+                web::post().to(|form: web::Form<HashMap<String, String>>| async move {
+                    assert_eq!(form["client_id"], "test-client");
+                    assert_eq!(form["client_secret"], "test-secret");
+                    assert_eq!(form["code_verifier"], "test-verifier");
+                    assert_eq!(form["grant_type"], "authorization_code");
+                    assert_eq!(
+                        form["redirect_uri"],
+                        "http://localhost:3000/auth/google/callback"
+                    );
+                    match form["code"].as_str() {
+                        "valid" => {
+                            HttpResponse::Ok().json(serde_json::json!({"id_token": "signed-token"}))
+                        }
+                        "missing" => HttpResponse::Ok().json(serde_json::json!({})),
+                        "malformed" => HttpResponse::Ok().body("invalid JSON"),
+                        _ => HttpResponse::BadRequest().body("private response from provider"),
+                    }
+                }),
+            )
+        });
+        let provider = provider(&server);
+        let exchange = |code| {
+            provider.exchange_code(
+                code,
+                "test-verifier",
+                "http://localhost:3000/auth/google/callback",
+            )
+        };
+        assert_eq!(exchange("valid").await.unwrap(), "signed-token");
+        assert!(
+            exchange("missing")
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("id_token")
+        );
+        assert!(matches!(
+            exchange("malformed").await,
+            Err(OidcError::Provider(_))
+        ));
+        let error = exchange("expired").await.unwrap_err().to_string();
+        assert!(error.contains("400"));
+        assert!(!error.contains("private response"));
+    }
+
+    #[actix_web::test]
+    async fn cached_keys_survive_an_unsuccessful_rotation_and_refresh_on_request() {
+        use actix_web::{App, HttpResponse, web};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let calls = web::Data::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let server = actix_test::start(move || {
+            App::new().app_data(counter.clone()).route(
+                "/certs",
+                web::get().to(|calls: web::Data<AtomicUsize>| async move {
+                    let attempt = calls.fetch_add(1, Ordering::SeqCst);
+                    if attempt == 1 {
+                        return HttpResponse::ServiceUnavailable().finish();
+                    }
+                    HttpResponse::Ok().json(serde_json::json!({"keys": [{
+                        "kid": format!("key-{attempt}"), "kty": "RSA", "n": "AQAB", "e": "AQAB"
+                    }]}))
+                }),
+            )
+        });
+        let provider = provider(&server);
+        assert!(
+            provider
+                .signing_keys(false)
+                .await
+                .unwrap()
+                .find("key-0")
+                .is_some()
+        );
+        assert!(
+            provider
+                .signing_keys(false)
+                .await
+                .unwrap()
+                .find("key-0")
+                .is_some()
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(matches!(
+            provider.signing_keys(true).await,
+            Err(OidcError::Provider(_))
+        ));
+        assert!(
+            provider
+                .signing_keys(false)
+                .await
+                .unwrap()
+                .find("key-0")
+                .is_some()
+        );
+        let keys = provider.signing_keys(true).await.unwrap();
+        assert!(keys.find("key-2").is_some() && keys.find("key-0").is_none());
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+    }
 
     /// Exemple de l'annexe B de la RFC 7636.
     #[test]

@@ -647,6 +647,7 @@ async fn custom_registration_fields_are_validated_and_stored() {
         json!({ "responses": { "ingame": "Faker", "stream": "yes" } }),
         json!({ "responses": { "ingame": "Faker", "inconnu": 1 } }),
         json!({ "responses": ["x"] }),
+        json!({ "responses": { "ingame": "x".repeat(501) } }),
     ] {
         let (status, error) = register(&app, &tid, &s.alice, bad.clone()).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
@@ -2166,4 +2167,221 @@ async fn the_caller_access_is_exposed_per_tournament() {
     .await;
     let (status, _) = get(&app, &format!("/tournaments/{hidden}/access"), &s.bob).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[actix_web::test]
+async fn draft_settings_can_be_changed_and_cleared_without_losing_other_fields() {
+    let (app, s) = setup().await;
+    let (status, created) = post(
+        &app,
+        "/tournaments",
+        &s.admin,
+        body(
+            &s,
+            json!({
+                "participant_type": "team", "team_size": 2, "rules": "Keep these rules"
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let path = format!("/tournaments/{}", id(&created));
+    let fields =
+        json!([{"key":"club","label":"Club","field_type":"text","required":false,"options":[]}]);
+    let (status, updated) = patch(&app, &path, &s.admin, json!({
+        "location":"  Lyon  ", "mode":"hybrid", "team_max_substitutes":2, "registration_fields":fields,
+        "check_in_open_at":"2026-11-14T16:00:00Z", "check_in_close_at":"2026-11-14T17:00:00Z"
+    })).await;
+    assert_eq!(status, StatusCode::OK, "{updated}");
+    let (status, stored) = get(&app, &path, &s.admin).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stored["mode"], "hybrid");
+    assert_eq!(stored["location"], "Lyon");
+    assert_eq!(stored["team_max_substitutes"], 2);
+    assert_eq!(stored["registration_fields"], fields);
+    assert_eq!(stored["check_in_open_at"], "2026-11-14T16:00:00.000000Z");
+    assert_eq!(stored["check_in_close_at"], "2026-11-14T17:00:00.000000Z");
+    let (status, cleared) = patch(
+        &app,
+        &path,
+        &s.admin,
+        json!({
+            "location":null, "team_max_substitutes":null,"registration_fields":[],
+            "check_in_open_at":null,"check_in_close_at":null
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    for key in [
+        "location",
+        "team_max_substitutes",
+        "check_in_open_at",
+        "check_in_close_at",
+    ] {
+        assert_eq!(cleared[key], Value::Null);
+    }
+    assert_eq!(cleared["registration_fields"], json!([]));
+    assert_eq!(cleared["rules"], "Keep these rules");
+    assert_eq!(cleared["team_min_starters"], 2);
+}
+
+#[actix_web::test]
+async fn invalid_settings_report_actionable_fields_without_changing_the_tournament() {
+    let (app, s) = setup().await;
+    let oversized: Vec<Value> = (0..31)
+        .map(|n| json!({"key":format!("field_{n}"),"label":"Club","field_type":"text"}))
+        .collect();
+    let cases = [
+        (json!({"location":"x".repeat(256)}), "location"),
+        (
+            json!({"check_in_open_at":"invalid-date","check_in_close_at":"2026-11-14T17:00:00Z"}),
+            "check_in_open_at",
+        ),
+        (
+            json!({"registration_fields":oversized}),
+            "registration_fields",
+        ),
+        (
+            json!({"registration_fields":[{"key":"club","label":"x".repeat(101),"field_type":"text"}]}),
+            "registration_fields",
+        ),
+    ];
+    let (status, created) = post(&app, "/tournaments", &s.admin, body(&s, json!({}))).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let path = format!("/tournaments/{}", id(&created));
+    for (input, field) in cases {
+        let (status, error) = patch(&app, &path, &s.admin, input).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"][field].is_string(), "{error}");
+    }
+    let (_, stored) = get(&app, &path, &s.admin).await;
+    assert_eq!(stored, created);
+}
+
+#[actix_web::test]
+async fn tournament_administrators_list_and_revoke_private_invitations() {
+    let (app, s) = setup().await;
+    let tid = open(&app, &s, json!({"visibility":"invitation_only"})).await;
+    let (status, _) = put(
+        &app,
+        &format!("/tournaments/{tid}/roles/{}", s.alice.id),
+        &s.admin,
+        json!({"role":"admin"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, rights) = get(&app, &format!("/tournaments/{tid}/access"), &s.alice).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(rights["role"], "admin");
+    assert_eq!(rights["can_manage"], true);
+    let list = format!("/tournaments/{tid}/invitations");
+    let invite = format!("{list}/{}", s.bob.id);
+    let (status, error) = put(
+        &app,
+        &format!("{list}/{}", Uuid::new_v4()),
+        &s.alice,
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert!(error["errors"]["user_id"].is_string());
+    let (status, invitation) = put(&app, &invite, &s.alice, json!({})).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, items) = get(&app, &list, &s.alice).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(items, json!([invitation]));
+    assert_eq!(
+        delete(&app, &invite, &s.alice).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(get(&app, &list, &s.alice).await.1, json!([]));
+    assert_eq!(
+        get(&app, &format!("/tournaments/{tid}"), &s.bob).await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[actix_web::test]
+async fn private_tournament_visibility_follows_current_roster_membership() {
+    let (app, s) = setup().await;
+    let tid = open(
+        &app,
+        &s,
+        json!({"participant_type":"team","team_size":1,"team_max_substitutes":2}),
+    )
+    .await;
+    let path = format!("/tournaments/{tid}");
+    let (status, roster) = post(
+        &app,
+        &format!("{path}/teams"),
+        &s.alice,
+        json!({"name":"Blue"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let members = format!("/tournament-teams/{}/members", id(&roster));
+    let (status, member) = post(
+        &app,
+        &members,
+        &s.admin,
+        json!({"user_id":s.bob.id,"role":"substitute"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{member}");
+    let (status, p) = register(
+        &app,
+        &tid,
+        &s.alice,
+        json!({"tournament_team_id":id(&roster)}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{p}");
+    let (status, error) = patch(&app, &path, &s.admin, json!({"team_max_substitutes":0})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    let (status, private) = patch(
+        &app,
+        &path,
+        &s.admin,
+        json!({"visibility":"invitation_only"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{private}");
+    assert_eq!(get(&app, &path, &s.bob).await.0, StatusCode::OK);
+    assert_eq!(get(&app, &path, &s.carol).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        delete(&app, &format!("{members}/{}", s.bob.id), &s.alice)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(get(&app, &path, &s.bob).await.0, StatusCode::NOT_FOUND);
+}
+
+#[actix_web::test]
+async fn registration_capacity_cannot_be_reduced_below_the_occupied_seats() {
+    let (app, s) = setup().await;
+    let tid = open(&app, &s, json!({})).await;
+    let path = format!("/tournaments/{tid}");
+    for player in [&s.alice, &s.bob] {
+        assert_eq!(
+            register(&app, &tid, player, json!({})).await.0,
+            StatusCode::CREATED
+        );
+    }
+    let (status, error) = patch(&app, &path, &s.admin, json!({"max_participants":1})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert!(error["errors"]["max_participants"].is_string());
+    let (status, closed) = patch(
+        &app,
+        &path,
+        &s.admin,
+        json!({"registration_close_at":"2020-01-01T00:00:00Z"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{closed}");
+    let (status, error) = register(&app, &tid, &s.carol, json!({})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{error}");
+    assert_eq!(error["error"], "registration_closed");
+    let (_, participants) = get(&app, &format!("{path}/participants"), &s.admin).await;
+    assert_eq!(participants.as_array().unwrap().len(), 2);
 }

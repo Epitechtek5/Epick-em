@@ -1143,3 +1143,107 @@ async fn invalid_team_files_are_refused_in_both_formats() {
     let (_, after) = export(&app, "/teams/export?format=json", &s.admin).await;
     assert_eq!(after, before);
 }
+
+#[actix_web::test]
+async fn tournament_team_member_updates_validate_the_account_and_protect_the_owner() {
+    let (app, s) = setup().await;
+    let (status, team) = register(
+        &app,
+        &s.alice.token,
+        &s.tournament,
+        json!({
+            "name":"New roster","picture_url":"   https://example.test/team.png  "
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{team}");
+    assert_eq!(team["picture_url"], "https://example.test/team.png");
+    let path = format!("/tournament-teams/{}", id(&team));
+    let members = format!("{path}/members");
+    let (status, error) = send(
+        &app,
+        TestRequest::post(),
+        &members,
+        &s.admin,
+        Some(json!({"user_id":Uuid::new_v4(),"role":"member"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert!(error["errors"]["user_id"].is_string());
+    let (status, error) = send(
+        &app,
+        TestRequest::patch(),
+        &format!("{members}/{}", s.alice.id),
+        &s.alice.token,
+        Some(json!({"role":"substitute"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    let (status, error) = send(
+        &app,
+        TestRequest::patch(),
+        &path,
+        &s.alice.token,
+        Some(json!({"name":"  "})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert!(error["errors"]["name"].is_string());
+    let (_, roster) = send(&app, TestRequest::get(), &members, &s.alice.token, None).await;
+    assert_eq!(roster.as_array().unwrap().len(), 1);
+    assert_eq!(roster[0]["user_id"], s.alice.id);
+    assert_eq!(roster[0]["role"], "owner");
+}
+
+#[actix_web::test]
+async fn tournament_exports_restore_linked_teams_and_preserve_the_roster_on_rejected_imports() {
+    let (app, s) = setup().await;
+    let global = create_team(&app, &s, &s.alice.token, "Blue").await;
+    add_member(&app, &s.admin, id(&global), &s.bob.id, "substitute").await;
+    let (status, roster) = register(
+        &app,
+        &s.alice.token,
+        &s.tournament,
+        json!({"team_id":id(&global)}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{roster}");
+    let (status, file) = export(&app, "/tournaments/export", &s.admin).await;
+    assert_eq!(status, StatusCode::OK);
+    let initial: Value = serde_json::from_str(&file).unwrap();
+    let team = &initial["tournaments"][0]["teams"][0];
+    assert_eq!(team["origin"], "Blue");
+    assert_eq!(team["tag"], "KC");
+    assert_eq!(team["picture_url"], "https://img.example/kc.png");
+    assert_eq!(team["members"].as_array().unwrap().len(), 2);
+    for invalid in [
+        json!({"origin":7}),
+        json!({"name":" "}),
+        json!({"picture_url":"not-an-http-url"}),
+    ] {
+        let mut bad = initial.clone();
+        let target = bad["tournaments"][0]["teams"][0].as_object_mut().unwrap();
+        for (key, value) in invalid.as_object().unwrap() {
+            target.insert(key.clone(), value.clone());
+        }
+        let (status, error) =
+            send_raw(&app, "/tournaments/import", &s.admin, &bad.to_string()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"]["file"].is_string(), "{error}");
+    }
+    let (_, unchanged) = export(&app, "/tournaments/export", &s.admin).await;
+    assert_eq!(serde_json::from_str::<Value>(&unchanged).unwrap(), initial);
+    let (status, _) = send(
+        &app,
+        TestRequest::delete(),
+        &format!("/tournament-teams/{}", id(&roster)),
+        &s.alice.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, report) = send_raw(&app, "/tournaments/import", &s.admin, &file).await;
+    assert_eq!(status, StatusCode::OK, "{report}");
+    let (_, restored) = export(&app, "/tournaments/export", &s.admin).await;
+    assert_eq!(serde_json::from_str::<Value>(&restored).unwrap(), initial);
+}

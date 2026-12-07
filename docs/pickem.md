@@ -25,8 +25,10 @@ reconstruction de Redis.
 `resolve_tournament` relit l'état (matchs et participants de chaque étape, inscrits et rangs
 finaux des étapes, points du tournoi), recalcule l'issue et les points de **chaque** pronostic
 et de **chaque** réponse, puis n'écrit que ce qui change. C'est ce qui la rend idempotente
-(ADR-002, règle 2) et qui reprend toute correction de résultat au passage suivant, sans
-an explicit event. The worker revisits all tournaments with predictions or questions, least recently resolved first, including completed tournaments. `settled` describes current results and never excludes later corrections.
+(ADR-002, règle 2) et qui reprend toute correction de résultat au passage suivant, sans événement
+explicite. api-internal repasse sur tous les tournois qui ont des pronostics ou des questions, terminés
+compris, en commençant par le moins récemment résolu. `settled` décrit les résultats actuels et n'exclut
+jamais une correction ultérieure.
 
 ## Ajouter un modèle de question
 
@@ -50,22 +52,22 @@ an explicit event. The worker revisits all tournaments with predictions or quest
 8. **Tests :** un cas dans `tests/predictions.rs` (création refusée quand le modèle n'est pas
    résoluble, réponse, résolution, classement).
 
-## Limites actuelles
+## Mise à jour et barème
 
-- Les messages [temps réel](temps-reel.md) signalent aux clients quand relire les pronostics
-  et les classements. Le recalcul périodique (30 s par défaut) prend le relais si un
-  événement métier n'a pas pu être publié.
-- The winner of a duel earns a prediction 10 points. A duel with a recorded best-of-three
-  or best-of-five format accepts an optional `score` with `winner_games` and `loser_games`.
-  The exact official series score adds 5 points. Older winner-only predictions still earn
-  10 points for a correct winner. Incorrect picks earn zero, and official corrections recalculate
-  the leaderboard. The API uses recorded games won to award the score bonus.
+- Les abonnés reçoivent par WebSocket une invitation à relire les pronostics et les classements. Un événement de résultat déclenche le recalcul. Le passage périodique le reprend si un événement a été manqué. [Fonctionnement du temps réel](architecture/temps-reel.md)
+- Un duel rapporte 10 points pour le bon vainqueur. En BO3 ou BO5, le spectateur peut aussi pronostiquer le nombre de parties gagnées par chaque côté. Le score officiel exact ajoute 5 points. Un choix de vainqueur seul reste valable et une correction officielle entraîne un nouveau calcul.
 - Le classement général additionne tous les tournois, sans saison ni groupe privé.
 
-## Write guards and live updates
+## Protection des écritures et annonces
 
-Migration `0020-pickem-write-guards.yaml` serializes local prediction writes with match and tournament status changes and checks `clock_timestamp()` after waiting for row locks. The memory store holds its match-state mutex through prediction mutations. External match state remains the last synchronized provider snapshot.
+La migration `0020-pickem-write-guards.yaml` sérialise les pronostics locaux avec les changements de
+statut du match et du tournoi, et relit `clock_timestamp()` après l'attente des verrous. Le store en
+mémoire garde son mutex d'état pendant l'écriture. L'état d'un match externe reste celui du dernier
+instantané de la source.
 
-Questions accept an optional `opens_at` (default: server time). Answers are accepted only during `[opens_at, locks_at)`. Points and closing time may be edited, and a question deleted, only before `opens_at`, even if nobody has answered yet. Existing questions retain their original creation time as opening time. PostgreSQL enforces the opening/closing checks at write time; resolution can still update outcomes after closing.
+Une question accepte `opens_at` (par défaut : l'heure du serveur). Les réponses sont admises dans
+`[opens_at, locks_at)`. Points et échéance ne se modifient, et une question ne se supprime, qu'avant
+`opens_at`, même sans réponse. Les questions existantes gardent leur date de création comme ouverture.
+PostgreSQL vérifie ces bornes à l'écriture ; la résolution peut encore changer les issues ensuite.
 
-api-internal publishes `predictions.updated` when lock states change and `pickem.resolved` when a prediction or answer outcome or score changes. It publishes `leaderboard.updated` on tournament and global topics. A fresh worker sends one initial lock invalidation. Clock-only transitions are detected on a periodic pass (`RESOLVE_INTERVAL_SECS`, default 30 seconds). Messages contain only identifiers.
+api-internal publie `predictions.updated` quand un verrouillage change et `pickem.resolved` quand une issue ou des points changent. Il annonce les changements de classement sur le sujet du tournoi et sur le sujet général avec `leaderboard.updated`. Au démarrage, il invalide une première fois l’état des verrous. Le passage périodique (`RESOLVE_INTERVAL_SECS`, 30 s par défaut) détecte aussi les échéances atteintes par le seul écoulement du temps. Les messages ne contiennent que des identifiants.

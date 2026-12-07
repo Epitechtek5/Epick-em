@@ -128,3 +128,37 @@ it('allows canonical web links and reports safe error messages', () => {
     'external.unavailable',
   );
 });
+
+it.each([
+  [404, 'external.notFound'],
+  [400, 'external.invalid'],
+  [409, 'external.conflict'],
+  [500, 'errors.server'],
+] as const)(
+  'maps provider HTTP %i to the localized action message',
+  (status, key) => {
+    expect(externalError(new ApiError(status, 'provider details'))).toBe(key);
+  },
+);
+it('lists authenticated connectors and imports and preserves definite import failures', async () => {
+  const api = externalApi('session');
+  const options = expect.objectContaining({
+    headers: { Authorization: 'Bearer session' },
+  });
+  request
+    .mockResolvedValueOnce([{ id: 'smash' }])
+    .mockResolvedValueOnce([{ id: 'cup' }]);
+  await expect(api.connectors()).resolves.toEqual([{ id: 'smash' }]);
+  expect(request).toHaveBeenLastCalledWith('/connectors', options);
+  await expect(api.list()).resolves.toEqual([{ id: 'cup' }]);
+  expect(request).toHaveBeenLastCalledWith('/external-tournaments', options);
+  const denied = new ApiError(403, 'private');
+  request.mockRejectedValueOnce(denied);
+  await expect(
+    api.import({
+      url: 'https://example.test/event',
+      game_id: 'game',
+      event_ids: ['event'],
+    }),
+  ).rejects.toBe(denied);
+});

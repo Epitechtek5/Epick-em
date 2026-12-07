@@ -1,8 +1,22 @@
 # Epick'em
 
+[![CI](https://github.com/Epitechtek5/Epick-em/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Epitechtek5/Epick-em/actions/workflows/ci.yml)
 [![CD](https://github.com/Epitechtek5/Epick-em/actions/workflows/cd.yml/badge.svg?branch=main)](https://github.com/Epitechtek5/Epick-em/actions/workflows/cd.yml)
 
-Plateforme de tournois et de pronostics (Pick'em) en temps réel.
+Plateforme de tournois et de pronostics (Pick'em) : web, mobile et API.
+
+| | |
+|---|---|
+| ![Liste des tournois](docs/captures/tournois-light.png) | ![Tableau d'élimination](docs/captures/tableau-elimination-light.png) |
+| ![Page publique d'un tournoi, sans connexion](docs/captures/tournoi-public-light.png) | ![Match en thème sombre](docs/captures/match-double-dark.png) |
+
+*Captures réelles du site, prises le 30 novembre 2026 sur `make demo`.*
+
+**En ligne :** l'adresse prévue est `epickem.eu`, mais elle **n'est pas encore opérationnelle** (vérifiée le 30 novembre 2026 : réponse 404 et certificat par défaut de Traefik ; suivi : [#192](https://github.com/Epitechtek5/Epick-em/issues/192)). Utilisez la démo locale.
+
+Sur le web et sur mobile, les spectateurs peuvent pronostiquer un match, répondre au Pick’em d’un tournoi et consulter les classements mis à jour en direct. Le tableau de bord de projection plein écran et le simulateur restent à livrer.
+
+**Documentation :** [sommaire](docs/README.md) · guides [administrateur](docs/utilisation/administrateur.md), [joueur](docs/utilisation/joueur.md), [spectateur](docs/utilisation/spectateur.md) · [architecture](docs/architecture/README.md) · [design](docs/guide-design.md) · [accessibilité](docs/accessibilite/audit.md)
 
 ## Démarrage rapide
 
@@ -26,12 +40,16 @@ Monorepo unique (voir [ADR-001](docs/adr/001-monorepo.md)) :
 | `db/` | Changelogs Liquibase + Dockerfile de l'image de migration |
 | `web/` | Front web |
 | `mobile/` | Application mobile |
-| `loadtest/` | Scénarios k6 |
+| `loadtest/` | Scénarios k6 ([résultats mesurés](docs/exploitation/tests-de-charge.md)) |
 | `deploy/helm/epickem/` | Chart Helm |
 | `deploy/ansible/` | Provisioning VM, k3s, déploiement |
 | `docs/` | Documentation et [ADR](docs/adr/README.md) |
 
 Chaque service est publié comme image Docker indépendante sur GHCR, taguée avec le SHA du commit et, pour une release `vX.Y.Z`, avec sa version semver.
+
+## Tests, accessibilité et performance
+
+Commandes de test, couverture du moteur de compétition, contrôles d'accessibilité et limites : [`docs/qualite-et-performance.md`](docs/qualite-et-performance.md). Tests de charge k6 (seuils, environnement, latences p50/p95/p99 mesurées) : [`docs/exploitation/tests-de-charge.md`](docs/exploitation/tests-de-charge.md).
 
 ## CI
 
@@ -43,12 +61,20 @@ Chaque merge sur `main` dont la CI est verte est déployé automatiquement sur l
 
 ## Versions
 
-Les versions sont calculées automatiquement par [semantic-release](https://semantic-release.gitbook.io) à partir des messages de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)) : `fix:` → patch, `feat:` → minor, `feat!:` ou `BREAKING CHANGE:` → major. Une release se lance **manuellement** (*Actions → Release → Run workflow*, ou `gh workflow run release.yml`) : le workflow [`release.yml`](.github/workflows/release.yml) met à jour [`CHANGELOG.md`](CHANGELOG.md) et les versions de `backend/Cargo.toml` et du chart Helm (commit `chore(release)` signé `semantic-release-bot`), crée le tag `vX.Y.Z` et la [GitHub Release](../../releases) correspondante, puis publie les images avec la version. Sans release, chaque push sur `main` publie les images taguées avec le SHA du commit et `latest`.
+Les versions sont calculées automatiquement par [semantic-release](https://semantic-release.gitbook.io) à partir des messages de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)) : `fix:` → patch, `feat:` → minor, `feat!:` ou `BREAKING CHANGE:` → major. Une release se lance **manuellement** (*Actions → Release → Run workflow*, ou `gh workflow run release.yml`) : le workflow [`release.yml`](.github/workflows/release.yml) met à jour [`CHANGELOG.md`](CHANGELOG.md) et les versions de `backend/Cargo.toml` et du chart Helm (commit `chore(release)` signé `semantic-release-bot`), crée le tag `vX.Y.Z` et la [GitHub Release](https://github.com/Epitechtek5/Epick-em/releases) correspondante, puis publie les images avec la version. Sans release, chaque push sur `main` publie les images taguées avec le SHA du commit et `latest`.
 
 ## Contribuer
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+Voir [CONTRIBUTING.md](CONTRIBUTING.md). Les échanges suivent le [code de conduite](CODE_OF_CONDUCT.md). Ajouter un format ou un modèle de Pick'em : [docs/developpement/etendre.md](docs/developpement/etendre.md).
 
-## Mobile development
+## Mobile
 
-The Expo SDK 58 / React Native 0.88 starter lives in [`mobile/`](mobile/README.md). Its README links to local setup, testing, Docker, native builds, CI/CD, and dependency security documentation. The backend Docker Compose environment is not required to run the starter.
+L'application Expo SDK 58 / React Native 0.88 est dans [`mobile/`](mobile/README.md) (documentation en anglais) : installation, tests, Docker, builds natifs, CI/CD et sécurité des dépendances. Elle se développe sans l'environnement Compose du backend.
+
+## Outils d'IA
+
+Le projet a été développé avec l'aide de **Claude / Claude Code** et de **ChatGPT / Codex**. Tout changement passe par une pull request relue par l'équipe et une CI verte. Usages, traces et validation : [docs/ia.md](docs/ia.md).
+
+## Licence
+
+[MIT](LICENSE). Code repris et dépendances : [docs/licences.md](docs/licences.md).
