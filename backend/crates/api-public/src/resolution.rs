@@ -10,10 +10,10 @@
 //! still be corrected after completion.
 
 use crate::store::{
-    Answer, AuthStore, Cancellation, CancellationReason, Match, MatchGame, MatchParticipant,
-    MatchResult, MatchStatus, NewCancellation, PickOutcome, Prediction, PredictionConfig, Question,
-    QuestionKind, Resolved, Step, StepParticipantStatus, StepStatus, StoreError, Tournament,
-    TournamentStatus,
+    Answer, AuthStore, AwardChanges, Cancellation, CancellationReason, Match, MatchGame,
+    MatchParticipant, MatchResult, MatchStatus, NewCancellation, PickOutcome, Prediction,
+    PredictionConfig, Question, QuestionKind, Resolved, Step, StepParticipantStatus, StepStatus,
+    StoreError, Tournament, TournamentStatus,
 };
 use domain::pickem::{
     MatchScoring, MatchState, Score, score_boolean, score_duel_with, score_number, score_order,
@@ -37,6 +37,8 @@ pub struct ResolutionReport {
     /// Annulations créées par ce passage (jamais celles déjà enregistrées) : c'est à partir
     /// d'elles qu'on annonce une annulation, une seule fois.
     pub cancelled: Vec<Cancellation>,
+    /// Récompenses attribuées ou révoquées par ce passage (jamais celles déjà à jour).
+    pub awards: AwardChanges,
 }
 
 /// État d'un match, vu par les pronostics : annulé (ou supprimé) → sans objet, terminé → rangs
@@ -710,6 +712,49 @@ pub async fn resolve_tournament(
         TournamentStatus::Finished | TournamentStatus::Cancelled
     );
     let settled = over && all_final && !imported;
+    // Issues courantes, dans l'ordre où elles se tranchent, pour les récompenses.
+    let answer_outcomes: HashMap<Uuid, &Resolved> =
+        resolved_answers.iter().map(|r| (r.id, r)).collect();
+    let picks: Vec<crate::awards::Pick> = predictions
+        .iter()
+        .zip(&resolved_predictions)
+        .map(|(prediction, resolved)| {
+            // Clé qu'une correction ne change pas : heure prévue, sinon création du match, puis
+            // étape, ronde et numéro (un résultat corrigé réécrit la fin, jamais cette clé).
+            let at = matches.get(&prediction.match_id).map(|m| {
+                let position = facts
+                    .steps
+                    .iter()
+                    .find(|s| s.id == m.step_id)
+                    .map_or(0, |s| s.position);
+                format!(
+                    "{}|{position:05}|{:05}|{:05}",
+                    m.scheduled_at.as_deref().unwrap_or(&m.created_at),
+                    m.round.unwrap_or(0),
+                    m.number.unwrap_or(0)
+                )
+            });
+            crate::awards::Pick {
+                user_id: prediction.user_id,
+                order: (
+                    at.unwrap_or_else(|| prediction.created_at.clone()),
+                    prediction.id,
+                ),
+                outcome: resolved.outcome,
+                points: resolved.points,
+            }
+        })
+        .chain(answers.iter().filter_map(|answer| {
+            let resolved = answer_outcomes.get(&answer.id)?;
+            let question = questions.get(&answer.question_id)?;
+            Some(crate::awards::Pick {
+                user_id: answer.user_id,
+                order: (question.locks_at.clone(), answer.id),
+                outcome: resolved.outcome,
+                points: resolved.points,
+            })
+        }))
+        .collect();
     let changed = resolved_predictions
         .iter()
         .zip(&predictions)
@@ -753,6 +798,7 @@ pub async fn resolve_tournament(
         changed,
         locked,
         cancelled: Vec::new(),
+        awards: AwardChanges::default(),
     };
     if let Some(revision) = revision {
         store
@@ -771,11 +817,19 @@ pub async fn resolve_tournament(
                 resolved_predictions,
                 resolved_answers,
                 settled,
+                None,
             )
             .await?;
     }
     // Après l'écriture des issues : rejouer ne recrée aucune annulation déjà enregistrée.
     report.cancelled = pickem.sync_cancellations(tournament_id, voided).await?;
+    report.awards = store
+        .spectator()
+        .sync_awards(
+            tournament_id,
+            crate::awards::earned(tournament_id, &picks, over && all_final),
+        )
+        .await?;
     Ok(Some(report))
 }
 

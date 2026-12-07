@@ -89,6 +89,36 @@ Le store ne renvoie **que** les annulations créées ; `ResolutionReport.cancell
 correction qui rend la question résoluble efface l'annulation et recrédite les points sans doublon (les points sont
 recalculés à partir de l'état, jamais incrémentés). La livraison aux appareils mobiles est portée par #251/#252.
 
+## Historique, classements et récompenses
+
+- **Historique des points (`score_ledger`).** `save_resolution` écrit, dans la même transaction que les issues, une
+  ligne par pronostic ou réponse dont l'issue ou les points changent : source (`prediction` ou `answer`), match ou
+  question (`subject_id`), anciennes et nouvelles issues et points, raison et révision des données de compétition
+  (connue pour un tournoi local). La raison se déduit des issues : `result` (en attente → tranché), `correction` (tranché
+  → autre issue), `cancelled` (→ `void`). Une résolution rejouée ne change rien, donc n'écrit rien. L'`id` croissant
+  sert de curseur : `GET /me/score-history?after=<id>` rattrape ce qu'un client a manqué pendant une déconnexion.
+- **Classements.** Tous dérivent des points des pronostics et du Pick'em, filtrés par `LeaderboardFilter` : général
+  (`/leaderboard`), tournoi (`/tournaments/{id}/leaderboard`), saison (`/seasons/{id}/leaderboard`, tournois de la
+  saison) et groupe (`/groups/{id}/leaderboard`, membres seulement, éventuellement d'un tournoi ou d'une saison). Les
+  ex æquo partagent le rang (1, 2, 2, 4), calculé dans le périmètre. Ce sont les classements des spectateurs, distincts
+  des classements des compétiteurs (`/tournaments/{id}/ranking`, `/tournaments/{id}/steps/{step_id}/ranking`).
+- **Groupes privés.** Le propriétaire crée le groupe et invite par le moteur d'invitations (`type: "group"`). Un groupe
+  est un `404` pour qui n'en est pas membre. Les pronostics et réponses nommés des membres ne sont visibles qu'une fois
+  le match ou la question fermé ; la vue publique d'un match reste celle de `/tournaments/{id}/matches/{match_id}/predictions`.
+- **Récompenses (`spectator_award`).** Recalculées depuis l'état à chaque résolution (`awards::earned`) puis alignées
+  par `sync_awards`, qui ne renvoie que ce qui change :
+  - `streak` : plus longue série de pronostics justes d'affilée dans le tournoi, dans l'ordre où ils se jouent (heure
+    prévue du match, sinon sa création, puis étape, ronde et numéro ; fermeture de la question ; puis identifiant),
+    une clé qu'une correction ne change pas. `correct` prolonge la
+    série, `partial` et `incorrect` la cassent, `pending` et `void` ne comptent pas. Un badge par palier atteint (3, 5,
+    10).
+  - `best_predictor` : une fois le tournoi terminé (ou annulé) et chaque pronostic tranché, le ou les spectateurs au
+    plus haut total strictement positif du tournoi ; les ex æquo partagent le titre.
+  - Une correction qui casse une série ou change le premier **révoque** la récompense (`revoked_at`) et attribue
+    celle qui est devenue méritée ; si elle est de nouveau méritée, la même ligne est rétablie (clé unique compte,
+    tournoi, nature, palier). Rejouer n'attribue jamais rien deux fois. api-internal annonce `award.granted` et
+    `award.revoked` sur le sujet du tournoi.
+
 ## Ajouter un modèle de question
 
 1. **Nom :** ajouter la variante à `QuestionKind` (`store/pickem.rs`) et au test
@@ -116,7 +146,7 @@ recalculés à partir de l'état, jamais incrémentés). La livraison aux appare
 
 - Les abonnés reçoivent par WebSocket une invitation à relire les pronostics et les classements. Un événement de résultat déclenche le recalcul. Le passage périodique le reprend si un événement a été manqué. [Fonctionnement du temps réel](architecture/temps-reel.md)
 - Par défaut, un duel rapporte 10 points pour le bon vainqueur (réglable, voir « Pronostics de match : mode, points et rondes »). En BO3 ou BO5, le spectateur peut aussi pronostiquer le nombre de parties gagnées par chaque côté. Le score officiel exact ajoute 5 points par défaut. Un choix de vainqueur seul reste valable et une correction officielle entraîne un nouveau calcul.
-- Le classement général additionne tous les tournois, sans saison ni groupe privé.
+- Le classement général additionne tous les tournois ; les saisons et les groupes privés en sont des sous-ensembles (voir « Historique, classements et récompenses »).
 
 ## Protection des écritures et annonces
 

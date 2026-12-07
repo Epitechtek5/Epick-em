@@ -172,7 +172,7 @@ struct AnswerRequest {
     yes: Option<bool>,
 }
 
-async fn locked_for(
+pub(crate) async fn locked_for(
     state: &AppState,
     question: &Question,
     tournament: &Tournament,

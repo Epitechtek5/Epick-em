@@ -352,7 +352,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     let (_, hidden) = get(&app, &all, rival).await;
     assert_eq!(hidden["locked"], false);
     assert_eq!(hidden["count"], 2);
-    assert_eq!(hidden["predictions"], json!([]));
+    assert_eq!(hidden["distribution"], json!({}));
 
     // Pick'em : modèles résolubles avec les données du tournoi.
     let pickem = format!("/tournaments/{tid}/pickem");
@@ -514,22 +514,17 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     assert_eq!(status, StatusCode::OK, "{done}");
     assert_eq!(done["step_closed"]["step"]["status"], "finished");
 
-    // Verrouillé : plus de modification, et les pronostics deviennent visibles.
+    // Verrouillé : plus de modification, et la répartition devient visible.
     let (status, _) = put(&app, &prediction, fan, json!({ "ranking": [ids[3]] })).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(delete(&app, &prediction, fan).await, StatusCode::CONFLICT);
     let (_, shown) = get(&app, &all, rival).await;
     assert_eq!(shown["locked"], true);
-    assert_eq!(shown["predictions"].as_array().unwrap().len(), 2);
     assert_eq!(shown["distribution"][&ids[0]], 1);
     assert_eq!(shown["distribution"][&ids[3]], 1);
-    assert!(
-        shown["predictions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|p| p["username"] == "fan")
-    );
+    // The public view stays aggregated: names are only shared inside private groups.
+    assert!(shown.get("predictions").is_none());
+    assert!(!shown.to_string().contains("\"fan\""));
 
     // Résolution, le tournoi encore en cours : l'étape est jouée, pas le meilleur marqueur.
     let tournament_id: Uuid = tid.parse().unwrap();

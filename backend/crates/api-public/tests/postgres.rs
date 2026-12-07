@@ -6191,3 +6191,311 @@ async fn prediction_config_and_cancellations_are_scoped_unique_and_idempotent() 
             .contains(&tournament.id)
     );
 }
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn score_ledger_awards_seasons_and_groups_on_postgres() {
+    use api_public::store::{
+        AwardKind, InvitationAction, InvitationInput, InvitationType, LeaderboardFilter,
+        LedgerQuery, LedgerReason, NewAward, PickOutcome, PredictionInput, Resolved, SeasonInput,
+    };
+    let store = store().await;
+    let tournament = store
+        .create_tournament(tournament_input(game(&store).await))
+        .await
+        .unwrap();
+    let tid = tournament.id;
+    let (fan, rival, outsider) = (
+        user(&store, "fan").await,
+        user(&store, "rival").await,
+        user(&store, "outsider").await,
+    );
+    let pickem = store.pickem();
+    let spectator = store.spectator();
+    let predict = |user_id| PredictionInput {
+        user_id,
+        tournament_id: tid,
+        match_id: Uuid::new_v4(),
+        winner_id: Some(Uuid::new_v4()),
+        ranking: None,
+        score: None,
+    };
+    let fan_pick = pickem.upsert_prediction(predict(fan)).await.unwrap();
+    let rival_pick = pickem.upsert_prediction(predict(rival)).await.unwrap();
+    let outsider_pick = pickem.upsert_prediction(predict(outsider)).await.unwrap();
+    let resolved = |id, outcome, points| Resolved {
+        id,
+        outcome,
+        points,
+    };
+    let save = |picks: Vec<Resolved>, revision: &str| {
+        pickem.save_resolution(tid, picks, Vec::new(), false, Some(revision.to_string()))
+    };
+    let mine = |user_id| LedgerQuery {
+        user_id: Some(user_id),
+        tournament_id: Some(tid),
+        after: 0,
+        limit: 100,
+    };
+
+    // A first result, then the same one replayed: one ledger row each.
+    for _ in 0..2 {
+        save(
+            vec![
+                resolved(fan_pick.id, PickOutcome::Correct, 10.0),
+                resolved(rival_pick.id, PickOutcome::Incorrect, 0.0),
+                resolved(outsider_pick.id, PickOutcome::Correct, 10.0),
+            ],
+            "r1",
+        )
+        .await
+        .unwrap();
+    }
+    let ledger = spectator.list_ledger(mine(fan)).await.unwrap();
+    assert_eq!(ledger.len(), 1);
+    assert_eq!(ledger[0].reason, LedgerReason::Result);
+    assert_eq!(ledger[0].subject_id, fan_pick.match_id);
+    assert_eq!(ledger[0].old_outcome, PickOutcome::Pending);
+    assert_eq!((ledger[0].old_points, ledger[0].new_points), (0.0, 10.0));
+    assert_eq!(ledger[0].revision.as_deref(), Some("r1"));
+    // A correction swaps the two, then the match is cancelled.
+    save(
+        vec![
+            resolved(fan_pick.id, PickOutcome::Incorrect, 0.0),
+            resolved(rival_pick.id, PickOutcome::Correct, 10.0),
+        ],
+        "r2",
+    )
+    .await
+    .unwrap();
+    save(vec![resolved(fan_pick.id, PickOutcome::Void, 0.0)], "r3")
+        .await
+        .unwrap();
+    let ledger = spectator.list_ledger(mine(fan)).await.unwrap();
+    let reasons: Vec<_> = ledger.iter().map(|e| e.reason).collect();
+    assert_eq!(
+        reasons,
+        [
+            LedgerReason::Result,
+            LedgerReason::Correction,
+            LedgerReason::Cancelled
+        ]
+    );
+    let after = LedgerQuery {
+        after: ledger[1].id,
+        ..mine(fan)
+    };
+    assert_eq!(spectator.list_ledger(after).await.unwrap(), ledger[2..]);
+
+    // Leaderboards filtered by tournaments and members.
+    let board = |filter| pickem.leaderboard(filter, 10, 0);
+    let pair = LeaderboardFilter {
+        tournament_ids: Some(vec![tid]),
+        user_ids: Some(vec![fan, rival]),
+    };
+    let ranks = board(pair).await.unwrap();
+    assert_eq!(ranks.len(), 2);
+    assert_eq!((ranks[0].user_id, ranks[0].rank), (rival, 1));
+    let none = LeaderboardFilter {
+        tournament_ids: Some(Vec::new()),
+        user_ids: None,
+    };
+    assert!(board(none).await.unwrap().is_empty());
+    let ranks = board(LeaderboardFilter::tournament(tid)).await.unwrap();
+    assert_eq!(
+        (ranks[0].rank, ranks[1].rank),
+        (1, 1),
+        "tied rival and outsider"
+    );
+
+    // Awards: granted once, revoked, restored; replays change nothing.
+    let streak = |user_id| NewAward {
+        user_id,
+        tournament_id: tid,
+        kind: AwardKind::Streak,
+        level: 3,
+    };
+    let title = NewAward {
+        kind: AwardKind::BestPredictor,
+        level: 0,
+        ..streak(rival)
+    };
+    let changes = spectator
+        .sync_awards(tid, vec![streak(fan), title])
+        .await
+        .unwrap();
+    assert_eq!((changes.granted.len(), changes.revoked.len()), (2, 0));
+    let replay = spectator
+        .sync_awards(tid, vec![streak(fan), title])
+        .await
+        .unwrap();
+    assert_eq!(replay, Default::default());
+    let changes = spectator.sync_awards(tid, vec![title]).await.unwrap();
+    assert_eq!(changes.revoked.len(), 1);
+    assert!(changes.revoked[0].revoked_at.is_some());
+    assert_eq!(
+        spectator
+            .list_awards(Some(tid), None, false)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let changes = spectator
+        .sync_awards(tid, vec![streak(fan), title])
+        .await
+        .unwrap();
+    assert_eq!(changes.granted.len(), 1);
+    assert!(changes.granted[0].revoked_at.is_none());
+    let all = spectator.list_awards(None, Some(fan), true).await.unwrap();
+    assert_eq!(all.len(), 1, "restored, never duplicated");
+    assert_eq!(
+        spectator
+            .sync_awards(tid, Vec::new())
+            .await
+            .unwrap()
+            .revoked
+            .len(),
+        2
+    );
+
+    // Seasons: a tournament belongs to one season at most.
+    let input = |name: &str| SeasonInput {
+        name: name.into(),
+        starts_at: "2026-01-01T00:00:00Z".into(),
+        ends_at: "2026-06-01T00:00:00Z".into(),
+    };
+    let winter = spectator.create_season(input("Winter")).await.unwrap();
+    let spring = spectator.create_season(input("Spring")).await.unwrap();
+    let linked = spectator
+        .add_season_tournament(winter.id, tid)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(linked.tournament_ids, vec![tid]);
+    assert_eq!(linked.starts_at, "2026-01-01T00:00:00.000000Z");
+    spectator
+        .add_season_tournament(spring.id, tid)
+        .await
+        .unwrap();
+    assert_eq!(
+        spectator
+            .find_season(spring.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .tournament_ids,
+        vec![tid]
+    );
+    assert!(
+        spectator
+            .find_season(winter.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .tournament_ids
+            .is_empty()
+    );
+    assert!(
+        spectator
+            .add_season_tournament(Uuid::new_v4(), tid)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let renamed = spectator
+        .update_season(spring.id, input("Spring 26"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(renamed.name, "Spring 26");
+    assert!(
+        spectator
+            .update_season(Uuid::new_v4(), input("x"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(spectator.list_seasons().await.unwrap().len() >= 2);
+    assert!(
+        spectator
+            .remove_season_tournament(spring.id, tid)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !spectator
+            .remove_season_tournament(spring.id, tid)
+            .await
+            .unwrap()
+    );
+    assert!(spectator.delete_season(winter.id).await.unwrap());
+    assert!(!spectator.delete_season(winter.id).await.unwrap());
+
+    // Groups: the owner is the first member; invitations add members once.
+    let group = spectator.create_group(fan, "Friends".into()).await.unwrap();
+    assert_eq!(group.member_ids, vec![fan]);
+    let invite = |recipient| InvitationInput {
+        kind: InvitationType::Group,
+        resource_id: group.id,
+        inviter_id: fan,
+        recipient_id: Some(recipient),
+        role: None,
+        token_hash: None,
+        max_uses: None,
+        ttl: std::time::Duration::from_secs(3600),
+    };
+    let invitation = store.create_invitation(invite(rival)).await.unwrap();
+    store
+        .respond_invitation(invitation.id, rival, InvitationAction::Accept)
+        .await
+        .unwrap();
+    let joined = spectator.find_group(group.id).await.unwrap().unwrap();
+    assert_eq!(joined.member_ids, vec![fan, rival]);
+    let twice = store.create_invitation(invite(rival)).await.unwrap();
+    assert!(matches!(
+        store
+            .respond_invitation(twice.id, rival, InvitationAction::Accept)
+            .await,
+        Err(api_public::store::StoreError::AlreadyGroupMember)
+    ));
+    assert_eq!(
+        spectator.list_user_groups(rival).await.unwrap()[0].id,
+        group.id
+    );
+    let renamed = spectator
+        .rename_group(group.id, "Crew".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(renamed.name, "Crew");
+    assert!(
+        spectator
+            .rename_group(Uuid::new_v4(), "x".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        spectator
+            .remove_group_member(group.id, rival)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !spectator
+            .remove_group_member(group.id, rival)
+            .await
+            .unwrap()
+    );
+    // A deleted group cannot be joined any more.
+    let late = store.create_invitation(invite(outsider)).await.unwrap();
+    assert!(spectator.delete_group(group.id).await.unwrap());
+    assert!(!spectator.delete_group(group.id).await.unwrap());
+    assert!(
+        store
+            .respond_invitation(late.id, outsider, InvitationAction::Accept)
+            .await
+            .is_err()
+    );
+}
