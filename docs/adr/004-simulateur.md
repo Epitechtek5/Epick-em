@@ -1,6 +1,6 @@
 # ADR-004 — Simulateur en Rust et tests de charge k6
 
-- **Statut :** Proposé
+- **Statut :** Proposé (mis en œuvre par #256, à valider par l'équipe)
 - **Date :** 2026-10-19
 - **Décideurs :** équipe backend/devops (à valider par l'équipe)
 - **Issue liée :** #…
@@ -65,3 +65,17 @@ L'IA n'est pas utilisée dans le simulateur de base. Elle reste une **option bon
   - Scénario `quick` disponible dès la première version, pour valider le test du nouvel arrivant tôt.
   - Job CI de non-régression : `simulator --scenario quick --seed 42` contre l'environnement lancé en CI.
   - Campagne de charge avant le follow-up de décembre, puis avant la soutenance.
+
+## Mise en œuvre (#256)
+
+Réalisé comme décidé, à ces écarts près ([simulateur](../simulateur.md)) :
+
+- **Comptes :** l'inscription par l'API est limitée par adresse IP ; les comptes simulés sont créés
+  directement en base, déjà vérifiés, puis se connectent par l'API.
+- **Charge de pronostics :** jouée par le simulateur lui-même (`--scenario load`), pas par k6 : il
+  connaît chaque choix et vérifie ainsi les points de chaque compte. k6 reste le scénario de
+  lecture des spectateurs (`loadtest/tournament-live.js`). La livraison WebSocket n'est pas mesurée.
+- **Imports :** une ligue hors ligne (fixtures du dépôt) pour les tests, et le rejeu de tournois
+  start.gg terminés pour la démonstration.
+- **Lancement :** `loadtest/simulate-local.sh` monte un environnement isolé ; pas de profil
+  `docker compose` `demo`, ni de job CI dédié (les scénarios sont joués par `cargo test`).

@@ -6,8 +6,18 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-domain.workspace = true
+api-public = { path = "../api-public" }
 connectors.workspace = true
+domain.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "uuid"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "sync"] }
+
+[dev-dependencies]
+actix-test = "0.1"
+actix-web = { version = "4", default-features = false, features = ["macros"] }
+infra.workspace = true
 
 [lints]
 workspace = true
