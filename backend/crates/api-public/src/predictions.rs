@@ -20,9 +20,10 @@ fn write_error(err: crate::store::StoreError) -> ApiError {
 
 use crate::auth::{AppState, Claims};
 use crate::error::{ApiError, ErrorResponse};
+use crate::resolution::effective_config;
 use crate::store::{
     DuelScore, LeaderboardEntry, Match, MatchParticipant, MatchStatus, MatchType, Prediction,
-    PredictionInput, Step, Tournament, now_rfc3339,
+    PredictionConfig, PredictionInput, PredictionMode, Step, StepStatus, Tournament, now_rfc3339,
 };
 use crate::tournaments::find_tournament;
 use actix_web::{HttpResponse, delete, get, put, web};
@@ -52,7 +53,10 @@ pub(crate) fn spectator_owned(path: &str) -> bool {
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
     matches!(
         segments.as_slice(),
-        ["tournaments", _, "matches", _, "prediction"] | ["tournaments", _, "pickem", ..]
+        ["tournaments", _, "matches", _, "prediction"]
+            | ["tournaments", _, "pickem", ..]
+            | ["tournaments", _, "prediction-config"]
+            | ["tournaments", _, "steps", _, "prediction-config"]
     )
 }
 
@@ -184,18 +188,77 @@ pub(crate) async fn tournament_match(
     Ok((found, step, participants))
 }
 
-/// Le pronostic du match est-il verrouillé ? Seule l'horloge du serveur compte.
+/// Le pronostic du match est-il verrouillé ? Seule l'horloge du serveur compte : le match
+/// lui-même, puis, en mode `bracket`, la fermeture de son étape.
 async fn locked(
     state: &AppState,
     found: &Match,
     tournament: &Tournament,
 ) -> Result<bool, ApiError> {
-    Ok(is_locked(found, tournament, &now_rfc3339())
+    if is_locked(found, tournament, &now_rfc3339())
         || state
             .store
             .match_prediction_locked(found.id)
             .await
-            .map_err(ApiError::internal)?)
+            .map_err(ApiError::internal)?
+    {
+        return Ok(true);
+    }
+    phase_locked(state, found, tournament).await
+}
+
+/// L'étape du match est-elle fermée aux pronostics ? Seul le mode `bracket` ferme toute l'étape
+/// à son échéance (`locks_at` du réglage, sinon le premier match prévu) ou dès qu'elle a
+/// commencé ; les modes `match` et `combined` ne ferment que match par match.
+async fn phase_locked(
+    state: &AppState,
+    found: &Match,
+    tournament: &Tournament,
+) -> Result<bool, ApiError> {
+    let configs = state
+        .store
+        .pickem()
+        .list_prediction_configs(tournament.id)
+        .await
+        .map_err(write_error)?;
+    let Some(config) = effective_config(&configs, found.step_id)
+        .filter(|config| config.mode == PredictionMode::Bracket)
+    else {
+        return Ok(false);
+    };
+    let step = state
+        .store
+        .find_step(found.step_id)
+        .await
+        .map_err(write_error)?;
+    let Some(step) = step else {
+        return Ok(false);
+    };
+    if step.status != StepStatus::Pending {
+        return Ok(true);
+    }
+    Ok(phase_deadline(state, &step, Some(config))
+        .await?
+        .is_some_and(|deadline| deadline <= now_rfc3339()))
+}
+
+/// Fermeture des pronostics d'une étape : `locks_at` du réglage, sinon le premier match prévu.
+pub(crate) async fn phase_deadline(
+    state: &AppState,
+    step: &Step,
+    config: Option<&PredictionConfig>,
+) -> Result<Option<String>, ApiError> {
+    if let Some(at) = config.and_then(|c| c.locks_at.clone()) {
+        return Ok(Some(at));
+    }
+    Ok(state
+        .store
+        .list_matches(step.id, None, None)
+        .await
+        .map_err(write_error)?
+        .into_iter()
+        .filter_map(|m| m.scheduled_at)
+        .min())
 }
 
 pub(crate) fn is_locked(found: &Match, tournament: &Tournament, now: &str) -> bool {

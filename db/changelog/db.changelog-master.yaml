@@ -56,3 +56,5 @@ databaseChangeLog:
       file: changelog/0016-google-oauth-and-totp.yaml
   - include:
       file: changelog/0022-exact-score-predictions.yaml
+  - include:
+      file: changelog/0023-prediction-config-and-cancellations.yaml

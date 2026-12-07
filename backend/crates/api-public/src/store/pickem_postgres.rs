@@ -5,8 +5,9 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::pickem::{
-    Answer, AnswerInput, LeaderboardEntry, PickemStore, Prediction, PredictionInput, Question,
-    QuestionInput, QuestionUpdate, Resolved,
+    Answer, AnswerInput, Cancellation, LeaderboardEntry, NewCancellation, PickemStore, Prediction,
+    PredictionConfig, PredictionConfigInput, PredictionInput, Question, QuestionInput,
+    QuestionUpdate, Resolved,
 };
 use super::postgres::ts;
 use super::{PgStore, StoreError};
@@ -130,6 +131,71 @@ fn ranking_text(ranking: &Option<Vec<Uuid>>) -> Option<String> {
     ranking
         .as_ref()
         .map(|r| serde_json::to_string(r).unwrap_or_else(|_| "[]".into()))
+}
+
+type ConfigRow = (
+    Uuid,
+    Option<Uuid>,
+    String,
+    f64,
+    f64,
+    String,
+    Option<String>,
+    String,
+);
+
+fn config_columns() -> String {
+    format!(
+        "tournament_id, step_id, mode, winner_points, exact_score_bonus, round_weights::text, \
+         {} AS locks_at, {} AS updated_at",
+        ts("locks_at"),
+        ts("updated_at")
+    )
+}
+
+fn config(row: ConfigRow) -> Result<PredictionConfig, StoreError> {
+    let (
+        tournament_id,
+        step_id,
+        mode,
+        winner_points,
+        exact_score_bonus,
+        weights,
+        locks_at,
+        updated_at,
+    ) = row;
+    Ok(PredictionConfig {
+        tournament_id,
+        step_id,
+        mode: mode.parse()?,
+        winner_points,
+        exact_score_bonus,
+        round_weights: serde_json::from_str(&weights)
+            .map_err(|err| StoreError::Other(format!("Invalid round weights: {err}")))?,
+        locks_at,
+        updated_at,
+    })
+}
+
+type CancellationRow = (Uuid, Uuid, String, String, String);
+
+fn cancellation(row: CancellationRow) -> Result<Cancellation, StoreError> {
+    let (question_id, tournament_id, reason, users, created_at) = row;
+    Ok(Cancellation {
+        question_id,
+        tournament_id,
+        reason: reason.parse()?,
+        user_ids: serde_json::from_str(&users)
+            .map_err(|err| StoreError::Other(format!("Invalid cancellation users: {err}")))?,
+        created_at,
+    })
+}
+
+fn cancellation_columns() -> String {
+    format!(
+        "question_id, tournament_id, reason, user_ids::text, {} AS created_at",
+        ts("created_at")
+    )
 }
 
 #[async_trait]
@@ -386,6 +452,122 @@ impl PickemStore for PgStore {
         save_resolution_in(&mut tx, tournament_id, predictions, answers, settled).await?;
         tx.commit().await?;
         Ok(())
+    }
+
+    async fn list_prediction_configs(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<PredictionConfig>, StoreError> {
+        sqlx::query_as::<_, ConfigRow>(&format!(
+            "SELECT {} FROM prediction_config WHERE tournament_id = $1 \
+             ORDER BY step_id IS NOT NULL, step_id",
+            config_columns()
+        ))
+        .bind(tournament_id)
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .map(config)
+        .collect()
+    }
+
+    async fn upsert_prediction_config(
+        &self,
+        input: PredictionConfigInput,
+    ) -> Result<PredictionConfig, StoreError> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query(
+            "DELETE FROM prediction_config WHERE tournament_id = $1 \
+             AND step_id IS NOT DISTINCT FROM $2",
+        )
+        .bind(input.tournament_id)
+        .bind(input.step_id)
+        .execute(&mut *tx)
+        .await?;
+        let row = sqlx::query_as::<_, ConfigRow>(&format!(
+            "INSERT INTO prediction_config (tournament_id, step_id, mode, winner_points, \
+             exact_score_bonus, round_weights, locks_at) \
+             VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz) RETURNING {}",
+            config_columns()
+        ))
+        .bind(input.tournament_id)
+        .bind(input.step_id)
+        .bind(input.mode.as_str())
+        .bind(input.winner_points)
+        .bind(input.exact_score_bonus)
+        .bind(serde_json::to_string(&input.round_weights).unwrap_or_else(|_| "[]".into()))
+        .bind(input.locks_at)
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        config(row)
+    }
+
+    async fn delete_prediction_config(
+        &self,
+        tournament_id: Uuid,
+        step_id: Uuid,
+    ) -> Result<bool, StoreError> {
+        let done =
+            sqlx::query("DELETE FROM prediction_config WHERE tournament_id = $1 AND step_id = $2")
+                .bind(tournament_id)
+                .bind(step_id)
+                .execute(&self.pool)
+                .await?;
+        Ok(done.rows_affected() > 0)
+    }
+
+    async fn sync_cancellations(
+        &self,
+        tournament_id: Uuid,
+        voided: Vec<NewCancellation>,
+    ) -> Result<Vec<Cancellation>, StoreError> {
+        let mut tx = self.pool.begin().await?;
+        let still: Vec<Uuid> = voided.iter().map(|v| v.question_id).collect();
+        sqlx::query(
+            "DELETE FROM pickem_cancellation WHERE tournament_id = $1 \
+             AND NOT (question_id = ANY($2))",
+        )
+        .bind(tournament_id)
+        .bind(&still)
+        .execute(&mut *tx)
+        .await?;
+        let mut created = Vec::new();
+        for v in voided {
+            let row = sqlx::query_as::<_, CancellationRow>(&format!(
+                "INSERT INTO pickem_cancellation (question_id, tournament_id, reason, user_ids) \
+                 VALUES ($1, $2, $3, $4::jsonb) ON CONFLICT (question_id) DO NOTHING \
+                 RETURNING {}",
+                cancellation_columns()
+            ))
+            .bind(v.question_id)
+            .bind(v.tournament_id)
+            .bind(v.reason.as_str())
+            .bind(serde_json::to_string(&v.user_ids).unwrap_or_else(|_| "[]".into()))
+            .fetch_optional(&mut *tx)
+            .await?;
+            if let Some(row) = row {
+                created.push(cancellation(row)?);
+            }
+        }
+        tx.commit().await?;
+        Ok(created)
+    }
+
+    async fn list_cancellations(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<Cancellation>, StoreError> {
+        sqlx::query_as::<_, CancellationRow>(&format!(
+            "SELECT {} FROM pickem_cancellation WHERE tournament_id = $1 ORDER BY created_at",
+            cancellation_columns()
+        ))
+        .bind(tournament_id)
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .map(cancellation)
+        .collect()
     }
 
     async fn tournaments_to_resolve(&self, limit: i64) -> Result<Vec<Uuid>, StoreError> {

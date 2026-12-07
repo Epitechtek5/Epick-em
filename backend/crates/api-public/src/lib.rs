@@ -31,6 +31,7 @@ pub mod notifications;
 pub mod openapi;
 pub mod password_reset;
 pub mod pickem;
+pub mod prediction_config;
 pub mod predictions;
 pub mod projection;
 pub mod public_api;

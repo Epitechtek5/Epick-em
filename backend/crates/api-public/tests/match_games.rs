@@ -1762,3 +1762,122 @@ async fn team_captains_report_roster_stats_and_fans_see_team_names_in_prediction
     .1;
     assert_eq!(games[0]["attributes"]["mvp"], player);
 }
+
+#[actix_web::test]
+async fn most_picked_and_decider_questions_resolve_from_recorded_games() {
+    let (app, s) = setup().await;
+    let series = series(&app, &s, "pool").await;
+    let match_id = new_match(&app, &s, &series, 3).await;
+    let pickem = format!("/tournaments/{}/pickem", series.tid);
+    let questions = format!("{pickem}/questions");
+
+    // Selectable statistics (character, map) come from the game's own configuration.
+    let (_, templates) = get(&app, &format!("{pickem}/templates"), &s.admin).await;
+    let most_picked = templates
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["kind"] == "most_picked")
+        .unwrap();
+    assert_eq!(most_picked["available"], true, "{templates}");
+    let keys: Vec<&str> = most_picked["param_options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["character", "map"]);
+
+    let mut created = Vec::new();
+    for body in [
+        json!({ "kind": "most_picked", "locks_at": "2099-01-01T00:00:00Z",
+                "params": { "stat": "character" } }),
+        json!({ "kind": "most_picked", "locks_at": "2099-01-01T00:00:00Z",
+                "params": { "stat": "map" } }),
+        json!({ "kind": "yes_no", "locks_at": "2099-01-01T00:00:00Z",
+                "params": { "predicate": "decider_game" } }),
+    ] {
+        let (status, question) = post(&app, &questions, &s.admin, body).await;
+        assert_eq!(status, StatusCode::CREATED, "{question}");
+        created.push(id(&question));
+    }
+    let [character_q, map_q, decider_q] = &created[..] else {
+        unreachable!()
+    };
+    let answer = |q: &str| format!("{questions}/{q}/answer");
+    // An option must belong to the question's own statistic.
+    let (status, error) = put(
+        &app,
+        &answer(character_q),
+        &s.players[0],
+        json!({ "choice": "bind" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert!(error["errors"]["choice"].is_string());
+    for (q, who, body) in [
+        (character_q, &s.players[0], json!({ "choice": "jett" })),
+        (character_q, &s.players[1], json!({ "choice": "omen" })),
+        (map_q, &s.players[0], json!({ "choice": "bind" })),
+        (map_q, &s.players[1], json!({ "choice": "ascent" })),
+        (decider_q, &s.players[0], json!({ "yes": true })),
+        (decider_q, &s.players[1], json!({ "yes": false })),
+    ] {
+        let (status, saved) = put(&app, &answer(q), who, body).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+    }
+
+    // 1-0, 1-1 then 2-1: the series goes to its last game and every game has one jett and one omen.
+    for winner in [0, 1, 0] {
+        assert_eq!(
+            play(&app, &s, &series, &match_id, winner).await.0,
+            StatusCode::OK
+        );
+    }
+    post(
+        &app,
+        &format!("/tournaments/{}/status", series.tid),
+        &s.admin,
+        json!({ "status": "finished" }),
+    )
+    .await;
+    api_public::resolution::resolve_tournament(s.store.as_ref(), series.tid.parse().unwrap())
+        .await
+        .unwrap();
+    let (_, views) = get(&app, &pickem, &s.players[0]).await;
+    let view = |q: &str| {
+        views
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["id"] == q)
+            .unwrap()
+            .clone()
+    };
+    // A tie between two characters rewards both answers.
+    assert_eq!(
+        view(character_q)["correct_answer"],
+        json!({ "choices": ["jett", "omen"] })
+    );
+    assert_eq!(view(character_q)["my_answer"]["outcome"], "correct");
+    assert_eq!(
+        view(map_q)["correct_answer"],
+        json!({ "choices": ["bind"] })
+    );
+    assert_eq!(view(map_q)["my_answer"]["outcome"], "correct");
+    assert_eq!(view(decider_q)["correct_answer"], json!({ "value": true }));
+    assert_eq!(view(decider_q)["my_answer"]["outcome"], "correct");
+    let (_, other) = get(&app, &pickem, &s.players[1]).await;
+    let theirs = |q: &str| {
+        other
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["id"] == q)
+            .unwrap()["my_answer"]["outcome"]
+            .clone()
+    };
+    assert_eq!(theirs(character_q), "correct");
+    assert_eq!(theirs(map_q), "incorrect");
+    assert_eq!(theirs(decider_q), "incorrect");
+}

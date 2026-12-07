@@ -8,10 +8,11 @@ leur attribue des points, additionnés dans les classements. Routes et règles :
 
 | Élément | Emplacement |
 |---|---|
-| Notation pure (issues, points, égalités) | `domain::pickem` |
+| Notation pure (issues, points, égalités, barème `MatchScoring`) | `domain::pickem` |
 | Tables `prediction`, `pickem_question`, `pickem_answer`, `pickem_resolution` | `db/changelog/0019-predictions-pickem.yaml` |
+| Tables `prediction_config`, `pickem_cancellation` | `db/changelog/0023-prediction-config-and-cancellations.yaml` |
 | Persistance | `api-public/src/store/pickem*.rs` (trait `PickemStore`, en mémoire et PostgreSQL) |
-| Routes | `api-public/src/predictions.rs`, `api-public/src/pickem.rs` |
+| Routes | `api-public/src/predictions.rs`, `api-public/src/pickem.rs`, `api-public/src/prediction_config.rs` |
 | Résolution | `api-public/src/resolution.rs`, lancée par api-internal (`RESOLVE_INTERVAL_SECS`) |
 
 Les pronostics sont des données d'Epick'em : ils sont en base même pour un tournoi importé,
@@ -30,32 +31,91 @@ explicite. api-internal repasse sur tous les tournois qui ont des pronostics ou 
 compris, en commençant par le moins récemment résolu. `settled` décrit les résultats actuels et n'exclut
 jamais une correction ultérieure.
 
+## Contrats de résolution
+
+`resolution::resolve_question` renvoie, pour chaque question, un état à **trois valeurs** :
+
+| `Resolution` | Sens | Côté API |
+|---|---|---|
+| `Pending` | la donnée n'est pas encore arrivée (étape en cours, tournoi pas terminé) | `status: pending` |
+| `Void(motif)` | la donnée n'arrivera plus : réponses `void`, sans point, annulation enregistrée | `status: cancelled` + `cancellation_reason` |
+| `Known(Truth)` | la vérité est établie | `status: resolved` + `correct_answer` |
+
+`Truth` : `Participants` (égalités permises), `Choices`, `Number`, `Order`, `Boolean`. Un **zéro réel** est une
+valeur (`Number(0.0)`, `Boolean(false)`) et rapporte ses points ; une donnée jamais enregistrée est `Void`. Les motifs :
+`tournament_cancelled`, `subject_removed` (étape ou réglage disparu), `data_unavailable` (tournoi terminé sans la donnée).
+Tant que le tournoi se joue, une donnée manquante reste `Pending`.
+
+`TournamentFacts` porte l'état lu par la résolution : étapes, rangs, points, **matchs avec leurs participants** et **parties**
+(tournoi local seulement : un tournoi importé n'en conserve pas, ses questions de personnage, de carte ou de statistique ne
+sont donc pas proposées).
+
+### Familles de questions
+
+| Famille | `kind` | `params` | Réponse | Résolution |
+|---|---|---|---|---|
+| Vainqueur, qualifiés | `tournament_winner`, `step_qualifiers` | `{}` / `{ step_id }` | `participant_id` / `participant_ids` | rang 1 de la dernière étape / qualifiés de l'étape |
+| Meilleur participant ou équipe sur une statistique | `top_scorer` | `{}` (points du tournoi) ou `{ stat }` (statistique numérique) | `participant_id` | tournoi terminé : plus grand total, égalités permises ; aucun total positif → `Void` |
+| Choix le plus fréquent (personnage, carte) | `most_picked` | `{ stat }` (statistique à choix du jeu) | `choice` (clé d'option) | tournoi terminé : option la plus choisie dans les parties, égalités permises |
+| Total, nombre | `total` | `{ metric: matches \| games }` ou `{ metric: stat, stat }` | `count` (entier ≥ 0) | tournoi terminé : matchs terminés, parties terminées ou somme de la statistique |
+| Classement | `ranking` | `{ size }` (2 à `max_size`) | `participant_ids` (ordre exact) | dernière étape terminée, places 1 à `size` toutes distinctes, sinon `Void` |
+| Oui / non | `yes_no` | `{ predicate: decider_game }` ou `{ predicate: stat_threshold, stat, at_least }` | `yes` | tournoi terminé : une série est allée à sa dernière partie / une statistique a atteint le seuil |
+
+`GET /tournaments/{id}/pickem/templates` n'offre que ce qui est résoluble : `param_options` énumère les valeurs permises
+(statistiques du jeu, mesures, événements) et `reason` dit pourquoi un modèle manque. Pour un tournoi importé, la raison
+tient compte des capacités observées chez la source (`Capabilities`).
+
+### Pronostics de match : mode, points et rondes
+
+`prediction_config` (tournoi, puis étape qui l'emporte) règle le `mode`, les points du vainqueur, le bonus de score
+exact et le coefficient de chaque ronde (`domain::pickem::MatchScoring`, défaut 10, 5, aucune pondération : sans réglage les
+points sont ceux d'avant). Les points d'un duel et le bonus sont multipliés par le coefficient de la ronde du match
+(le dernier coefficient vaut pour les rondes suivantes) ; un classement FFA l'est aussi.
+
+- `match` : le pronostic ferme avec son match (statut, début, heure prévue, tournoi terminé).
+- `bracket` : toute l'étape ferme à `locks_at` (sinon le premier `scheduled_at` de l'étape) ou dès qu'elle a commencé,
+  vérifié à l'écriture avec l'horloge du serveur (`predictions::phase_locked`) ; le verrou du match s'applique toujours.
+- `combined` : verrou du match seul pour l'instant ; l'échéance de phase servira aux pronostics de tableau complet (#238).
+
+Le réglage d'une étape ne change plus une fois l'étape commencée, ni celui du tournoi une fois le tournoi terminé. Le
+déclencheur PostgreSQL `guard_prediction` ne vérifie que le verrou du match ; l'échéance de phase l'est dans l'API.
+
+### Annulation durable
+
+Après chaque résolution, `sync_cancellations` aligne `pickem_cancellation` sur les questions `Void` : une ligne par question
+(clé primaire), créée une seule fois avec les spectateurs qui avaient répondu, retirée si la question redevient résoluble.
+Le store ne renvoie **que** les annulations créées ; `ResolutionReport.cancelled` les porte et api-internal publie
+`pickem.question_cancelled` (identifiants seulement). Rejouer une résolution ou un résultat ne l'annonce pas deux fois, et une
+correction qui rend la question résoluble efface l'annulation et recrédite les points sans doublon (les points sont
+recalculés à partir de l'état, jamais incrémentés). La livraison aux appareils mobiles est portée par #251/#252.
+
 ## Ajouter un modèle de question
 
 1. **Nom :** ajouter la variante à `QuestionKind` (`store/pickem.rs`) et au test
    `enums_round_trip_through_their_database_text`. La colonne `kind` est un `varchar(32)` :
    aucune migration.
 2. **Disponibilité :** dans `pickem::templates`, dire quand le modèle est proposé et pourquoi il
-   ne l'est pas (`reason`). Ne proposer que ce qui est **résoluble** avec les données du tournoi :
-   un tournoi importé n'a ni barème ni statistiques, et ses capacités dépendent de la source
-   (`Capabilities`, ADR-003).
-3. **Réglages :** si le modèle en a (comme `step_id`), les valider dans `create_question` et les
-   ranger dans `params`.
-4. **Réponse attendue :** choix unique (`participant_id`) ou multiple (`participant_ids`, borné
-   par `expected_of`) dans `answer_question`.
-5. **Bonne réponse :** dans `resolution::question_answers`, renvoyer `None` tant que la question
-   n'est pas tranchée, `Some(vec![])` si elle ne pourra pas l'être (elle devient `void`), sinon les
-   bonnes réponses (plusieurs en cas d'égalité) et le nombre attendu.
-6. **Notation :** `resolution::score_answer` choisit `score_pick` ou `score_set` ; une notation
-   nouvelle s'ajoute à `domain::pickem`, avec ses tests.
+   ne l'est pas (`reason`), et lister dans `param_options` les valeurs permises de ses `params`.
+   Ne proposer que ce qui est **résoluble** avec les données du tournoi : un tournoi importé n'a ni
+   barème, ni parties, ni statistiques, et ses capacités dépendent de la source (`Capabilities`, ADR-003).
+3. **Réglages :** valider les `params` dans `pickem::build_params` contre `param_options`.
+4. **Réponse attendue :** ajouter la forme de réponse à `AnswerRequest` et sa validation dans
+   `answer_question` (choix, nombre, oui/non, un ou plusieurs inscrits) ; `expected_of` donne la taille
+   attendue d'une liste.
+5. **Vérité :** dans `resolution::resolve_question`, renvoyer `Pending` tant que la donnée peut arriver,
+   `Void(motif)` quand elle n'arrivera plus (et **jamais** pour un zéro réel), sinon `Known(Truth)`. Ajouter
+   une variante à `Truth` si aucune ne convient, et à `pickem::truth_json` pour `correct_answer`.
+6. **Notation :** `resolution::score_resolved` rapproche la réponse de la vérité ; une notation nouvelle
+   s'ajoute à `domain::pickem` avec ses tests.
 7. **Points par défaut :** `pickem::default_points`.
-8. **Tests :** un cas dans `tests/predictions.rs` (création refusée quand le modèle n'est pas
-   résoluble, réponse, résolution, classement).
+8. **Tests :** un cas dans `tests/predictions.rs` (création refusée quand le modèle n'est pas résoluble,
+   mauvaise forme de réponse, résolution, zéro réel, donnée manquante) et, pour une source importée,
+   dans `tests/external.rs`.
 
 ## Mise à jour et barème
 
 - Les abonnés reçoivent par WebSocket une invitation à relire les pronostics et les classements. Un événement de résultat déclenche le recalcul. Le passage périodique le reprend si un événement a été manqué. [Fonctionnement du temps réel](architecture/temps-reel.md)
-- Un duel rapporte 10 points pour le bon vainqueur. En BO3 ou BO5, le spectateur peut aussi pronostiquer le nombre de parties gagnées par chaque côté. Le score officiel exact ajoute 5 points. Un choix de vainqueur seul reste valable et une correction officielle entraîne un nouveau calcul.
+- Par défaut, un duel rapporte 10 points pour le bon vainqueur (réglable, voir « Pronostics de match : mode, points et rondes »). En BO3 ou BO5, le spectateur peut aussi pronostiquer le nombre de parties gagnées par chaque côté. Le score officiel exact ajoute 5 points par défaut. Un choix de vainqueur seul reste valable et une correction officielle entraîne un nouveau calcul.
 - Le classement général additionne tous les tournois, sans saison ni groupe privé.
 
 ## Protection des écritures et annonces
@@ -70,4 +130,4 @@ Une question accepte `opens_at` (par défaut : l'heure du serveur). Les réponse
 `opens_at`, même sans réponse. Les questions existantes gardent leur date de création comme ouverture.
 PostgreSQL vérifie ces bornes à l'écriture ; la résolution peut encore changer les issues ensuite.
 
-api-internal publie `predictions.updated` quand un verrouillage change et `pickem.resolved` quand une issue ou des points changent. Il annonce les changements de classement sur le sujet du tournoi et sur le sujet général avec `leaderboard.updated`. Au démarrage, il invalide une première fois l’état des verrous. Le passage périodique (`RESOLVE_INTERVAL_SECS`, 30 s par défaut) détecte aussi les échéances atteintes par le seul écoulement du temps. Les messages ne contiennent que des identifiants.
+api-internal publie `predictions.updated` quand un verrouillage change, `pickem.resolved` quand une issue ou des points changent et `pickem.question_cancelled` à la première annulation d'une question. Il annonce les changements de classement sur le sujet du tournoi et sur le sujet général avec `leaderboard.updated`. Au démarrage, il invalide une première fois l’état des verrous. Le passage périodique (`RESOLVE_INTERVAL_SECS`, 30 s par défaut) détecte aussi les échéances atteintes par le seul écoulement du temps. Les messages ne contiennent que des identifiants.

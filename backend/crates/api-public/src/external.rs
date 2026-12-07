@@ -907,6 +907,20 @@ pub(crate) async fn is_external(state: &AppState, tournament_id: Uuid) -> Result
         .is_some())
 }
 
+/// Capacités **observées** dans les données du tournoi importé ; `None` pour un tournoi local.
+pub(crate) async fn external_capabilities(
+    state: &AppState,
+    tournament_id: Uuid,
+) -> Result<Option<Capabilities>, ApiError> {
+    Ok(state
+        .sync
+        .store()
+        .find_by_tournament(tournament_id)
+        .await
+        .map_err(store_error)?
+        .map(|record| record.capabilities))
+}
+
 /// Refuse toute écriture sur un tournoi géré par une source externe (`409
 /// externally_managed`) : ses données viennent de la synchronisation, pas de l'API.
 pub async fn protect_external(

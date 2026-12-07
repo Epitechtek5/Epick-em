@@ -44,8 +44,10 @@ pub use self::matches::{
 };
 pub use self::memory::MemoryStore;
 pub use self::pickem::{
-    Answer, AnswerInput, DuelScore, LeaderboardEntry, PickOutcome, PickemStore, Prediction,
-    PredictionInput, Question, QuestionInput, QuestionKind, QuestionUpdate, Resolved,
+    Answer, AnswerInput, Cancellation, CancellationReason, DuelScore, LeaderboardEntry,
+    NewCancellation, PickOutcome, PickemStore, Prediction, PredictionConfig, PredictionConfigInput,
+    PredictionInput, PredictionMode, Question, QuestionInput, QuestionKind, QuestionUpdate,
+    Resolved,
 };
 pub use self::postgres::PgStore;
 pub use self::projection::{

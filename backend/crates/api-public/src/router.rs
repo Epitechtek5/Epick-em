@@ -50,6 +50,7 @@ fn api_routes(cfg: &mut ServiceConfig) {
         .configure(crate::invitations::routes)
         .configure(crate::external::routes)
         .configure(crate::predictions::routes)
+        .configure(crate::prediction_config::routes)
         .configure(crate::pickem::routes);
 }
 
