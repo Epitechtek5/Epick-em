@@ -296,3 +296,35 @@ it('allows only one concurrent callback to consume the state', async () => {
     results.filter((result) => result.status === 'fulfilled'),
   ).toHaveLength(1);
 });
+
+it('refuses to open a provider response with a mismatched OAuth state', async () => {
+  const url = authorize();
+  jest
+    .mocked(apiRequest)
+    .mockResolvedValueOnce({ authorization_url: url, state: 'different' });
+  await expect(startGoogle()).rejects.toMatchObject({
+    code: 'invalid_oauth_state',
+  });
+  expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
+  expect(saved).toBeNull();
+});
+it('clears pending OAuth state when the system browser fails', async () => {
+  authorize();
+  const failure = new Error('Browser unavailable');
+  jest.mocked(WebBrowser.openAuthSessionAsync).mockRejectedValueOnce(failure);
+  await expect(startGoogle()).rejects.toBe(failure);
+  expect(saved).toBeNull();
+  await expect(
+    consumeGoogle(redirect + '?state=expected&code=code', null),
+  ).rejects.toMatchObject({ code: 'invalid_oauth_state' });
+});
+it.each(['', '&code=one&code=two'])(
+  'consumes valid callback state once even when the code is invalid (%s)',
+  async (query) => {
+    seed();
+    await expect(
+      consumeGoogle(redirect + '?state=expected' + query, null),
+    ).rejects.toMatchObject({ code: 'invalid_oauth_state' });
+    expect(saved).toBeNull();
+  },
+);

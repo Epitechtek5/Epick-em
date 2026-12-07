@@ -765,3 +765,60 @@ async fn invalid_stat_files_are_refused_in_both_formats() {
     let (_, after) = export(&app, "/stats/export?format=json", &admin).await;
     assert_eq!(after, as_json);
 }
+
+#[actix_web::test]
+async fn invalid_scopes_options_and_encodings_leave_stat_definitions_and_links_intact() {
+    let (_, app, admin, _) = setup().await;
+    let game = create_game(&app, &admin, "League").await;
+    let stat = create_stat(&app, &admin, "Points", "points").await;
+    link(&app, &admin, &game, &stat).await;
+    let before = export(&app, "/stats/export", &admin).await;
+    for (path, file, reason) in [
+        (
+            "/stats/import?format=csv",
+            "name,key,type,games,scope,options\nA,a,flat,,round,\n",
+            "round",
+        ),
+        (
+            "/stats/import?format=csv",
+            "name,key,type,games,scope,options\nA,a,select,,match,[\n",
+            "options",
+        ),
+        (
+            "/stats/import",
+            r#"{"version":1,"stats":[{"name":"Choice","key":"choice","type":"select","games":["League"],"options":{"Another":[{"key":"win","label":"Win"}]}}]}"#,
+            "Another",
+        ),
+        (
+            "/games/import",
+            r#"{"version":1,"games":[{"name":"League","stats":[{"name":"Points","key":"points","type":"flat","scope":"match"}]}]}"#,
+            "scope",
+        ),
+        (
+            "/games/import",
+            r#"{"version":1,"games":[{"name":"League","stats":[{"name":"Choice","key":"choice","type":"select","options":[{"key":"win","label":"Win"},{"key":"win","label":"Again"}]}]}]}"#,
+            "options",
+        ),
+    ] {
+        let (status, error) = send_raw(&app, path, &admin, file).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(
+            error["errors"]["file"].as_str().unwrap().contains(reason),
+            "{error}"
+        );
+    }
+    for path in [
+        "/stats/import?format=csv",
+        "/games/import?format=csv",
+        "/teams/import?format=csv",
+    ] {
+        let req = request(TestRequest::post(), path, Some(&admin)).set_payload(vec![0xff, 0xfe]);
+        let (status, body) = call(&app, req).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert!(
+            body["errors"]["file"].as_str().unwrap().contains("UTF-8"),
+            "{body}"
+        );
+    }
+    assert_eq!(export(&app, "/stats/export", &admin).await, before);
+}

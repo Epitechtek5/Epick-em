@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import i18n from '@/i18n';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   PublicTournamentsScreen,
@@ -15,7 +16,10 @@ import {
 } from '../src/features/tournaments/api';
 
 jest.mock('../src/components/matches/MatchBracket', () => ({
-  MatchBracket: () => null,
+  MatchBracket: ({ open }: { open: (id: string) => void }) => {
+    const { Text } = jest.requireActual('react-native');
+    return <Text onPress={() => open('match')}>Select final</Text>;
+  },
 }));
 jest.mock('react-native-gesture-handler', () => ({
   GestureHandlerRootView: jest.requireActual('react-native').View,
@@ -97,8 +101,16 @@ it('shows public match participants, schedules and results without authenticatio
       status: 'registered',
     },
   ]);
-  jest.mocked(getPublicPlayerRanking).mockResolvedValue([]);
-  jest.mocked(getPublicTeamRanking).mockResolvedValue([]);
+  jest
+    .mocked(getPublicPlayerRanking)
+    .mockResolvedValue([
+      { rank: 1, participant_id: 'alice', username: 'Alice', points: 10 },
+    ]);
+  jest
+    .mocked(getPublicTeamRanking)
+    .mockResolvedValue([
+      { rank: 2, tournament_team_id: 'team', name: 'Falcons', points: 8 },
+    ]);
   jest.mocked(listPublicSteps).mockResolvedValue([
     {
       id: 'step',
@@ -143,8 +155,34 @@ it('shows public match participants, schedules and results without authenticatio
       ],
     },
   ]);
+  jest.mocked(listPublicMatches).mockRejectedValueOnce(new Error('offline'));
   await render(<PublicTournamentDetailsScreen />);
-  expect(await screen.findByText(/Alice.*10/)).toBeTruthy();
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  expect(await screen.findByText('#1 Alice · Win · 10 pts')).toBeOnTheScreen();
   expect(screen.getAllByText(/20 Nov 2026/)).toHaveLength(2);
-  expect(router.replace).not.toHaveBeenCalled();
+  expect(screen.getByText('#1 Alice · 10 points')).toBeOnTheScreen();
+  expect(screen.getByText(/^#2 Falcons/)).toHaveTextContent(/8/);
+  await fireEvent.press(screen.getByText(i18n.t('matches.bracket')));
+  await fireEvent.press(screen.getByText('Select final'));
+  expect(screen.getAllByText('#1 Alice · Win · 10 pts').length).toBeGreaterThan(
+    0,
+  );
+  await fireEvent.press(screen.getByText(i18n.t('common.back')));
+  expect(screen.queryByText('Select final')).toBeNull();
+  await fireEvent.press(screen.getByLabelText(i18n.t('common.back')));
+  expect(router.replace).toHaveBeenLastCalledWith('/public-tournaments');
+});
+
+it('allows a visitor to recover from repeated catalog outages', async () => {
+  jest
+    .mocked(listPublicTournaments)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'));
+  await render(<PublicTournamentsScreen />);
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  expect(
+    await screen.findByLabelText('View Demo public tournament'),
+  ).toBeOnTheScreen();
+  expect(listPublicTournaments).toHaveBeenCalledTimes(3);
 });

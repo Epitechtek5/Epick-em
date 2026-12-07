@@ -16,6 +16,6 @@ module.exports = {
     '!src/api/generated/**',
   ],
   coverageReporters: ['text-summary', 'json-summary', 'lcovonly'],
-  coverageThreshold: { global: { lines: 90 } },
+  coverageThreshold: { global: { lines: 95 } },
   clearMocks: true,
 };

@@ -39,6 +39,7 @@ const URL: &str = "https://fake.test/t/winter-cup";
 /// en panne à la demande. L'épreuve `main` a un tableau à élimination simple, Alice contre Bob,
 /// dont le set se termine à la demande (`finished`).
 struct FakeSource {
+    next_fetch_error: std::sync::Mutex<Option<ConnectorError>>,
     down: AtomicBool,
     finished: AtomicBool,
     paused: AtomicBool,
@@ -201,6 +202,9 @@ impl TournamentConnector for FakeSource {
         tournament: &ExternalTournamentRef,
         event_ids: &[String],
     ) -> Result<ExternalTournament, ConnectorError> {
+        if let Some(error) = self.next_fetch_error.lock().unwrap().take() {
+            return Err(error);
+        }
         while self.paused.load(Ordering::SeqCst) {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
@@ -272,6 +276,7 @@ async fn build<F: std::future::Future<Output = ()>>(
     promote: impl FnOnce(String) -> F,
 ) -> (app_type!(), Setup) {
     let source = Arc::new(FakeSource {
+        next_fetch_error: Default::default(),
         down: AtomicBool::new(false),
         finished: AtomicBool::new(false),
         paused: AtomicBool::new(false),
@@ -1250,4 +1255,47 @@ async fn synchronisations_publish_only_real_changes() {
                 cause: ChangeCause::ExternalSync,
             }
     }));
+}
+
+#[actix_web::test]
+async fn first_snapshot_failure_rolls_back_the_source_and_the_tournament_and_allows_retry() {
+    let (app, s) = setup().await;
+    let input = json!({"url": URL, "event_ids": ["main"], "game_id": s.game});
+    *s.source.next_fetch_error.lock().unwrap() = Some(ConnectorError::Unavailable(
+        "private provider response".into(),
+    ));
+    let (status, body) = post(&app, "/external-tournaments", &s.admin, input).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    assert_eq!(body["error"], "external_unavailable");
+    assert!(!body.to_string().contains("private provider response"));
+    for resource in ["/external-tournaments", "/tournaments"] {
+        let (status, body) = get(&app, resource, &s.admin).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, json!([]));
+    }
+    let source = import(&app, &s).await;
+    assert!(source["tournament_id"].is_string());
+}
+
+#[actix_web::test]
+async fn import_name_conflict_preserves_the_existing_local_tournament() {
+    let (app, s) = setup().await;
+    let (status, local) = post(&app, "/tournaments", &s.admin, json!({
+        "name":"Winter Cup", "game_id":s.game, "participant_type":"solo",
+        "max_participants":8, "start_date":"2026-01-01T10:00:00Z", "end_date":"2026-01-02T10:00:00Z"
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{local}");
+    let (status, body) = post(
+        &app,
+        "/external-tournaments",
+        &s.admin,
+        json!({"url":URL, "event_ids":["main"], "game_id":s.game}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["error"], "tournament_name_taken");
+    let (_, sources) = get(&app, "/external-tournaments", &s.admin).await;
+    assert_eq!(sources, json!([]));
+    let (_, tournaments) = get(&app, "/tournaments", &s.admin).await;
+    assert_eq!(tournaments[0]["id"], local["id"]);
 }

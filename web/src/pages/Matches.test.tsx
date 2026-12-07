@@ -213,6 +213,44 @@ describe('Matchs d’une étape', () => {
 })
 
 describe('Détail d’un match', () => {
+  it('saves only changed match fields and returns to the updated match', async () => {
+    signInAs('admin')
+    const match = makeMatch({ participants: [participant('match', P_ME.id), participant('match', P_BOB.id)] })
+    const { fetchMock } = server({ matches: { [POOLS_ONGOING.id]: [match] } })
+    const user = userEvent.setup()
+    renderApp(`${stepPath(POOLS_ONGOING)}/matches/${match.id}/edit`)
+    const save = await screen.findByRole('button', { name: 'Enregistrer' })
+    await user.click(save)
+    expect(await screen.findByText('Aucune modification à enregistrer.')).toBeVisible()
+    expect(calls(fetchMock, 'PATCH', match.id)).toHaveLength(0)
+    await user.selectOptions(screen.getByLabelText('Format du match'), '3')
+    await user.click(save)
+    expect(await screen.findByText('Le match 1 a été modifié.')).toBeVisible()
+    expect(calls(fetchMock, 'PATCH', match.id)).toEqual([{ url: expect.stringContaining(match.id), body: { best_of: 3 } }])
+  })
+
+  it('refreshes match details after a deletion conflict and lets the administrator retry', async () => {
+    signInAs('admin')
+    const match = makeMatch({ participants: [participant('match', P_ME.id), participant('match', P_BOB.id)] })
+    const { fetchMock, state } = server({ matches: { [POOLS_ONGOING.id]: [match] } })
+    state.on = (path, method) => {
+      if (path.endsWith(match.id) && method === 'DELETE') return jsonResponse(409, { error: 'invalid_status_transition' })
+    }
+    const user = userEvent.setup()
+    renderApp(`${stepPath(POOLS_ONGOING)}/matches/${match.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le match' }))
+    await confirm(user, 'Supprimer le match')
+    expect(await screen.findByText(/Ce match ne peut pas être supprimé/)).toBeVisible()
+    expect(state.matches[POOLS_ONGOING.id]).toEqual([match])
+    state.on = undefined
+    await user.click(await screen.findByRole('button', { name: 'Actualiser le match' }))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le match' }))
+    await confirm(user, 'Supprimer le match')
+    expect(await screen.findByText('Le match 1 a été supprimé.')).toBeVisible()
+    expect(calls(fetchMock, 'DELETE', match.id)).toHaveLength(2)
+    expect(state.matches[POOLS_ONGOING.id]).toEqual([])
+  })
+
   it('administrateur : saisit les résultats validés, termine après confirmation et voit la clôture de l’étape', async () => {
     signInAs('admin')
     const match = makeMatch({ participants: [participant('m', P_ME.id), participant('m', P_BOB.id)] })

@@ -372,3 +372,70 @@ it('ignores an old account login failure after a newer login succeeds', async ()
   await oldLogin;
   expect(client.session?.access_token).toBe(access);
 });
+
+it('rejects invalid authentication responses before persisting a session', async () => {
+  const failure = new Error('offline');
+  await expect(
+    client.authenticateWith(async () => {
+      throw failure;
+    }),
+  ).rejects.toBe(failure);
+  await expect(
+    client.authenticateWith(async () => ({
+      mfa_required: true,
+      mfa_token: '',
+      expires_in: 30,
+    })),
+  ).rejects.toThrow('Invalid challenge response');
+  await expect(
+    client.authenticateWith(async () => ({ ...tokens, expires_in: 0 })),
+  ).rejects.toThrow('Invalid session response');
+  expect(client.challenge).toBeNull();
+  expect(client.session).toBeNull();
+  expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+});
+it('removes incomplete sessions and can authenticate after a storage failure', async () => {
+  jest
+    .mocked(SecureStore.getItemAsync)
+    .mockResolvedValue(JSON.stringify({ access_token: 'partial' }));
+  await client.restore();
+  expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('epickem.session');
+  await expect(client.request('/me')).rejects.toMatchObject({ status: 401 });
+  expect(fetch).not.toHaveBeenCalled();
+  jest
+    .mocked(SecureStore.setItemAsync)
+    .mockRejectedValueOnce(new Error('storage unavailable'));
+  await expect(authenticate()).rejects.toThrow('storage unavailable');
+  await authenticate();
+  expect(client.session?.access_token).toBe(access);
+});
+it('rejects a stale profile after logout and never sends protected requests after a late refresh', async () => {
+  await authenticate();
+  let resolve!: (value: Response) => void;
+  jest.mocked(fetch).mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const profileRequest = client.currentUser();
+  await client.clear();
+  resolve(response(200, profile));
+  await expect(profileRequest).rejects.toMatchObject({ status: 401 });
+  await authenticate();
+  client.session!.expiresAt = 0;
+  jest.mocked(fetch).mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const expiredRequest = client.request('/private');
+  await client.clear();
+  resolve(response(200, tokens));
+  await expect(expiredRequest).rejects.toMatchObject({ status: 401 });
+  expect(fetch).not.toHaveBeenCalledWith(
+    expect.stringContaining('/private'),
+    expect.anything(),
+  );
+});

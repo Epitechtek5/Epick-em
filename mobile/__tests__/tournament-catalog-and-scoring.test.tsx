@@ -12,7 +12,8 @@ import {
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
-import { listGames } from '../src/features/games/api';
+import { ApiError } from '@/lib/api';
+import { getGame, listGames } from '../src/features/games/api';
 import { listGameStats } from '../src/features/stats/api';
 import * as api from '../src/features/tournaments/api';
 import { getUser } from '../src/features/users/api';
@@ -23,8 +24,9 @@ import TournamentScoringScreen from '../src/screens/tournaments/TournamentScorin
 import { id, tournament } from './fixtures/tournament';
 
 jest.mock('../src/features/stats/api');
+const mockSource = jest.fn().mockResolvedValue(null);
 jest.mock('../src/features/tournaments/external', () => ({
-  externalApi: () => ({ source: async () => null }),
+  externalApi: () => ({ source: mockSource }),
 }));
 
 beforeEach(setupTournamentScreen);
@@ -191,5 +193,21 @@ it('keeps individual ranks when a user lookup fails and displays the aggregate t
     '18 points',
   ]) {
     expect(await screen.findByText(label)).toBeTruthy();
+  }
+});
+
+it('retries a denied catalog and retains tournaments when optional source and game details are offline', async () => {
+  jest.mocked(api.listTournaments).mockResolvedValue([tournament]);
+  jest.mocked(getGame).mockRejectedValue(new Error('missing game'));
+  mockSource
+    .mockRejectedValueOnce(new ApiError(403, 'private'))
+    .mockRejectedValue(new Error('offline'));
+  try {
+    await render(<TournamentsScreen />);
+    await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+    expect(await screen.findByText(tournament.name)).toBeOnTheScreen();
+    expect(mockSource).toHaveBeenLastCalledWith(tournament.id, false);
+  } finally {
+    mockSource.mockResolvedValue(null);
   }
 });

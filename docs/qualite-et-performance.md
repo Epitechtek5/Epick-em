@@ -13,7 +13,7 @@ Les mesures de charge sont dans [`exploitation/tests-de-charge.md`](exploitation
 | Mobile | `cd mobile && npm test` | Jest + React Native Testing Library |
 | Charge | `loadtest/run-local.sh` | environnement isolé et jetable, voir *Tests de charge* |
 
-La CI exige 90 % de couverture des lignes pour chaque composant modifié. Les commandes locales et les rapports LCOV sont décrits dans le [guide de contribution](../CONTRIBUTING.md).
+La CI exige 95 % de couverture des lignes pour chaque composant modifié. Les commandes locales et les rapports LCOV sont décrits dans le [guide de contribution](../CONTRIBUTING.md).
 
 ## Moteur de compétition
 

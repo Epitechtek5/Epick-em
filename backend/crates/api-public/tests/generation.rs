@@ -1819,3 +1819,129 @@ async fn a_forfeit_sends_the_opponent_through() {
     };
     assert!(rank_of(&present) < rank_of(&absent), "{ranking}");
 }
+
+#[actix_web::test]
+async fn match_evidence_requires_a_supported_file_and_round_trips_the_image() {
+    let (app, setup) = setup(2).await;
+    let (_, _, run) = running(&app, &setup, step("single_elim", "duel", 2, 1), None).await;
+    generate(&app, &setup, &run).await;
+    let found = matches(&app, &setup, &run).await.remove(0);
+    let path = format!(
+        "{}/matches/{}/evidence/{}",
+        run.base(),
+        id(&found),
+        Uuid::new_v4()
+    );
+    let png = data_encoding::BASE64.decode(b"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2cAAAAASUVORK5CYII=").unwrap();
+    let upload = |content_type, filename, data: Vec<u8>| {
+        request(TestRequest::put(), &path, Some(&setup.players[0]))
+            .insert_header(("content-type", content_type))
+            .insert_header(("x-filename", filename))
+            .set_payload(data)
+    };
+    for (media, filename, payload, field) in [
+        ("image/jpeg", "score.jpg", png.clone(), "evidence"),
+        ("image/png", "score.png", png[..40].to_vec(), "evidence"),
+        ("image/png", "", png.clone(), "filename"),
+    ] {
+        let (status, error) = call(&app, upload(media, filename, payload)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"][field].is_string(), "{error}");
+    }
+    let (status, receipt) = call(&app, upload("image/png", "score.png", png.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{receipt}");
+    let response = actix_web::test::call_service(
+        &app,
+        request(TestRequest::get(), &path, Some(&setup.players[0])).to_request(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers().get("content-type").unwrap(), "image/png");
+    assert_eq!(actix_web::test::read_body(response).await.as_ref(), png);
+}
+
+#[actix_web::test]
+async fn correcting_a_swiss_result_archives_the_old_pairings_and_resolves_its_dispute() {
+    let (app, s) = setup(4).await;
+    let (_, _, run) = running(&app, &s, step("swiss", "duel", 4, 3), None).await;
+    assert_eq!(generate(&app, &s, &run).await.0, StatusCode::CREATED);
+    let first = matches(&app, &s, &run).await;
+    let corrected = &first[0];
+    let base = format!("{}/matches/{}", run.base(), id(corrected));
+    let report = report_for(corrected, true);
+    let preview = format!("{base}/correction-preview");
+    let input = json!({"report":report,"reason":"Verified the official score sheet"});
+    assert_eq!(
+        post(&app, &preview, &s.admin, input.clone()).await.0,
+        StatusCode::CONFLICT
+    );
+    for found in &first {
+        let winner = &members(found)[0];
+        let (status, result) = finish_match(&app, &s, &run, found, winner, None).await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+    }
+    let old: Vec<String> = matches(&app, &s, &run)
+        .await
+        .iter()
+        .filter(|m| m["round"] == 2)
+        .map(id)
+        .collect();
+    assert_eq!(old.len(), 2);
+    let workflow = format!("{base}/workflow");
+    let mut reporter = None;
+    for player in &s.players {
+        let (status, view) = get(&app, &workflow, player).await;
+        if status == StatusCode::OK && view["participant_id"].is_string() {
+            reporter = Some(player);
+            break;
+        }
+    }
+    let reporter = reporter.unwrap();
+    let dispute = json!({
+        "operation_id": Uuid::new_v4(),
+        "revision": 0,
+        "action": {
+            "kind": "dispute",
+            "reason": "Incorrect winner",
+            "submission_id": null,
+            "evidence": []
+        }
+    });
+    let (status, view) = post(&app, &workflow, reporter, dispute).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(
+        post(&app, &preview, reporter, input.clone()).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let (status, impact) = post(&app, &preview, &s.admin, input.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{impact}");
+    let impacted = impact["affected"].as_array().unwrap();
+    assert_eq!(impacted.len(), 2);
+    assert!(impacted.iter().all(
+        |m| m["archived"] == true && old.contains(&m["match_id"].as_str().unwrap().to_string())
+    ));
+    let (status, audit) = post(
+        &app,
+        &format!("{base}/corrections"),
+        &s.admin,
+        json!({
+            "operation_id":Uuid::new_v4(),"revision":impact["revision"],"report":report,
+            "reason":input["reason"],"reset_downstream":true
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{audit}");
+    assert_eq!(audit["disputes"][0]["decision"]["accepted"], true);
+    let active = matches(&app, &s, &run).await;
+    assert_eq!(active.iter().filter(|m| m["round"] == 2).count(), 2);
+    assert!(active.iter().all(|m| !old.contains(&id(m))));
+    let official = active.iter().find(|m| id(m) == id(corrected)).unwrap();
+    let corrected_winner = &members(corrected)[1];
+    let actual_winner = official["participants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["result"] == "win")
+        .unwrap();
+    assert_eq!(actual_winner["participant_id"], corrected_winner.as_str());
+}

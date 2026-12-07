@@ -13,6 +13,6 @@ make lint
 make test
 ```
 
-Les jobs web, mobile et backend exigent chacun **90 % des lignes exécutables couvertes** pour le composant modifié. Les rapports LCOV sont disponibles dans les artefacts GitHub Actions, y compris si le seuil échoue. Pour reproduire le contrôle web ou mobile, exécuter `npm ci` puis `npm run test:coverage` depuis le dossier concerné. Depuis `backend/`, le contrôle Rust se reproduit avec `cargo llvm-cov --workspace --locked --fail-under-lines 90 -- --include-ignored`. Il nécessite le composant Rust `llvm-tools-preview`, PostgreSQL migré et Redis accessibles via `DATABASE_URL` et `REDIS_URL`.
+Les jobs web, mobile et backend exigent chacun **95 % des lignes exécutables couvertes** pour le composant modifié. Les rapports LCOV sont disponibles dans les artefacts GitHub Actions, y compris si le seuil échoue. Pour reproduire le contrôle web ou mobile, exécuter `npm ci` puis `npm run test:coverage` depuis le dossier concerné. Depuis `backend/`, le contrôle Rust se reproduit avec `cargo llvm-cov --workspace --locked --fail-under-lines 95 -- --include-ignored`. Il nécessite le composant Rust `llvm-tools-preview`, PostgreSQL migré et Redis accessibles via `DATABASE_URL` et `REDIS_URL`.
 
 Une décision d'architecture se documente par un ADR dans [`docs/adr/`](docs/adr/README.md).

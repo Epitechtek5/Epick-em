@@ -1269,3 +1269,496 @@ async fn an_import_never_changes_the_nature_of_a_stat() {
     .await;
     assert_eq!(status, StatusCode::OK, "{report}");
 }
+
+fn workflow_action(revision: u32, action: Value) -> Value {
+    json!({ "operation_id": Uuid::new_v4(), "revision": revision, "action": action })
+}
+
+#[actix_web::test]
+async fn game_reports_require_a_decided_series_and_preserve_the_official_scores() {
+    let (app, s) = setup().await;
+    let series = series(&app, &s, "pool").await;
+    let mid = new_match(&app, &s, &series, 3).await;
+    let base = format!("{}/{mid}", series.matches());
+    let path = format!("{base}/workflow");
+    let winner = &series.ids[0];
+    let game = json!({
+        "attributes": {"map":"bind","mvp":winner},
+        "results":[
+            {"participant_id":winner,"stats":{"kills":4}},
+            {"participant_id":series.ids[1],"stats":{"kills":1}}
+        ]
+    });
+    let mut invalid_games = vec![
+        (json!({"games":[game]}), "games"),
+        (json!({"games":[game,game,game]}), "games"),
+        (
+            json!({"games":[game,game],"results":game["results"]}),
+            "results",
+        ),
+    ];
+    for (pointer, value, field) in [
+        ("/attributes/map", json!("unknown"), "attributes"),
+        ("/results/0/participant_id", json!(series.ids[1]), "results"),
+        ("/results/0/rank", json!(3), "results"),
+        ("/results/0/games_won", json!(1), "results"),
+        (
+            "/results/0/stats",
+            json!({"players":{"anonymous":{"kills":1}}}),
+            "results",
+        ),
+        (
+            "/results/0/stats",
+            json!({"players":{Uuid::new_v4().to_string():{"kills":1}}}),
+            "results",
+        ),
+        ("/results/0/stats", json!({"unregistered":1}), "results"),
+    ] {
+        let mut malformed = game.clone();
+        let key = pointer.rsplit('/').next().unwrap();
+        let parent = pointer.rsplit_once('/').unwrap().0;
+        malformed.pointer_mut(parent).unwrap()[key] = value;
+        invalid_games.push((json!({"games":[malformed, game]}), field));
+    }
+    for (report, field) in invalid_games {
+        let attempt = workflow_action(
+            0,
+            json!({"kind":"adjudicate","reason":"Referee review","report":report}),
+        );
+        let (status, error) = post(&app, &path, &s.admin, attempt).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{report}: {error}");
+        assert!(error["errors"][field].is_string(), "{error}");
+    }
+    assert_eq!(
+        get(&app, &format!("{base}/games"), &s.admin).await.1,
+        json!([])
+    );
+    let report = json!({"games":[game,game]});
+    let mut competitors = Vec::new();
+    for token in &s.players {
+        let (_, view) = get(&app, &path, token).await;
+        if view["participant_id"].is_string() {
+            competitors.push(token);
+        }
+    }
+    assert_eq!(competitors.len(), 2);
+    for (revision, token) in competitors.iter().enumerate() {
+        let submit = workflow_action(revision as u32, json!({"kind":"submit","report":report}));
+        let (status, view) = post(&app, &path, token, submit).await;
+        assert_eq!(status, StatusCode::OK, "{view}");
+        let submission = &view["workflow"]["submissions"][0];
+        if revision == 0 {
+            assert_eq!(submission["status"], "pending");
+            assert_eq!(
+                get(&app, &format!("{base}/games"), &s.admin).await.1,
+                json!([])
+            );
+            let (status, _) = post(
+                &app,
+                &path,
+                token,
+                workflow_action(1, json!({"kind":"submit","report":report})),
+            )
+            .await;
+            assert_eq!(status, StatusCode::CONFLICT);
+        } else {
+            assert_eq!(submission["status"], "accepted");
+        }
+    }
+    let (_, official) = get(&app, &base, &s.admin).await;
+    assert_eq!(official["status"], "finished", "{official}");
+    let result = of(&official["participants"], winner);
+    assert_eq!(result["games_won"], 2);
+    assert_eq!(result["points"], 12.0);
+    assert_eq!(result["result"], "win");
+    let (_, games) = get(&app, &format!("{base}/games"), &s.admin).await;
+    assert_eq!(games.as_array().unwrap().len(), 2);
+    for game in games.as_array().unwrap() {
+        assert_eq!(game["attributes"]["mvp"], winner.as_str());
+        assert_eq!(game["status"], "finished");
+    }
+}
+
+#[actix_web::test]
+async fn series_import_validates_games_and_recalculates_scores_and_rank() {
+    let (app, s) = setup().await;
+    let series = series(&app, &s, "pool").await;
+    let mid = new_match(&app, &s, &series, 3).await;
+    for _ in 0..2 {
+        assert_eq!(play(&app, &s, &series, &mid, 0).await.0, StatusCode::OK);
+    }
+    let exported: Value = serde_json::from_str(&export_file(&app, &s.admin, "json").await).unwrap();
+    let mut copy = exported["tournaments"][0].clone();
+    copy["name"] = json!("Imported series");
+    let original = copy["steps"][0]["matches"][0].clone();
+    let first = &original["games"][0]["participants"][0];
+    for (parent, key, value, problem) in [
+        ("", "number", json!(0), "number"),
+        ("", "next_slot", json!(3), "next_slot"),
+        ("", "loser_next", json!(1), "loser_next"),
+        ("/participants/0", "games_won", json!(-1), "games_won"),
+        ("/participants/0", "slot", json!(0), "slot"),
+        ("", "status", json!("scheduled"), "scheduled"),
+        ("/games/0", "status", json!("cancelled"), "finished"),
+        ("/games/0", "status", json!("ongoing"), "dernière"),
+        ("/games/1", "status", json!("ongoing"), "en cours"),
+        ("/games/0", "started_at", json!("yesterday"), "started_at"),
+        ("/games/0", "participants", json!([]), "participants"),
+        (
+            "/games/0",
+            "participants",
+            json!([first, first]),
+            "plusieurs fois",
+        ),
+        (
+            "/games/0/participants/0",
+            "user",
+            json!("not-entered"),
+            "ne joue pas",
+        ),
+        ("/games/0/participants/0", "rank", json!(3), "rang"),
+        (
+            "/games/0/participants/0",
+            "stats",
+            json!({"unknown":1}),
+            "stats",
+        ),
+        ("/games/0", "attributes", json!(false), "objet"),
+        (
+            "/games/0",
+            "attributes",
+            json!({"mvp":{"other":"player0"}}),
+            "inattendue",
+        ),
+        (
+            "/games/0",
+            "attributes",
+            json!({"mvp":{"team":42,"user":"player0"}}),
+            "mvp",
+        ),
+    ] {
+        let mut document = copy.clone();
+        let item = &mut document["steps"][0]["matches"][0];
+        item.pointer_mut(parent).unwrap()[key] = value;
+        let (status, error) = import_file(
+            &app,
+            &s.admin,
+            "json",
+            json!({"version":1,"tournaments":[document]}).to_string(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{key}: {error}");
+        assert!(error.to_string().contains(problem), "{key}: {error}");
+    }
+    assert_eq!(
+        serde_json::from_str::<Value>(&export_file(&app, &s.admin, "json").await).unwrap(),
+        exported
+    );
+    let item = &mut copy["steps"][0]["matches"][0];
+    for game in item["games"].as_array_mut().unwrap() {
+        for entry in game["participants"].as_array_mut().unwrap() {
+            entry["points"] = json!(999);
+        }
+    }
+    for entry in item["participants"].as_array_mut().unwrap() {
+        entry["stats"]["kills"] = json!(if entry["result"] == "win" { 100 } else { 1 });
+        entry["rank"] = Value::Null;
+        entry["games_won"] = Value::Null;
+    }
+    let (status, report) = import_file(
+        &app,
+        &s.admin,
+        "json",
+        json!({"version":1,"tournaments":[copy]}).to_string(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{report}");
+    assert_eq!(report["created"], 1);
+    let saved: Value = serde_json::from_str(&export_file(&app, &s.admin, "json").await).unwrap();
+    let saved = &tournament_named(&saved, "Imported series")["steps"][0]["matches"][0];
+    assert_eq!(saved["games"], original["games"]);
+    for entry in saved["participants"].as_array().unwrap() {
+        let source = original["participants"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["user"] == entry["user"])
+            .unwrap();
+        for field in ["games_won", "rank", "result", "points"] {
+            assert_eq!(entry[field], source[field], "{field}: {entry}");
+        }
+    }
+}
+
+#[actix_web::test]
+async fn scheduling_and_disputed_results_require_the_right_actor_and_revision() {
+    let (app, s) = setup().await;
+    let series = series(&app, &s, "pool").await;
+    let mid = new_match(&app, &s, &series, 1).await;
+    let path = format!("{}/{mid}/workflow", series.matches());
+    let mut player = None;
+    for token in &s.players {
+        let (_, view) = get(&app, &path, token).await;
+        if view["participant_id"].is_string() {
+            player = Some(token);
+            break;
+        }
+    }
+    let player = player.unwrap();
+    let score = json!({"results":[{"participant_id":series.ids[0],"rank":1,"stats":{}},{"participant_id":series.ids[1],"rank":2,"stats":{}}]});
+    for action in [
+        json!({"kind":"schedule","duration_minutes":30}),
+        json!({"kind":"call"}),
+        json!({"kind":"delay","minutes":10,"reason":"Round overrun"}),
+        json!({"kind":"attendance","participant_id":series.ids[0],"status":"absent","reason":"Absent"}),
+        json!({"kind":"adjudicate","reason":"review","report":score}),
+    ] {
+        assert_eq!(
+            post(&app, &path, player, workflow_action(0, action))
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    for (action, field) in [
+        (json!({"kind":"schedule","duration_minutes":0}), "schedule"),
+        (
+            json!({"kind":"schedule","scheduled_at":"tomorrow"}),
+            "scheduled_at",
+        ),
+        (
+            json!({"kind":"schedule","venue":"a".repeat(161)}),
+            "schedule",
+        ),
+        (
+            json!({"kind":"delay","minutes":1441,"reason":"overrun"}),
+            "minutes",
+        ),
+        (json!({"kind":"delay","minutes":15,"reason":" "}), "reason"),
+        (
+            json!({"kind":"attendance","participant_id":series.ids[2],"status":"absent"}),
+            "participant_id",
+        ),
+    ] {
+        let (status, error) = post(&app, &path, &s.admin, workflow_action(0, action)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"][field].is_string(), "{error}");
+    }
+    let mut delay = workflow_action(
+        0,
+        json!({"kind":"delay","minutes":15,"reason":"Round overrun"}),
+    );
+    let (status, view) = post(&app, &path, &s.admin, delay.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["workflow"]["schedule"]["delay_minutes"], 15);
+    delay["action"]["minutes"] = json!(16);
+    assert_eq!(
+        post(&app, &path, &s.admin, delay).await.0,
+        StatusCode::CONFLICT
+    );
+    let submit = json!({"kind":"submit","report":score});
+    assert_eq!(
+        post(&app, &path, player, workflow_action(0, submit.clone()))
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    let (status, view) = post(&app, &path, player, workflow_action(1, submit)).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    let sid = &view["workflow"]["submissions"][0]["id"];
+    let mut dispute = json!({"kind":"dispute","submission_id":sid,"reason":"Review official scores","evidence":[]});
+    assert_eq!(
+        post(&app, &path, &s.admin, workflow_action(2, dispute.clone()))
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    dispute["evidence"] = json!(vec![Uuid::new_v4(); 6]);
+    assert_eq!(
+        post(&app, &path, player, workflow_action(2, dispute.clone()))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    dispute["evidence"] = json!([]);
+    let (status, view) = post(&app, &path, player, workflow_action(2, dispute)).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["workflow"]["submissions"][0]["status"], "disputed");
+    assert_eq!(
+        post(
+            &app,
+            &path,
+            player,
+            workflow_action(3, json!({"kind":"confirm","submission_id":sid}))
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    let (status, view) = post(
+        &app,
+        &path,
+        &s.admin,
+        workflow_action(
+            3,
+            json!({"kind":"adjudicate","reason":"Score sheet verified","report":score}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["workflow"]["submissions"][0]["status"], "rejected");
+    assert_eq!(
+        view["workflow"]["disputes"][0]["decision"]["reason"],
+        "Score sheet verified"
+    );
+}
+
+#[actix_web::test]
+async fn team_captains_report_roster_stats_and_fans_see_team_names_in_predictions() {
+    let (app, s) = setup().await;
+    let (status, tournament) = post(&app,"/tournaments",&s.admin,json!({
+        "game_id":s.game,"name":"Doubles","start_date":"2026-01-01T10:00:00Z",
+        "end_date":"2026-01-01T22:00:00Z","participant_type":"team","team_size":1,"max_participants":2
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{tournament}");
+    let base = format!("/tournaments/{}", id(&tournament));
+    let definition = json!({
+        "position": 1,
+        "format": "pool",
+        "match_type": "duel",
+        "group_size": 2,
+        "group_count": 1,
+        "matches_per_group": 2,
+        "advance_per_group": 1
+    });
+    let (status, step) = post(&app, &format!("{base}/steps"), &s.admin, definition).await;
+    assert_eq!(status, StatusCode::CREATED, "{step}");
+    let step = format!("{base}/steps/{}", id(&step));
+    assert_eq!(
+        post(
+            &app,
+            &format!("{base}/status"),
+            &s.admin,
+            json!({"status":"registration"})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let mut ids = Vec::new();
+    for (token, name) in s.players.iter().zip(["Blue", "Green"]) {
+        let (status, team) =
+            post(&app, &format!("{base}/teams"), token, json!({"name":name})).await;
+        assert_eq!(status, StatusCode::CREATED, "{team}");
+        let (status, entrant) = post(
+            &app,
+            &format!("{base}/participants"),
+            token,
+            json!({"tournament_team_id":id(&team)}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{entrant}");
+        ids.push(id(&entrant));
+    }
+    assert_eq!(
+        post(
+            &app,
+            &format!("{base}/status"),
+            &s.admin,
+            json!({"status":"ongoing"})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        post(&app, &format!("{step}/start"), &s.admin, json!({}))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let (_, ranking) = get(&app, &format!("{step}/ranking"), &s.admin).await;
+    let mut match_ids = Vec::new();
+    for round in 1..=2 {
+        let (status, found) = post(
+            &app,
+            &format!("{step}/matches"),
+            &s.admin,
+            json!({"group_id":ranking[0]["group_id"],"round":round,"participant_ids":ids}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{found}");
+        let mid = id(&found);
+        let prediction = format!("{base}/matches/{mid}/prediction");
+        for (invalid, field) in [
+            (json!({"winner_id":Uuid::new_v4()}), "winner_id"),
+            (json!({"ranking":ids}), "winner_id"),
+        ] {
+            let (status, error) = put(&app, &prediction, &s.players[2], invalid).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+            assert!(error["errors"][field].is_string(), "{error}");
+        }
+        let (status, saved) = put(
+            &app,
+            &prediction,
+            &s.players[2],
+            json!({"winner_id":ids[0]}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        match_ids.push(mid);
+    }
+    let (_, history) = get(&app, "/predictions?include_context=true", &s.players[2]).await;
+    assert_eq!(history.as_array().unwrap().len(), 2);
+    for pick in history.as_array().unwrap() {
+        assert_eq!(pick["context"]["names"][&ids[0]], "Blue");
+    }
+
+    let path = format!("{step}/matches/{}/workflow", match_ids[0]);
+    assert_eq!(
+        get(&app, &path, &s.players[2]).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let (_, view) = get(&app, &path, &s.players[0]).await;
+    let player = api_public::auth::decode_access_token(&s.players[0], common::SECRET)
+        .unwrap()
+        .sub
+        .to_string();
+    assert_eq!(view["participant_id"], ids[0]);
+    assert_eq!(view["identities"][&ids[1]], "Green");
+    assert_eq!(view["identities"][&player], "player0");
+    let report = json!({"games":[{
+        "attributes":{"map":"bind","mvp":player},
+        "results":[
+            {"participant_id":ids[0],"rank":1,"stats":{"total":{"kills":5},"players":{player.clone():{"kills":5}}}},
+            {"participant_id":ids[1],"rank":2,"stats":{"kills":2}}
+        ]
+    }]});
+    let (status, view) = post(
+        &app,
+        &path,
+        &s.players[0],
+        workflow_action(0, json!({"kind":"submit","report":report})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    let (status, view) = post(
+        &app,
+        &path,
+        &s.players[1],
+        workflow_action(
+            1,
+            json!({"kind":"confirm","submission_id":view["workflow"]["submissions"][0]["id"]}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    let games = get(
+        &app,
+        &format!("{step}/matches/{}/games", match_ids[0]),
+        &s.admin,
+    )
+    .await
+    .1;
+    assert_eq!(games[0]["attributes"]["mvp"], player);
+}

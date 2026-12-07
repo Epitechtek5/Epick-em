@@ -4,6 +4,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import i18n from '@/i18n';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import ForgotPasswordScreen from '../src/screens/auth/ForgotPasswordScreen';
@@ -123,4 +124,25 @@ it('parses only one non-empty query token', () => {
   expect(parseResetToken(['first', 'second'])).toBeNull();
   expect(parseResetToken('')).toBeNull();
   expect(parseResetToken(undefined)).toBeNull();
+});
+
+it('offers a replacement link or sign-in when a recovery token is missing', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({});
+  await render(<ResetPasswordScreen />);
+  await fireEvent.press(screen.getByText(i18n.t('recovery.requestAnother')));
+  expect(router.replace).toHaveBeenLastCalledWith('/forgot-password');
+  await fireEvent.press(screen.getByText(i18n.t('recovery.backToLogin')));
+  expect(router.replace).toHaveBeenLastCalledWith('/login');
+  expect(resetPassword).not.toHaveBeenCalled();
+});
+it('validates weak passwords on keyboard submission and permits returning to sign-in', async () => {
+  await render(<ResetPasswordScreen />);
+  await fireEvent.changeText(screen.getByLabelText('New password'), 'a');
+  await fireEvent(screen.getByLabelText('Confirm password'), 'submitEditing');
+  expect(
+    screen.getByText(i18n.t('validation.passwordLength')),
+  ).toBeOnTheScreen();
+  expect(resetPassword).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText(i18n.t('recovery.backToLogin')));
+  expect(router.replace).toHaveBeenLastCalledWith('/login');
 });

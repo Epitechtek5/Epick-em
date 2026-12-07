@@ -164,3 +164,33 @@ it('serializes account preference writes, keeps optimistic changes on failure an
       .matches.push,
   ).toBe(false);
 });
+
+it('reports storage failure while restoring local defaults', async () => {
+  jest
+    .mocked(SecureStore.getItemAsync)
+    .mockRejectedValueOnce(new Error('storage offline'));
+  const { result } = await renderHook(usePreferences, {
+    wrapper: PreferencesProvider,
+  });
+  await waitFor(() =>
+    expect(result.current.error).toBe('settings.storageFailed'),
+  );
+  expect(result.current.theme).toBe('system');
+});
+it('keeps cached preferences when the account cannot load its remote settings', async () => {
+  storage.set(
+    'epickem.preferences.account-offline',
+    JSON.stringify({ theme: 'dark', language: 'fr', notifications }),
+  );
+  jest.mocked(getSettings).mockRejectedValueOnce(new Error('offline'));
+  const { result } = await renderHook(usePreferences, {
+    wrapper: ({ children }) => (
+      <PreferencesProvider accountId="account-offline">
+        {children}
+      </PreferencesProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.accountReady).toBe(true));
+  expect(result.current.theme).toBe('dark');
+  expect(result.current.error).toBe('settings.syncFailed');
+});

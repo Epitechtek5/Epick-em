@@ -1639,6 +1639,27 @@ async fn invalid_files_are_refused_without_any_write() {
         tournament
     };
     let cases = [
+        (
+            "joueur en tournoi par équipes",
+            valid(
+                json!({ "participant_type": "team", "team_size": 2, "participants": [{ "user": "alice" }] }),
+            ),
+            "tournoi par équipes",
+        ),
+        (
+            "équipe répétée",
+            valid(
+                json!({ "participant_type": "team", "team_size": 1, "teams": [{ "name": "Gamma", "owner": "bob", "members": [{ "username": "bob", "role": "owner" }] }], "participants": [{ "team": 0 }, { "team": 0 }] }),
+            ),
+            "inscrite plusieurs fois",
+        ),
+        (
+            "réponse incompatible",
+            valid(
+                json!({ "settings": { "registration_fields": [{ "key": "rank", "label": "Rang", "field_type": "number" }] }, "participants": [{ "user": "alice", "responses": { "rank": "high" } }] }),
+            ),
+            "nombre",
+        ),
         ("jeu inconnu", valid(json!({ "game": "Inconnu" })), "game"),
         (
             "dates",
@@ -2009,4 +2030,124 @@ async fn invalid_tournament_files_are_refused_in_both_formats() {
         assert!(error.is_object(), "{error}");
     }
     assert_eq!(export(&app, &s.admin, "json").await.1, as_json);
+}
+
+#[actix_web::test]
+async fn csv_reports_bad_cells_by_row_and_accepts_sparse_legacy_files() {
+    let (app, s) = setup().await;
+    let (status, empty_csv) = export(&app, &s.admin, "csv").await;
+    assert_eq!(status, StatusCode::OK);
+    let headers: Vec<_> = empty_csv.trim_end().split(',').collect();
+    let file = |columns: &[&str], field: &str, value: &str| {
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(columns).unwrap();
+        writer
+            .write_record(columns.iter().map(|column| {
+                if *column == field {
+                    return value;
+                }
+                match *column {
+                    "game" => "TFT",
+                    "name" => "Legacy Open",
+                    "start_date" => "2026-12-01T10:00:00Z",
+                    "end_date" => "2026-12-02T10:00:00Z",
+                    "participant_type" => "solo",
+                    "max_participants" => "8",
+                    _ => "",
+                }
+            }))
+            .unwrap();
+        String::from_utf8(writer.into_inner().unwrap()).unwrap()
+    };
+    let path = "/tournaments/import?format=csv";
+    for (field, value) in [
+        ("participant_type", ""),
+        ("participant_type", "unknown"),
+        ("max_participants", ""),
+        ("max_participants", "two"),
+        ("steps", "{"),
+        ("settings", "false"),
+        ("scoring_rules", "[42]"),
+        ("participants", "[42]"),
+    ] {
+        let (status, error) = send_raw(&app, path, &s.admin, &file(&headers, field, value)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{field}: {error}");
+        let message = error["errors"]["file"].as_str().unwrap();
+        assert!(
+            message.contains("Ligne 2") && message.contains(field),
+            "{message}"
+        );
+    }
+    assert_eq!(export(&app, &s.admin, "csv").await.1, empty_csv);
+    let legacy: Vec<_> = headers
+        .into_iter()
+        .filter(|name| *name != "settings")
+        .collect();
+    let (status, report) = send_raw(&app, path, &s.admin, &file(&legacy, "", "")).await;
+    assert_eq!(status, StatusCode::OK, "{report}");
+    assert_eq!(report["created"], 1);
+    let (_, tournaments) = get(&app, "/tournaments", &s.admin).await;
+    assert_eq!(tournaments[0]["name"], "Legacy Open");
+    assert_eq!(tournaments[0]["registration_fields"], json!([]));
+}
+
+#[actix_web::test]
+async fn patched_team_registration_settings_persist_and_invalid_updates_are_atomic() {
+    let (app, s) = setup().await;
+    let tournament = create(
+        &app,
+        &s,
+        json!({ "participant_type": "team", "team_size": 2 }),
+    )
+    .await;
+    let path = format!("/tournaments/{}", id(&tournament));
+    let field = json!({ "key": "platform", "label": "Platform", "field_type": "text", "required": true, "options": [] });
+    let changes = json!({
+        "team_min_starters": 1, "team_max_starters": 3, "team_max_substitutes": 2,
+        "registration_policy": "approval_required", "waiting_list_enabled": true,
+        "registration_fields": [field.clone()],
+        "check_in_open_at": "2026-11-14T16:00:00.000000Z", "check_in_close_at": "2026-11-14T17:00:00.000000Z",
+        "visibility": "invitation_only",
+    });
+    let (status, updated) = send(
+        &app,
+        TestRequest::patch(),
+        &path,
+        &s.admin,
+        Some(changes.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{updated}");
+    for (key, value) in changes.as_object().unwrap() {
+        assert_eq!(&updated[key], value, "{key}");
+    }
+    for (field_name, invalid) in [
+        ("description", json!({ "description": "d".repeat(4001) })),
+        ("location", json!({ "location": "l".repeat(256) })),
+        (
+            "registration_fields",
+            json!({ "registration_fields": vec![field.clone(); 31] }),
+        ),
+        (
+            "registration_fields",
+            json!({ "registration_fields": [{ "key": "platform", "label": " ", "field_type": "text" }] }),
+        ),
+        (
+            "check_in_close_at",
+            json!({ "check_in_close_at": "2026-11-14T15:00:00Z" }),
+        ),
+        ("check_in_open_at", json!({ "check_in_open_at": "later" })),
+        (
+            "registration_close_at",
+            json!({ "registration_close_at": "later" }),
+        ),
+    ] {
+        let (status, error) =
+            send(&app, TestRequest::patch(), &path, &s.admin, Some(invalid)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"][field_name].is_string(), "{error}");
+    }
+    let (status, stored) = get(&app, &path, &s.admin).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stored, updated);
 }

@@ -397,3 +397,26 @@ it('paginates large previews instead of rendering every resource at once', async
   expect(screen.getByText('Cup 25')).toBeTruthy();
   expect(applyTournamentImport).not.toHaveBeenCalled();
 });
+
+it('rejects a confirmation that reached its deadline while the app was suspended', async () => {
+  jest.useFakeTimers();
+  await render(<TournamentTransferScreen />);
+  await choose();
+  await consent();
+  jest.setSystemTime(Date.now() + 601_000);
+  await fireEvent.press(screen.getByText('Confirm import'));
+  expect(screen.getByText(/This preview has expired/)).toBeOnTheScreen();
+  expect(applyTournamentImport).not.toHaveBeenCalled();
+});
+it('displays a definite rejection and requires a new review', async () => {
+  jest
+    .mocked(applyTournamentImport)
+    .mockRejectedValue(new ApiError(403, 'private'));
+  await render(<TournamentTransferScreen />);
+  await choose();
+  await consent();
+  await fireEvent.press(screen.getByText('Confirm import'));
+  expect(await screen.findByText(i18n.t('errors.forbidden'))).toBeOnTheScreen();
+  expect(screen.queryByText('Confirm import')).toBeNull();
+  expect(applyTournamentImport).toHaveBeenCalledTimes(1);
+});

@@ -81,8 +81,8 @@ jobs:
         run: |
           mkdir -p target/coverage
           cargo llvm-cov report --lcov --output-path target/coverage/lcov.info
-      - name: Require 90% backend line coverage
-        run: cargo llvm-cov report --summary-only --fail-under-lines 90
+      - name: Require 95% backend line coverage
+        run: cargo llvm-cov report --summary-only --fail-under-lines 95
       - name: Upload backend line coverage
         if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4

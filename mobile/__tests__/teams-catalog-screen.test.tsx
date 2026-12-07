@@ -15,6 +15,19 @@ import * as userApi from '../src/features/users/api';
 import { ApiError } from '../src/lib/api';
 import i18n from '../src/i18n';
 
+jest.mock(
+  'react-native/Libraries/Components/RefreshControl/RefreshControl',
+  () => {
+    const React = jest.requireActual<typeof import('react')>('react');
+    const { View } =
+      jest.requireActual<typeof import('react-native')>('react-native');
+    return {
+      __esModule: true,
+      default: (props: import('react-native').RefreshControlProps) =>
+        React.createElement(View, props),
+    };
+  },
+);
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }),
@@ -187,4 +200,37 @@ it('keeps create available to authenticated users and limits transfer to admins'
   await act(async () => view.rerender(<TeamsScreen />));
   expect(screen.getByLabelText('Create team')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Import and export')).toBeNull();
+});
+
+it('refreshes the current listing, returns to the first page on refresh and opens team details', async () => {
+  const first = Array.from({ length: 20 }, (_, n) => ({
+    ...team,
+    id: 'team-' + n,
+    name: 'Team ' + n,
+  }));
+  jest
+    .mocked(teamApi.listTeams)
+    .mockImplementation(async (_token, q) => (q?.offset ? [team] : first));
+  await render(<TeamsScreen />);
+  await screen.findByText('Team 0');
+  const refresh = () =>
+    fireEvent(screen.getByLabelText(i18n.t('teams.refresh')), 'refresh');
+  await refresh();
+  await waitFor(() => expect(teamApi.listTeams).toHaveBeenCalledTimes(2));
+  await fireEvent.press(screen.getByText('Next'));
+  await screen.findByText(team.name);
+  await fireEvent.press(screen.getByText('Previous'));
+  await screen.findByText('Team 0');
+  await fireEvent.press(screen.getByText('Next'));
+  await fireEvent.press(await screen.findByText(team.name));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/(authenticated)/teams/[id]',
+    params: { id: team.id },
+  });
+  await refresh();
+  expect(await screen.findByText('Team 0')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Import and export'));
+  expect(router.push).toHaveBeenLastCalledWith(
+    '/(authenticated)/teams/transfer',
+  );
 });

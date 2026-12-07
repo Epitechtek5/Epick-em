@@ -387,6 +387,21 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(error["errors"]["params"].is_string());
+    for (opens_at, locks_at, field) in [
+        ("tomorrow", FUTURE, "opens_at"),
+        (FUTURE, FUTURE, "opens_at"),
+        ("2090-01-01T00:00:00Z", "after the finals", "locks_at"),
+    ] {
+        let (status, error) = post(
+            &app,
+            &questions,
+            &a.admin,
+            json!({"kind":"tournament_winner","opens_at":opens_at,"locks_at":locks_at}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"][field].is_string(), "{error}");
+    }
     let mut question_ids = Vec::new();
     for body in [
         json!({ "kind": "tournament_winner", "locks_at": FUTURE }),
@@ -425,6 +440,15 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, error) = put(
+        &app,
+        &answer(qualifiers_q),
+        fan,
+        json!({"participant_id":ids[0]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert!(error["errors"]["participant_ids"].is_string());
     for (q, body) in [
         (winner_q, json!({ "participant_id": ids[0] })),
         (scorer_q, json!({ "participant_id": ids[0] })),
@@ -691,6 +715,21 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     let (_, replayed) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
     assert_eq!(corrected, replayed);
 
+    let (_, templates) = get(&app, &format!("{pickem}/templates"), &a.admin).await;
+    for template in templates.as_array().unwrap() {
+        assert_eq!(template["available"], false);
+        assert!(template["reason"].is_string());
+        let (status, error) = post(
+            &app,
+            &questions,
+            &a.admin,
+            json!({"kind":template["kind"],"locks_at":FUTURE}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert_eq!(error["errors"]["kind"], template["reason"]);
+    }
+
     // Tournoi terminé : le Pick'em est fermé.
     let (status, error) = put(
         &app,
@@ -733,6 +772,7 @@ async fn questions_are_editable_only_before_answers_open() {
     for body in [
         json!({ "points": 0 }),
         json!({ "locks_at": "2020-01-01T00:00:00Z" }),
+        json!({ "locks_at": "2080-01-01T00:00:00Z" }),
     ] {
         let (status, _) = send(&app, TestRequest::patch(), &one, &a.admin, Some(body)).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);

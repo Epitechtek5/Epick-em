@@ -57,6 +57,22 @@ describe('EnrollEmailPage (ancien compte sans adresse)', () => {
     expect(screen.getByLabelText('Adresse e-mail')).toHaveAccessibleDescription(/déjà utilisée/)
   })
 
+  it.each([
+    [jsonResponse(400, {}), 'Les informations saisies sont refusées'],
+    [jsonResponse(429, {}), 'Trop de demandes'],
+    [new TypeError('Offline'), 'Impossible de joindre le serveur'],
+    [jsonResponse(503, {}), 'Une erreur inattendue'],
+  ] as const)('reports a recoverable enrollment error and retains the email (%#)', async (failure, message) => {
+    mockFetch(failure, jsonResponse(204))
+    const user = userEvent.setup()
+    renderApp('/enroll-email')
+    await fillAndSubmit(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('old@example.com')
+    await user.click(screen.getByRole('button', { name: 'Envoyer le lien de confirmation' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('old@example.com')
+  })
+
   it('valide les champs avant l’envoi', async () => {
     const fetchMock = mockFetch()
     const user = userEvent.setup()

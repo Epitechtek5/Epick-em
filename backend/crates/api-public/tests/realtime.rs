@@ -444,3 +444,67 @@ async fn deletion_invalidates_global_scores_even_after_an_update_in_the_same_bat
     assert!(messages.try_recv().is_err());
     assert_eq!(events.in_flight(), 0);
 }
+
+#[actix_web::test]
+async fn websocket_handles_control_frames_and_recovers_from_invalid_messages() {
+    let state = state(
+        Arc::new(MemoryStore::new()),
+        Arc::new(MemoryBus::new()),
+        Arc::new(MemoryLive::new()),
+    );
+    let mut server = actix_test::start(move || app(state.clone()));
+    let mut socket = server.ws_at("/ws").await.unwrap();
+    let timeout = Duration::from_secs(2);
+    socket.send(Message::Ping("hello".into())).await.unwrap();
+    assert!(
+        matches!(tokio::time::timeout(timeout, socket.next()).await, Ok(Some(Ok(Frame::Pong(bytes)))) if bytes.as_ref() == b"hello")
+    );
+    socket.send(Message::Pong("hello".into())).await.unwrap();
+    let auth = json!({"type": "auth", "token": token(120)});
+    say(&mut socket, auth.clone()).await;
+    assert_eq!(
+        next_text(&mut socket, timeout).await.unwrap()["type"],
+        "ready"
+    );
+    say(&mut socket, auth).await;
+    assert_eq!(
+        next_text(&mut socket, timeout).await.unwrap()["message"],
+        "déjà authentifié"
+    );
+    socket.send(Message::Binary("binary".into())).await.unwrap();
+    assert_eq!(
+        next_text(&mut socket, timeout).await.unwrap()["message"],
+        "messages texte JSON uniquement"
+    );
+    socket
+        .send(Message::Text("invalid JSON".into()))
+        .await
+        .unwrap();
+    assert_eq!(
+        next_text(&mut socket, timeout).await.unwrap()["message"],
+        "message illisible"
+    );
+    socket.send(Message::Ping("active".into())).await.unwrap();
+    // The server can send its own heartbeat while the client is waiting for its pong.
+    tokio::time::timeout(timeout, async {
+        loop {
+            match socket.next().await.unwrap().unwrap() {
+                Frame::Ping(bytes) => socket.send(Message::Pong(bytes)).await.unwrap(),
+                Frame::Pong(bytes) if bytes.as_ref() == b"active" => break,
+                other => panic!("unexpected frame {other:?}"),
+            }
+        }
+    })
+    .await
+    .unwrap();
+    say(
+        &mut socket,
+        json!({"type":"subscribe", "topic":topics::LEADERBOARD}),
+    )
+    .await;
+    assert_eq!(
+        next_text(&mut socket, timeout).await.unwrap()["type"],
+        "subscribed"
+    );
+    socket.send(Message::Close(None)).await.unwrap();
+}

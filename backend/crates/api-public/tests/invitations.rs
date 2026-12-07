@@ -411,6 +411,11 @@ async fn decline_revoke_and_expiry() {
     assert_eq!(status, StatusCode::OK);
     let (_, current) = get(&app, &path, &s.bob.token).await;
     assert_eq!(current["status"], "expired");
+    let (status, error) = post(&app, &format!("{path}/resend"), &s.alice.token, json!({})).await;
+    assert_eq!(
+        (status, error_code(&error)),
+        (StatusCode::GONE, "invitation_expired")
+    );
     let (status, error) = post(&app, &format!("{path}/accept"), &s.bob.token, json!({})).await;
     assert_eq!(
         (status, error_code(&error)),
@@ -1021,4 +1026,89 @@ async fn resend_requires_sender_and_pending_direct_invitation() {
         .0,
         StatusCode::CONFLICT
     );
+}
+
+#[actix_web::test]
+async fn tournament_and_roster_links_preview_the_resource_before_joining() {
+    let (app, s) = setup().await;
+    let tid = open_tournament(&app, &s, 3, "registration").await;
+    let (_, tournament) = get(&app, &format!("/tournaments/{tid}"), &s.admin).await;
+    let (status, team) = post(
+        &app,
+        &format!("/tournaments/{tid}/teams"),
+        &s.alice.token,
+        json!({"name":"Blue"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    for (kind, resource, token, name) in [
+        (
+            "tournament",
+            tid.as_str(),
+            &s.admin,
+            tournament["name"].as_str().unwrap(),
+        ),
+        ("tournament_team", id(&team), &s.alice.token, "Blue"),
+    ] {
+        let (status, invitation) = invite(
+            &app,
+            token,
+            json!({"type":kind,"resource_id":resource,"max_uses":2}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{invitation}");
+        let url = format!(
+            "/invitation-links/{}",
+            invitation["token"].as_str().unwrap()
+        );
+        let (status, preview) = get(&app, &url, &s.bob.token).await;
+        assert_eq!(status, StatusCode::OK, "{preview}");
+        assert_eq!(preview["type"], kind);
+        assert_eq!(preview["resource_name"], name);
+        assert!(preview.get("recipient_id").is_none());
+    }
+    let (_, entry) = post(
+        &app,
+        &format!("/tournaments/{tid}/participants"),
+        &s.bob.token,
+        json!({}),
+    )
+    .await;
+    assert_eq!(entry["user_id"], s.bob.id);
+    let (status, error) = invite(
+        &app,
+        &s.admin,
+        json!({"type":"tournament","resource_id":tid,"recipient_id":s.bob.id}),
+    )
+    .await;
+    assert_eq!(
+        (status, error_code(&error)),
+        (StatusCode::CONFLICT, "already_registered")
+    );
+    let (status, error) = invite(
+        &app,
+        &s.admin,
+        json!({"type":"tournament","resource_id":tid,"max_uses":0}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(error["errors"]["max_uses"].is_string());
+}
+
+#[actix_web::test]
+async fn team_competitions_require_inviting_members_to_a_roster() {
+    let (app, s) = setup().await;
+    let (status,tournament)=post(&app,"/tournaments",&s.admin,json!({
+        "game_id":s.game,"name":"Doubles","start_date":"2026-11-14T18:00:00Z",
+        "end_date":"2026-11-15T18:00:00Z","participant_type":"team","team_size":2,"max_participants":4
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{tournament}");
+    let (status, error) = invite(
+        &app,
+        &s.admin,
+        json!({"type":"tournament","resource_id":id(&tournament),"recipient_id":s.carol.id}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(error["errors"]["resource_id"].is_string());
 }
