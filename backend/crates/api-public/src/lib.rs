@@ -46,6 +46,7 @@ pub mod router;
 pub mod seasons;
 pub mod security;
 pub mod settings;
+pub mod spectator_alerts;
 pub mod spectator_history;
 mod standing;
 pub mod stat_io;

@@ -13,6 +13,7 @@
 //! journalisée et la résolution périodique d'api-internal rattrape le retard.
 
 use crate::auth::AppState;
+use crate::notifications::Notifier;
 use crate::predictions::spectator_owned;
 use crate::resolution::{ResolutionReport, resolve_tournament};
 use crate::store::{AuthStore, StoreError};
@@ -249,12 +250,14 @@ pub async fn announce(live: &dyn LiveBus, report: &ResolutionReport) {
     crate::pickem_live::announce(live, report).await;
 }
 
-/// Traite un événement : résout les pronostics du tournoi modifié et prévient les abonnés si
-/// des points ont changé.
+/// Traite un événement : résout les pronostics du tournoi modifié, prévient les abonnés si
+/// des points ont changé et, avec `alerts`, envoie les alertes des spectateurs (points,
+/// annulations, récompenses, résultats des matchs suivis).
 pub async fn handle_event(
     store: &dyn AuthStore,
     live: &dyn LiveBus,
     event: &Event,
+    alerts: Option<&Notifier>,
 ) -> Result<Option<ResolutionReport>, StoreError> {
     match &event.kind {
         EventKind::TournamentChanged { tournament_id, .. }
@@ -262,6 +265,12 @@ pub async fn handle_event(
             let report = resolve_tournament(store, *tournament_id).await?;
             if let Some(report) = &report {
                 announce(live, report).await;
+            }
+            if let Some(alerts) = alerts {
+                if let Some(report) = &report {
+                    crate::spectator_alerts::after_resolution(alerts, report).await;
+                }
+                crate::spectator_alerts::followed_results(alerts, *tournament_id).await;
             }
             Ok(report)
         }
@@ -283,6 +292,7 @@ pub async fn consume_once(
     store: &dyn AuthStore,
     stream: &dyn EventStream,
     live: &dyn LiveBus,
+    alerts: Option<&Notifier>,
     block: Duration,
 ) -> Result<usize, infra::BusError> {
     let deliveries = stream.read(READ_BATCH, block).await?;
@@ -304,7 +314,7 @@ pub async fn consume_once(
             done.push(delivery.id);
             continue;
         }
-        match handle_event(store, live, &event).await {
+        match handle_event(store, live, &event, alerts).await {
             Ok(_) => {
                 resolved.push(key);
                 done.push(delivery.id);
@@ -320,9 +330,14 @@ pub async fn consume_once(
 }
 
 /// Consomme le flux sans fin (api-internal).
-pub async fn consume(store: &dyn AuthStore, stream: &dyn EventStream, live: &dyn LiveBus) {
+pub async fn consume(
+    store: &dyn AuthStore,
+    stream: &dyn EventStream,
+    live: &dyn LiveBus,
+    alerts: Option<&Notifier>,
+) {
     loop {
-        if let Err(err) = consume_once(store, stream, live, READ_BLOCK).await {
+        if let Err(err) = consume_once(store, stream, live, alerts, READ_BLOCK).await {
             eprintln!("bus : lecture du flux impossible : {err}");
             tokio::time::sleep(Duration::from_secs(1)).await;
         }

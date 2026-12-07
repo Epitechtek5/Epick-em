@@ -12,11 +12,13 @@
 //!   désactivables.
 
 use crate::auth::AppState;
-use crate::mail::{Mailer, NotificationMail};
-use crate::push::{PushError, PushSender};
+use crate::mail::{
+    MailConfig, Mailer, NoopMailer, NotificationMail, ResendMailer, public_url_from_env,
+};
+use crate::push::{ExpoPush, NoopPush, PushError, PushSender};
 use crate::store::{
-    AuthStore, Category, Channel, Language, ParticipantStatus, StoreError, Tournament,
-    TournamentParticipant, TournamentStatus, UserSettings,
+    AuthStore, Category, Channel, Language, NewInboxItem, ParticipantStatus, StoreError,
+    Tournament, TournamentParticipant, TournamentStatus, UserSettings,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
@@ -42,6 +44,9 @@ pub struct EventDefinition {
     pub texts: [(&'static str, &'static str); 3],
     /// Page ouverte au toucher, relative à l'origine du site (variables comprises).
     pub path: Option<&'static str>,
+    /// Inscrit aussi l'événement dans la boîte de réception du destinataire (activité de
+    /// spectateur, comptée dans les non-lus).
+    pub inbox: bool,
 }
 
 const BOTH: &[Channel] = &[Channel::Email, Channel::Push];
@@ -114,6 +119,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.rescheduled",
@@ -134,6 +140,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.attendance",
@@ -154,6 +161,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.result_submitted",
@@ -171,6 +179,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.confirmation_requested",
@@ -191,6 +200,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.confirmed",
@@ -211,6 +221,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.disputed",
@@ -231,6 +242,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.resolved",
@@ -251,6 +263,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.corrected",
@@ -271,6 +284,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "tournament.started",
@@ -291,6 +305,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "tournament.finished",
@@ -311,6 +326,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "tournament.cancelled",
@@ -331,6 +347,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "tournament.disqualified",
@@ -351,6 +368,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "team.member_added",
@@ -368,6 +386,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: None,
+        inbox: false,
     },
     EventDefinition {
         kind: "team.member_removed",
@@ -388,6 +407,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: None,
+        inbox: false,
     },
     EventDefinition {
         kind: "match.started",
@@ -408,6 +428,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "match.finished",
@@ -428,6 +449,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/tournaments/{tournament_id}/steps/{step_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "invitation.created",
@@ -439,6 +461,7 @@ const BUILTIN: &[EventDefinition] = &[
             ("Nueva invitación", "Has recibido una invitación."),
         ],
         path: Some("/invitations/{invitation_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "invitation.accepted",
@@ -450,6 +473,7 @@ const BUILTIN: &[EventDefinition] = &[
             ("Invitación aceptada", "Tu invitación ha sido aceptada."),
         ],
         path: Some("/invitations/{invitation_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "invitation.declined",
@@ -461,6 +485,7 @@ const BUILTIN: &[EventDefinition] = &[
             ("Invitación rechazada", "Tu invitación ha sido rechazada."),
         ],
         path: Some("/invitations/{invitation_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "invitation.revoked",
@@ -481,6 +506,7 @@ const BUILTIN: &[EventDefinition] = &[
             ),
         ],
         path: Some("/invitations/{invitation_id}"),
+        inbox: false,
     },
     EventDefinition {
         kind: "invitation.expired",
@@ -495,6 +521,173 @@ const BUILTIN: &[EventDefinition] = &[
             ("Invitación caducada", "Una invitación ha caducado."),
         ],
         path: Some("/invitations/{invitation_id}"),
+        inbox: false,
+    },
+    // --- Activité des spectateurs (boîte de réception) ---
+    EventDefinition {
+        kind: "match.followed_result",
+        category: Category::Matches,
+        channels: BOTH,
+        texts: [
+            (
+                "Résultat d'un match suivi",
+                "Le résultat d'un match que vous suivez dans {tournament_name} est disponible.",
+            ),
+            (
+                "Followed match result",
+                "The result of a match you follow in {tournament_name} is available.",
+            ),
+            (
+                "Resultado de un partido seguido",
+                "Ya está disponible el resultado de un partido que sigues en {tournament_name}.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: true,
+    },
+    EventDefinition {
+        kind: "prediction.reminder",
+        category: Category::Predictions,
+        channels: BOTH,
+        texts: [
+            (
+                "Pronostic bientôt fermé",
+                "Il ne reste que quelques minutes pour pronostiquer un match de {tournament_name}.",
+            ),
+            (
+                "Prediction closing soon",
+                "Only a few minutes left to predict a match in {tournament_name}.",
+            ),
+            (
+                "Pronóstico a punto de cerrarse",
+                "Quedan pocos minutos para pronosticar un partido de {tournament_name}.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: true,
+    },
+    EventDefinition {
+        kind: "pickem.reminder",
+        category: Category::Pickem,
+        channels: BOTH,
+        texts: [
+            (
+                "Question bientôt fermée",
+                "Il ne reste que quelques minutes pour répondre à une question de {tournament_name}.",
+            ),
+            (
+                "Question closing soon",
+                "Only a few minutes left to answer a question in {tournament_name}.",
+            ),
+            (
+                "Pregunta a punto de cerrarse",
+                "Quedan pocos minutos para responder a una pregunta de {tournament_name}.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}/pickem"),
+        inbox: true,
+    },
+    EventDefinition {
+        kind: "prediction.points",
+        category: Category::Predictions,
+        channels: BOTH,
+        texts: [
+            (
+                "Points de pronostic",
+                "Votre pronostic dans {tournament_name} vaut désormais {points} points.",
+            ),
+            (
+                "Prediction points",
+                "Your prediction in {tournament_name} is now worth {points} points.",
+            ),
+            (
+                "Puntos de pronóstico",
+                "Tu pronóstico en {tournament_name} vale ahora {points} puntos.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}/steps/{step_id}/matches/{match_id}"),
+        inbox: true,
+    },
+    EventDefinition {
+        kind: "pickem.points",
+        category: Category::Pickem,
+        channels: BOTH,
+        texts: [
+            (
+                "Points de Pick'em",
+                "Votre réponse dans {tournament_name} vaut désormais {points} points.",
+            ),
+            (
+                "Pick'em points",
+                "Your answer in {tournament_name} is now worth {points} points.",
+            ),
+            (
+                "Puntos de Pick'em",
+                "Tu respuesta en {tournament_name} vale ahora {points} puntos.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}/pickem"),
+        inbox: true,
+    },
+    EventDefinition {
+        kind: "pickem.question_cancelled",
+        category: Category::Pickem,
+        channels: BOTH,
+        texts: [
+            (
+                "Question annulée",
+                "Une question à laquelle vous avez répondu dans {tournament_name} est annulée : votre réponse ne compte pas.",
+            ),
+            (
+                "Question cancelled",
+                "A question you answered in {tournament_name} was cancelled: your answer does not count.",
+            ),
+            (
+                "Pregunta anulada",
+                "Se ha anulado una pregunta que respondiste en {tournament_name}: tu respuesta no cuenta.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}/pickem"),
+        inbox: true,
+    },
+    EventDefinition {
+        kind: "award.granted",
+        category: Category::Rankings,
+        channels: BOTH,
+        texts: [
+            (
+                "Nouvelle récompense",
+                "Vous avez gagné une récompense dans {tournament_name}.",
+            ),
+            ("New award", "You earned an award in {tournament_name}."),
+            (
+                "Nueva recompensa",
+                "Has ganado una recompensa en {tournament_name}.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}"),
+        inbox: true,
+    },
+    EventDefinition {
+        kind: "award.revoked",
+        category: Category::Rankings,
+        channels: BOTH,
+        texts: [
+            (
+                "Récompense retirée",
+                "Une correction de résultat vous retire une récompense dans {tournament_name}.",
+            ),
+            (
+                "Award withdrawn",
+                "A result correction withdrew one of your awards in {tournament_name}.",
+            ),
+            (
+                "Recompensa retirada",
+                "Una corrección de resultado te retira una recompensa en {tournament_name}.",
+            ),
+        ],
+        path: Some("/tournaments/{tournament_id}"),
+        inbox: true,
     },
 ];
 
@@ -580,6 +773,41 @@ pub fn emit(state: &AppState, event: Event) {
 }
 
 impl Notifier {
+    /// Moteur hors d'une application web (api-internal), avec le catalogue intégré.
+    pub fn new(
+        store: Arc<dyn AuthStore>,
+        mailer: Arc<dyn Mailer>,
+        push: Arc<dyn PushSender>,
+        public_url: &str,
+    ) -> Self {
+        Notifier {
+            store,
+            mailer,
+            push,
+            catalog: Arc::new(Catalog::builtin()),
+            public_url: public_url.into(),
+            retry_delay: DEFAULT_RETRY_DELAY,
+        }
+    }
+
+    /// Moteur configuré comme api-public : e-mails si `RESEND_API_KEY` est définie, push si
+    /// `PUSH_ENABLED=true` ; sinon ces canaux sont ignorés (la boîte de réception reste tenue).
+    pub fn from_env(store: Arc<dyn AuthStore>) -> Result<Self, Box<dyn std::error::Error>> {
+        let (mailer, public_url): (Arc<dyn Mailer>, String) = match MailConfig::from_env() {
+            Some(mail) => (Arc::new(ResendMailer::new(&mail)?), mail.public_url.clone()),
+            None => (Arc::new(NoopMailer), public_url_from_env()),
+        };
+        let push: Arc<dyn PushSender> = match ExpoPush::from_env() {
+            Some(push) => Arc::new(push?),
+            None => Arc::new(NoopPush),
+        };
+        Ok(Self::new(store, mailer, push, &public_url))
+    }
+
+    pub(crate) fn store(&self) -> &dyn AuthStore {
+        self.store.as_ref()
+    }
+
     pub fn from_state(state: &AppState) -> Self {
         Notifier {
             store: state.store.clone(),
@@ -630,6 +858,26 @@ impl Notifier {
             .unwrap_or_else(UserSettings::defaults);
         let (title, body) = localized(definition, settings.language, &event.payload);
         let path = definition.path.map(|path| render(path, &event.payload));
+        // La boîte de réception suit les préférences (la catégorie doit rester active sur au
+        // moins un canal), pas la disponibilité des canaux. Une ligne inscrite y reste : une
+        // nouvelle émission du même fait n'en ajoute pas.
+        if definition.inbox
+            && [Channel::Email, Channel::Push]
+                .into_iter()
+                .any(|channel| settings.allows(definition.category, channel))
+        {
+            self.store
+                .alerts()
+                .record_inbox(NewInboxItem {
+                    user_id,
+                    kind: definition.kind.to_string(),
+                    category: definition.category.as_str().to_string(),
+                    key: event.key.clone(),
+                    payload: event.payload.clone(),
+                    path: path.clone(),
+                })
+                .await?;
+        }
         for &channel in definition.channels {
             if !settings.allows(definition.category, channel) {
                 continue;
@@ -937,6 +1185,7 @@ mod tests {
             channels: BOTH,
             texts: [("a", "a"), ("b", "b"), ("c", "c")],
             path: None,
+            inbox: false,
         };
         assert!(catalog.register(custom.clone()));
         assert!(!catalog.register(custom));

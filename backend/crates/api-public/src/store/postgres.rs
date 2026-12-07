@@ -1806,6 +1806,10 @@ impl AuthStore for PgStore {
         self
     }
 
+    fn alerts(&self) -> &dyn super::AlertStore {
+        self
+    }
+
     async fn create_user_with_token(
         &self,
         username: &str,
@@ -4553,7 +4557,7 @@ impl AuthStore for PgStore {
         predictions: Vec<super::Resolved>,
         answers: Vec<super::Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let mut tx = self.pool.begin().await?;
         // Use the correction lock order. A resolver based on older results cannot
         // overwrite a resolution computed after a correction.
@@ -4574,7 +4578,7 @@ impl AuthStore for PgStore {
         {
             return Err(StoreError::MatchState);
         }
-        super::pickem_postgres::save_resolution_in(
+        let written = super::pickem_postgres::save_resolution_in(
             &mut tx,
             tournament_id,
             predictions,
@@ -4584,7 +4588,7 @@ impl AuthStore for PgStore {
         )
         .await?;
         tx.commit().await?;
-        Ok(())
+        Ok(written)
     }
 
     async fn commit_competition_correction(

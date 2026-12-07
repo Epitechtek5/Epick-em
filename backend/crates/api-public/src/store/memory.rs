@@ -61,6 +61,9 @@ pub(super) struct State {
     /// Appareils push, du plus ancien au plus récent.
     push_tokens: Vec<PushToken>,
     notification_log: HashSet<(String, Uuid, Channel)>,
+    pub(super) follows: Vec<super::Follow>,
+    /// Boîte de réception : (compte, élément), dans l'ordre d'arrivée.
+    pub(super) inbox: Vec<(Uuid, super::InboxItem)>,
     games: Vec<Game>,
     stats: Vec<Stat>,
     stat_games: HashSet<(Uuid, Uuid)>,
@@ -73,22 +76,22 @@ pub(super) struct State {
     team_members: Vec<(Uuid, TeamMember)>,
     tournament_teams: Vec<TournamentTeam>,
     tournament_team_members: Vec<(Uuid, TournamentTeamMember)>,
-    tournaments: Vec<Tournament>,
+    pub(super) tournaments: Vec<Tournament>,
     scoring_rules: Vec<ScoringRule>,
     participants: Vec<TournamentParticipant>,
     roles: Vec<(Uuid, RoleAssignment)>,
     tournament_invitations: Vec<(Uuid, TournamentInvitation)>,
     role_audit: Vec<(Uuid, RoleAuditEntry)>,
     points: HashMap<Uuid, f64>,
-    steps: Vec<Step>,
+    pub(super) steps: Vec<Step>,
     step_groups: Vec<StepGroup>,
     step_participants: Vec<StepParticipant>,
-    matches: Vec<Match>,
+    pub(super) matches: Vec<Match>,
     match_participants: Vec<MatchParticipant>,
     match_games: Vec<MatchGame>,
-    archived_matches: HashSet<Uuid>,
+    pub(super) archived_matches: HashSet<Uuid>,
     prediction_locks: HashSet<Uuid>,
-    pickem_locks: HashSet<Uuid>,
+    pub(super) pickem_locks: HashSet<Uuid>,
     match_workflows: HashMap<Uuid, MatchWorkflow>,
     match_evidence: HashMap<Uuid, MatchEvidence>,
     verification_limits: HashMap<String, (Instant, u32)>,
@@ -338,6 +341,10 @@ impl AuthStore for MemoryStore {
     }
 
     fn spectator(&self) -> &dyn super::SpectatorStore {
+        self
+    }
+
+    fn alerts(&self) -> &dyn super::AlertStore {
         self
     }
 
@@ -2744,7 +2751,7 @@ impl AuthStore for MemoryStore {
         predictions: Vec<super::Resolved>,
         answers: Vec<super::Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let state = self.state();
         if state.competition_snapshot(tournament_id)?.revision()? != expected_revision {
             return Err(StoreError::MatchState);

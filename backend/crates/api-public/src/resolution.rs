@@ -39,6 +39,9 @@ pub struct ResolutionReport {
     pub cancelled: Vec<Cancellation>,
     /// Récompenses attribuées ou révoquées par ce passage (jamais celles déjà à jour).
     pub awards: AwardChanges,
+    /// Lignes d'historique écrites par ce passage : une par issue ou score changé, aucune
+    /// quand le passage est rejoué.
+    pub ledger: Vec<crate::store::LedgerEntry>,
 }
 
 /// État d'un match, vu par les pronostics : annulé (ou supprimé) → sans objet, terminé → rangs
@@ -799,8 +802,9 @@ pub async fn resolve_tournament(
         locked,
         cancelled: Vec::new(),
         awards: AwardChanges::default(),
+        ledger: Vec::new(),
     };
-    if let Some(revision) = revision {
+    report.ledger = if let Some(revision) = revision {
         store
             .commit_competition_resolution(
                 tournament_id,
@@ -809,7 +813,7 @@ pub async fn resolve_tournament(
                 resolved_answers,
                 settled,
             )
-            .await?;
+            .await?
     } else {
         pickem
             .save_resolution(
@@ -819,8 +823,8 @@ pub async fn resolve_tournament(
                 settled,
                 None,
             )
-            .await?;
-    }
+            .await?
+    };
     // Après l'écriture des issues : rejouer ne recrée aucune annulation déjà enregistrée.
     report.cancelled = pickem.sync_cancellations(tournament_id, voided).await?;
     report.awards = store

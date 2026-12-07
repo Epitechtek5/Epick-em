@@ -42,6 +42,7 @@ use utoipa::{Modify, OpenApi};
         (name = "pickem", description = "Pick'em d'un tournoi : questions tirées de modèles et réponses des spectateurs"),
         (name = "seasons", description = "Saisons des spectateurs : tournois regroupés dans un classement commun"),
         (name = "groups", description = "Groupes privés d'amis : classement entre membres et pronostics nommés après fermeture"),
+        (name = "notifications", description = "Boîte de réception de l'activité des spectateurs : non-lus et lecture"),
         (name = "system", description = "Santé du service"),
     ),
     modifiers(&BearerAuth),

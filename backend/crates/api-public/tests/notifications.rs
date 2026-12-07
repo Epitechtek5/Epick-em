@@ -912,6 +912,7 @@ async fn future_features_register_their_own_events() {
             ("Resultado {rank}", "Eres el {rank}."),
         ],
         path: Some("/pickem"),
+        inbox: false,
     };
     assert!(catalog.register(definition.clone()));
     assert!(!catalog.register(definition));

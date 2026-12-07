@@ -167,6 +167,7 @@ async fn consuming_the_stream_resolves_and_acknowledges() {
         store.as_ref() as &dyn AuthStore,
         events.as_ref(),
         live.as_ref(),
+        None,
         Duration::ZERO,
     )
     .await
@@ -432,7 +433,7 @@ async fn deletion_invalidates_global_scores_even_after_an_update_in_the_same_bat
         .await
         .unwrap();
     assert_eq!(
-        consume_once(&store, &events, &live, Duration::ZERO)
+        consume_once(&store, &events, &live, None, Duration::ZERO)
             .await
             .unwrap(),
         3

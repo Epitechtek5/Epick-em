@@ -680,7 +680,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     assert_eq!(status, StatusCode::OK, "{response}");
 
     let mut notices = infra::LiveBus::subscribe(live.as_ref());
-    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction)
+    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction, None)
         .await
         .unwrap();
     let (_, corrected) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
@@ -707,7 +707,7 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
         .find(|q| q["id"] == scorer_q.as_str())
         .unwrap();
     assert_eq!(scorer["my_answer"]["outcome"], "incorrect", "{scorer}");
-    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction)
+    api_public::realtime::handle_event(a.store.as_ref(), live.as_ref(), &correction, None)
         .await
         .unwrap();
     let (_, replayed) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;

@@ -72,7 +72,7 @@ fn prediction(row: PredictionRow) -> Result<Prediction, StoreError> {
     })
 }
 
-fn question_columns() -> String {
+pub(super) fn question_columns() -> String {
     format!(
         "id, tournament_id, kind, params::text, points, {} AS opens_at, {} AS locks_at, {} AS created_at",
         ts("opens_at"),
@@ -81,9 +81,9 @@ fn question_columns() -> String {
     )
 }
 
-type QuestionRow = (Uuid, Uuid, String, String, i32, String, String, String);
+pub(super) type QuestionRow = (Uuid, Uuid, String, String, i32, String, String, String);
 
-fn question(row: QuestionRow) -> Result<Question, StoreError> {
+pub(super) fn question(row: QuestionRow) -> Result<Question, StoreError> {
     let (id, tournament_id, kind, params, points, opens_at, locks_at, created_at) = row;
     Ok(Question {
         id,
@@ -448,9 +448,9 @@ impl PickemStore for PgStore {
         answers: Vec<Resolved>,
         settled: bool,
         revision: Option<String>,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let mut tx = self.pool.begin().await?;
-        save_resolution_in(
+        let written = save_resolution_in(
             &mut tx,
             tournament_id,
             predictions,
@@ -460,7 +460,7 @@ impl PickemStore for PgStore {
         )
         .await?;
         tx.commit().await?;
-        Ok(())
+        Ok(written)
     }
 
     async fn list_prediction_configs(
@@ -645,7 +645,7 @@ pub(super) async fn save_resolution_in(
     answers: Vec<Resolved>,
     settled: bool,
     revision: Option<String>,
-) -> Result<(), StoreError> {
+) -> Result<Vec<super::LedgerEntry>, StoreError> {
     fn columns(rows: &[Resolved]) -> (Vec<Uuid>, Vec<String>, Vec<f64>) {
         (
             rows.iter().map(|r| r.id).collect(),
@@ -655,6 +655,7 @@ pub(super) async fn save_resolution_in(
             rows.iter().map(|r| r.points).collect(),
         )
     }
+    let mut written = Vec::new();
     for (table, source, subject, rows) in [
         ("prediction", "prediction", "match_id", &predictions),
         ("pickem_answer", "answer", "question_id", &answers),
@@ -666,7 +667,7 @@ pub(super) async fn save_resolution_in(
         // Seules les lignes dont l'issue change sont réécrites, chacune avec sa ligne
         // d'historique : une résolution rejouée ne touche rien. Toutes les sous-requêtes voient
         // l'état d'avant la mise à jour, `old` garde donc les anciennes valeurs.
-        sqlx::query(sqlx::AssertSqlSafe(format!(
+        let rows = sqlx::query_as::<_, super::spectator_postgres::LedgerRow>(sqlx::AssertSqlSafe(format!(
             "WITH u AS ( \
                SELECT * FROM unnest($1::uuid[], $2::text[], $3::float8[]) AS u(id, outcome, points) \
              ), old AS ( \
@@ -685,15 +686,21 @@ pub(super) async fn save_resolution_in(
                changed.outcome, old.points, changed.points, \
                CASE WHEN changed.outcome = 'void' THEN 'cancelled' \
                     WHEN old.outcome = 'pending' THEN 'result' ELSE 'correction' END, $5 \
-             FROM old JOIN changed ON changed.id = old.id ORDER BY old.id"
+             FROM old JOIN changed ON changed.id = old.id ORDER BY old.id \
+             RETURNING {}",
+            super::spectator_postgres::ledger_columns()
         )))
         .bind(&ids)
         .bind(&outcomes)
         .bind(&points)
         .bind(tournament_id)
         .bind(revision.as_deref())
-        .execute(&mut **tx)
-        .await?;
+        .fetch_all(&mut **tx)
+        .await?
+        .into_iter()
+        .map(super::spectator_postgres::ledger_entry)
+        .collect::<Result<Vec<_>, _>>()?;
+        written.extend(rows);
     }
     sqlx::query(
         "INSERT INTO pickem_resolution (tournament_id, resolved_at, settled) \
@@ -704,5 +711,6 @@ pub(super) async fn save_resolution_in(
     .bind(settled)
     .execute(&mut **tx)
     .await?;
-    Ok(())
+    written.sort_by_key(|e| e.id);
+    Ok(written)
 }

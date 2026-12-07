@@ -55,7 +55,8 @@ fn api_routes(cfg: &mut ServiceConfig) {
         .configure(crate::seasons::routes)
         .configure(crate::groups::routes)
         .configure(crate::spectator_history::routes)
-        .configure(crate::dashboard::routes);
+        .configure(crate::dashboard::routes)
+        .configure(crate::spectator_alerts::routes);
 }
 
 /// Spécification OpenAPI complète, sans base de données ni serveur (génération des clients).

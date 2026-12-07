@@ -6459,3 +6459,207 @@ async fn score_ledger_awards_seasons_and_groups_on_postgres() {
             .is_err()
     );
 }
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn follows_inbox_reminders_and_written_ledger_on_postgres() {
+    use api_public::store::{
+        NewInboxItem, PickOutcome, PredictionInput, QuestionInput, QuestionKind, Resolved,
+    };
+    let store = store().await;
+    let game_id = game(&store).await;
+    let tournament = store
+        .create_tournament(TournamentInput {
+            max_participants: 2,
+            ..tournament_input(game_id)
+        })
+        .await
+        .unwrap();
+    let tid = tournament.id;
+    let mut players = Vec::new();
+    for name in ["p1", "p2"] {
+        let user_id = user(&store, name).await;
+        let participant = store
+            .add_participant(ParticipantInput {
+                tournament_id: tid,
+                user_id: Some(user_id),
+                tournament_team_id: None,
+                responses: no_responses(),
+            })
+            .await
+            .unwrap();
+        players.push(participant.unwrap().id);
+    }
+    let step = store
+        .create_step(StepInput {
+            tournament_id: tid,
+            definition: StepDefinition {
+                format: StepFormat::SingleElim,
+                match_type: MatchType::Duel,
+                ..step_definition(1, 1, 2, 1)
+            },
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    store
+        .start_step(StepStart {
+            step_id: step.id,
+            groups: vec![players.clone()],
+            seeds: Vec::new(),
+        })
+        .await
+        .unwrap();
+    let group = store.list_step_groups(step.id).await.unwrap()[0].id;
+    let found = store
+        .create_match(MatchInput {
+            game_id,
+            step_id: step.id,
+            group_id: group,
+            round: Some(1),
+            bracket: None,
+            next_match_id: None,
+            best_of: 1,
+            scheduled_at: Some("2031-05-01T12:00:00.000000Z".to_string()),
+            participants: players.clone(),
+        })
+        .await
+        .unwrap();
+    let (fan, rival) = (user(&store, "fan").await, user(&store, "rival").await);
+    let alerts = store.alerts();
+
+    // Follows: idempotent, per match or for the whole tournament.
+    assert!(alerts.follow(fan, tid, None).await.unwrap());
+    assert!(!alerts.follow(fan, tid, None).await.unwrap());
+    assert!(alerts.follow(rival, tid, Some(found.id)).await.unwrap());
+    assert!(alerts.follow(fan, tid, Some(found.id)).await.unwrap());
+    let mut all = alerts.tournament_follows(tid).await.unwrap();
+    all.sort_by_key(|f| (f.user_id, f.match_id));
+    assert_eq!(all.len(), 3);
+    let mine = alerts.list_follows(fan).await.unwrap();
+    assert_eq!(mine.len(), 2);
+    assert!(alerts.unfollow(fan, tid, Some(found.id)).await.unwrap());
+    assert!(!alerts.unfollow(fan, tid, Some(found.id)).await.unwrap());
+    assert_eq!(alerts.list_follows(fan).await.unwrap()[0].match_id, None);
+
+    // Inbox: one row per fact, unread counts by category, reads that do not move the date.
+    let item = |key: &str, category: &str| NewInboxItem {
+        user_id: fan,
+        kind: "prediction.points".into(),
+        category: category.into(),
+        key: key.into(),
+        payload: serde_json::json!({ "ledger_id": 1 }),
+        path: Some("/x".into()),
+    };
+    assert!(alerts.record_inbox(item("a", "predictions")).await.unwrap());
+    assert!(!alerts.record_inbox(item("a", "predictions")).await.unwrap());
+    assert!(alerts.record_inbox(item("b", "rankings")).await.unwrap());
+    assert!(alerts.record_inbox(item("c", "rankings")).await.unwrap());
+    let counts = alerts.unread_counts(fan).await.unwrap();
+    assert_eq!(
+        counts,
+        [("predictions".to_string(), 1), ("rankings".to_string(), 2)]
+    );
+    let items = alerts.list_inbox(fan, false, 10, 0).await.unwrap();
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[0].payload["ledger_id"], 1);
+    let first = items.iter().find(|i| i.key == "a").unwrap().id;
+    assert!(alerts.mark_inbox_read(fan, first).await.unwrap());
+    let read_at = alerts
+        .list_inbox(fan, false, 10, 0)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|i| i.id == first)
+        .unwrap()
+        .read_at;
+    assert!(read_at.is_some());
+    assert!(alerts.mark_inbox_read(fan, first).await.unwrap());
+    assert!(!alerts.mark_inbox_read(rival, first).await.unwrap());
+    assert!(alerts.mark_inbox_key_read(fan, "b").await.unwrap());
+    assert!(!alerts.mark_inbox_key_read(fan, "b").await.unwrap());
+    assert_eq!(alerts.list_inbox(fan, true, 10, 0).await.unwrap().len(), 1);
+    assert_eq!(alerts.mark_all_inbox_read(fan).await.unwrap(), 1);
+    assert!(alerts.unread_counts(fan).await.unwrap().is_empty());
+    assert_eq!(alerts.list_inbox(fan, false, 1, 1).await.unwrap().len(), 1);
+
+    // Reminders: the match and a question inside the window, nothing outside it.
+    let question = store
+        .pickem()
+        .create_question(QuestionInput {
+            tournament_id: tid,
+            kind: QuestionKind::TournamentWinner,
+            params: serde_json::json!({}),
+            points: 30,
+            opens_at: "2031-04-01T00:00:00.000000Z".into(),
+            locks_at: "2031-05-01T12:03:00.000000Z".into(),
+        })
+        .await
+        .unwrap();
+    let (from, to) = ("2031-05-01T11:50:00.000000Z", "2031-05-01T12:05:00.000000Z");
+    let due = alerts.due_match_reminders(from, to).await.unwrap();
+    let due = due.iter().find(|d| d.match_id == found.id).unwrap();
+    assert_eq!((due.tournament_id, due.step_id), (tid, step.id));
+    assert_eq!(due.locks_at, "2031-05-01T12:00:00.000000Z");
+    let questions = alerts.due_question_reminders(from, to).await.unwrap();
+    let asked = questions
+        .iter()
+        .find(|d| d.question.id == question.id)
+        .unwrap();
+    assert_eq!(asked.tournament_name, tournament.name);
+    let later = ("2031-05-01T12:05:00.000000Z", "2031-05-01T12:20:00.000000Z");
+    assert!(
+        !alerts
+            .due_match_reminders(later.0, later.1)
+            .await
+            .unwrap()
+            .iter()
+            .any(|d| d.match_id == found.id)
+    );
+    assert!(
+        !alerts
+            .due_question_reminders(later.0, later.1)
+            .await
+            .unwrap()
+            .iter()
+            .any(|d| d.question.id == question.id)
+    );
+
+    // A resolution returns the score history rows it wrote, none when replayed.
+    let pick = store
+        .pickem()
+        .upsert_prediction(PredictionInput {
+            user_id: fan,
+            tournament_id: tid,
+            match_id: found.id,
+            winner_id: Some(players[0]),
+            ranking: None,
+            score: None,
+        })
+        .await
+        .unwrap();
+    let save = || {
+        store.pickem().save_resolution(
+            tid,
+            vec![Resolved {
+                id: pick.id,
+                outcome: PickOutcome::Correct,
+                points: 10.0,
+            }],
+            Vec::new(),
+            false,
+            None,
+        )
+    };
+    let written = save().await.unwrap();
+    assert_eq!(written.len(), 1);
+    assert_eq!(
+        (
+            written[0].user_id,
+            written[0].subject_id,
+            written[0].new_points
+        ),
+        (fan, found.id, 10.0)
+    );
+    assert!(save().await.unwrap().is_empty());
+}
