@@ -29,7 +29,8 @@ En revenant dans un onglet, l’application réutilise les lectures récentes de
 
 Tout compte peut créer une équipe pour un jeu. Le propriétaire **invite** (personne précise ou lien) ;
 l'invité accepte ou refuse dans *Invitations*. Rôles : membre ou remplaçant. Pour un tournoi, l'équipe
-est copiée. L’accueil et l’agenda général affichent le logo actuel de l’équipe de l’annuaire.
+est copiée. Modifier ensuite l’équipe de l’annuaire ne change pas celle qui est inscrite au tournoi.
+L’accueil et l’agenda général affichent le logo actuel de l’équipe de l’annuaire.
 Dans l’agenda filtré sur un tournoi, la rencontre affiche le logo de l’équipe inscrite à ce tournoi.
 Son propriétaire peut le personnaliser depuis la fiche de l’équipe du tournoi.
 
@@ -42,7 +43,7 @@ délai, vous êtes noté absent.
 
 ## Jouer
 
-Sur mobile, ouvrez la carte du match. **Score** présente les adversaires et le résultat. **Manches** donne accès aux parties d’une rencontre locale. **Suivi** donne accès au planning, aux présences, aux litiges et à l’historique selon votre rôle. Après le match :
+La fiche du match indique son heure, son lieu, les présences et les convocations. Sur mobile, ouvrez la carte du match. **Score** présente les adversaires et le résultat. **Manches** donne accès aux parties d’une rencontre locale. **Suivi** donne accès au planning, aux présences, aux litiges et à l’historique selon votre rôle. Après le match :
 
 1. l'un déclare le résultat (score et statistiques, partie par partie en BO3/BO5) ;
 2. l'autre participant le **confirme** de son côté ;

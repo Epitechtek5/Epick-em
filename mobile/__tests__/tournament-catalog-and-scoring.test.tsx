@@ -202,12 +202,15 @@ it('retries a denied catalog and renders game and source attribution from one pa
     .mockRejectedValueOnce(new ApiError(403, 'private'))
     .mockResolvedValue([
       { ...tournament, source_provider: 'Example', game_name: 'Chess' },
+      { ...tournament, id: 'community', name: 'Community Cup' },
     ]);
   await render(<TournamentsScreen />);
   await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
   expect(await screen.findByText(tournament.name)).toBeOnTheScreen();
   expect(screen.getByText('Chess')).toBeOnTheScreen();
   expect(screen.getByText('Example')).toBeOnTheScreen();
+  expect(screen.getByText('Community Cup')).toBeOnTheScreen();
+  expect(screen.getByText(tournament.game_id)).toBeOnTheScreen();
   expect(getGame).not.toHaveBeenCalled();
   expect(mockSource).not.toHaveBeenCalled();
 });
