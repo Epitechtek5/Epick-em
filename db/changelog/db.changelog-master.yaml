@@ -64,3 +64,5 @@ databaseChangeLog:
       file: changelog/0025-prediction-config-and-cancellations.yaml
   - include:
       file: changelog/0026-seasons-groups-score-ledger-awards.yaml
+  - include:
+      file: changelog/0027-spectator-follows-and-inbox.yaml

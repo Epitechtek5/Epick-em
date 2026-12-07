@@ -110,6 +110,7 @@ mod tests {
             locked: vec![],
             cancelled: vec![],
             awards: Default::default(),
+            ledger: Vec::new(),
         };
         announce(&bus, &report).await;
         receiver.recv().await.unwrap();

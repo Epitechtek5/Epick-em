@@ -86,6 +86,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let notifier = Arc::new(EngineInvitationNotifier::from_state(&state));
     let state = state.with_invitation_notifier(notifier);
     api_public::invitations::spawn_expiry_task(state.clone());
+    api_public::spectator_alerts::spawn_reminder_task(&state);
     let server = HttpServer::new(move || app(state.clone())).bind(format!("0.0.0.0:{port}"))?;
     println!(
         "api-public (domain {}) en écoute sur :{}",

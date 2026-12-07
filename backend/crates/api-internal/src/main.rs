@@ -3,6 +3,7 @@
 //! `docs/pickem.md`) à chaque événement du bus Redis et à intervalle régulier, et répond 200 sur toutes les routes en
 //! attendant le vrai serveur HTTP.
 
+use api_public::notifications::Notifier;
 use api_public::projection::StoreProjector;
 use api_public::realtime::{announce, consume};
 use api_public::resolution::resolve_pending;
@@ -63,12 +64,20 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .with_projector(Arc::new(projector)),
     );
     tokio::spawn(schedule(sync, sync_interval()));
-    tokio::spawn(resolve(store.clone(), live.clone(), resolve_interval()));
+    // Alertes des spectateurs (points, annulations, récompenses, résultats suivis) : boîte de
+    // réception toujours, e-mail et push quand ils sont configurés comme pour api-public.
+    let alerts = Arc::new(Notifier::from_env(store.clone())?);
+    tokio::spawn(resolve(
+        store.clone(),
+        live.clone(),
+        alerts.clone(),
+        resolve_interval(),
+    ));
     {
-        let (store, live) = (store.clone(), live.clone());
+        let (store, live, alerts) = (store.clone(), live.clone(), alerts.clone());
         tokio::spawn(async move {
             let store: &dyn AuthStore = store.as_ref();
-            consume(store, &stream, live.as_ref()).await
+            consume(store, &stream, live.as_ref(), Some(alerts.as_ref())).await
         });
     }
 
@@ -157,7 +166,12 @@ const RESOLVE_BATCH: i64 = 50;
 /// Résout à intervalle régulier les pronostics et les réponses de Pick'em des tournois non
 /// réglés. La résolution recalcule tout à partir de l'état et n'écrit que ce qui change : un
 /// passage rejoué ou lancé par deux instances donne le même résultat.
-async fn resolve(store: Arc<PgStore>, live: Arc<dyn LiveBus>, every: Duration) {
+async fn resolve(
+    store: Arc<PgStore>,
+    live: Arc<dyn LiveBus>,
+    alerts: Arc<Notifier>,
+    every: Duration,
+) {
     let mut ticker = tokio::time::interval(every);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -169,6 +183,7 @@ async fn resolve(store: Arc<PgStore>, live: Arc<dyn LiveBus>, every: Duration) {
                     match report {
                         Ok(report) => {
                             announce(live.as_ref(), &report).await;
+                            api_public::spectator_alerts::after_resolution(&alerts, &report).await;
                             if report.settled {
                                 println!(
                                     "api-internal : pronostics du tournoi {} réglés",

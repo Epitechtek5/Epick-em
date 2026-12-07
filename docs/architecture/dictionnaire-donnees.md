@@ -629,6 +629,29 @@ d'ensemble : [modele-de-donnees.md](modele-de-donnees.md).
 | `awarded_at` | timestamptz | non | Attribution (ou rétablissement) |
 | `revoked_at` | timestamptz | oui | Révocation par une correction |
 
+### `spectator_follow`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `user_id` | uuid | non | Spectateur → `users` |
+| `tournament_id` | uuid | non | Tournoi suivi → `tournaments` |
+| `match_id` | uuid | oui | Match suivi → `match` ; vide quand c'est tout le tournoi. Unique avec compte et tournoi (vides comparés égaux) |
+| `created_at` | timestamptz | non | Début du suivi |
+
+### `notification_inbox`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `id` | uuid | non | Clé |
+| `user_id` | uuid | non | Destinataire → `users` |
+| `kind` | varchar(64) | non | Type d'événement du catalogue |
+| `category` | varchar(32) | non | Catégorie de préférences (`matches`, `predictions`, `pickem`, `rankings`) |
+| `key` | varchar(300) | non | Clé du fait ; unique avec le compte : un fait n'entre qu'une fois |
+| `payload` | jsonb | non | Identifiants et valeurs du fait (match, question, ligne d'historique, raison) |
+| `path` | varchar(500) | oui | Page à ouvrir |
+| `created_at` | timestamptz | non | Arrivée |
+| `read_at` | timestamptz | oui | Lecture ; vide tant que non lu |
+
 ### `pickem_resolution`
 
 | Champ | Type | Vide | Rôle |
