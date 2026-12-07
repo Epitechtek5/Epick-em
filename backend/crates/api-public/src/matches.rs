@@ -151,7 +151,7 @@ struct StatusRequest {
 }
 
 /// Un match avec ses participants et ses parties.
-#[derive(Serialize, ToSchema)]
+#[derive(Clone, Serialize, ToSchema)]
 pub(crate) struct MatchDetail {
     #[serde(flatten)]
     #[schema(inline)]
