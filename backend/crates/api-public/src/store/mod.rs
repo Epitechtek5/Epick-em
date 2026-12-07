@@ -18,6 +18,9 @@ mod postgres;
 mod projection;
 mod security;
 mod settings;
+mod spectator;
+mod spectator_memory;
+mod spectator_postgres;
 mod stats;
 mod steps;
 mod teams;
@@ -45,9 +48,9 @@ pub use self::matches::{
 pub use self::memory::MemoryStore;
 pub use self::pickem::{
     Answer, AnswerInput, Cancellation, CancellationReason, DuelScore, LeaderboardEntry,
-    NewCancellation, PickOutcome, PickemStore, Prediction, PredictionConfig, PredictionConfigInput,
-    PredictionInput, PredictionMode, Question, QuestionInput, QuestionKind, QuestionUpdate,
-    Resolved,
+    LeaderboardFilter, NewCancellation, PickOutcome, PickemStore, Prediction, PredictionConfig,
+    PredictionConfigInput, PredictionInput, PredictionMode, Question, QuestionInput, QuestionKind,
+    QuestionUpdate, Resolved,
 };
 pub use self::postgres::PgStore;
 pub use self::projection::{
@@ -60,6 +63,10 @@ pub use self::security::{
 pub use self::settings::{
     Category, Channel, ChannelPreferences, Language, MAX_PUSH_TOKENS, Platform, PushToken,
     SettingsUpdate as UserSettingsUpdate, Theme, UserSettings, override_key,
+};
+pub use self::spectator::{
+    Award, AwardChanges, AwardKind, Group, LedgerEntry, LedgerQuery, LedgerReason, LedgerSource,
+    NewAward, Season, SeasonInput, SpectatorStore,
 };
 pub use self::stats::{Stat, StatInput, StatOption, StatScope, StatType, StatUpdate};
 pub use self::steps::{
@@ -191,6 +198,8 @@ pub enum StoreError {
     TeamNameTaken,
     /// Le compte est déjà membre actif de l'équipe.
     AlreadyTeamMember,
+    /// Le compte est déjà membre du groupe d'amis.
+    AlreadyGroupMember,
     /// L'équipe globale est déjà inscrite à ce tournoi.
     TeamAlreadyRegistered,
     /// Le joueur est déjà dans une équipe de ce tournoi.
@@ -249,6 +258,7 @@ impl fmt::Display for StoreError {
             StoreError::StatInUse => f.write_str("statistique utilisée par un tournoi en cours"),
             StoreError::TeamNameTaken => f.write_str("nom d'équipe déjà pris"),
             StoreError::AlreadyTeamMember => f.write_str("compte déjà membre de l'équipe"),
+            StoreError::AlreadyGroupMember => f.write_str("compte déjà membre du groupe"),
             StoreError::TeamAlreadyRegistered => f.write_str("équipe déjà inscrite au tournoi"),
             StoreError::PlayerAlreadyRegistered => {
                 f.write_str("joueur déjà dans une équipe du tournoi")
@@ -1046,6 +1056,9 @@ pub trait AuthStore: SecurityStore + Send + Sync {
 
     /// Pronostics et Pick'em des spectateurs.
     fn pickem(&self) -> &dyn PickemStore;
+
+    /// Saisons, groupes d'amis, historique des points et récompenses des spectateurs.
+    fn spectator(&self) -> &dyn SpectatorStore;
 
     /// Reporte un tournoi importé dans le modèle local : statut, inscrits importés, étapes,
     /// groupes, matchs et résultats, rangés dans le cache ([`Imports`]) et jamais en base. Les

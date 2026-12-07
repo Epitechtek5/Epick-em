@@ -251,6 +251,26 @@ pub struct LeaderboardEntry {
     pub resolved: i64,
 }
 
+/// Périmètre d'un classement des spectateurs : tous les points, ou seulement ceux de certains
+/// tournois (un tournoi, une saison) et de certains comptes (un groupe).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LeaderboardFilter {
+    /// `None` : tous les tournois.
+    pub tournament_ids: Option<Vec<Uuid>>,
+    /// `None` : tous les comptes.
+    pub user_ids: Option<Vec<Uuid>>,
+}
+
+impl LeaderboardFilter {
+    /// Classement d'un seul tournoi.
+    pub fn tournament(id: Uuid) -> Self {
+        Self {
+            tournament_ids: Some(vec![id]),
+            user_ids: None,
+        }
+    }
+}
+
 /// Persistance des pronostics et du Pick'em.
 #[async_trait]
 pub trait PickemStore: Send + Sync {
@@ -314,14 +334,17 @@ pub trait PickemStore: Send + Sync {
     async fn list_tournament_answers(&self, tournament_id: Uuid)
     -> Result<Vec<Answer>, StoreError>;
 
-    /// Enregistre les issues calculées (seules celles qui changent sont écrites) et la date de
-    /// résolution du tournoi, en une seule opération. `settled` records current completeness; corrections remain eligible for resolution.
+    /// Enregistre les issues calculées (seules celles qui changent sont écrites, chacune avec sa
+    /// ligne d'historique `score_ledger`) et la date de résolution du tournoi, en une seule
+    /// opération. `settled` records current completeness; corrections remain eligible for
+    /// resolution. `revision` : révision des données de compétition, quand elle est connue.
     async fn save_resolution(
         &self,
         tournament_id: Uuid,
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
+        revision: Option<String>,
     ) -> Result<(), StoreError>;
 
     /// Tournois qui ont des pronostics ou des questions et ne sont pas réglés, les moins
@@ -362,11 +385,11 @@ pub trait PickemStore: Send + Sync {
         tournament_id: Uuid,
     ) -> Result<Vec<Cancellation>, StoreError>;
 
-    /// Classement des spectateurs par points, d'un tournoi ou de tous (`None`), `limit` à partir
-    /// de `offset`.
+    /// Classement des spectateurs par points dans le périmètre `filter`, `limit` à partir de
+    /// `offset`. Les rangs sont calculés dans le périmètre (1, 2, 2, 4 pour des ex æquo).
     async fn leaderboard(
         &self,
-        tournament_id: Option<Uuid>,
+        filter: LeaderboardFilter,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<LeaderboardEntry>, StoreError>;

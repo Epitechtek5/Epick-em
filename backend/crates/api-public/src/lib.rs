@@ -7,6 +7,7 @@
 //! proxy Vite) retire le préfixe.
 
 pub mod auth;
+pub mod awards;
 pub mod config;
 pub mod error;
 pub mod events;
@@ -16,6 +17,7 @@ pub mod game_io;
 pub mod games;
 pub mod generation;
 pub mod google;
+pub mod groups;
 pub mod guard;
 pub mod invitations;
 pub mod mail;
@@ -40,8 +42,10 @@ pub mod ranking;
 pub mod realtime;
 pub mod resolution;
 pub mod router;
+pub mod seasons;
 pub mod security;
 pub mod settings;
+pub mod spectator_history;
 mod standing;
 pub mod stat_io;
 pub mod stats;

@@ -6,22 +6,26 @@ use std::sync::Mutex;
 use uuid::Uuid;
 
 use super::pickem::{
-    Answer, AnswerInput, Cancellation, LeaderboardEntry, NewCancellation, PickOutcome, PickemStore,
-    Prediction, PredictionConfig, PredictionConfigInput, PredictionInput, Question, QuestionInput,
-    QuestionUpdate, Resolved,
+    Answer, AnswerInput, Cancellation, LeaderboardEntry, LeaderboardFilter, NewCancellation,
+    PickOutcome, PickemStore, Prediction, PredictionConfig, PredictionConfigInput, PredictionInput,
+    Question, QuestionInput, QuestionUpdate, Resolved,
 };
+use super::spectator::{Award, LedgerEntry, LedgerReason, LedgerSource};
 use super::{MemoryStore, StoreError, now_rfc3339};
 
 #[derive(Default)]
-struct State {
-    predictions: Vec<Prediction>,
+pub(super) struct State {
+    pub(super) predictions: Vec<Prediction>,
     questions: Vec<Question>,
-    answers: Vec<Answer>,
+    pub(super) answers: Vec<Answer>,
     /// Tournoi → (ordre de résolution, réglé).
     resolutions: HashMap<Uuid, (u64, bool)>,
     resolution_clock: u64,
     configs: Vec<PredictionConfig>,
     cancellations: Vec<Cancellation>,
+    /// Historique des points, par `id` croissant.
+    pub(super) ledger: Vec<LedgerEntry>,
+    pub(super) awards: Vec<Award>,
 }
 
 #[derive(Default)]
@@ -30,7 +34,7 @@ pub(super) struct PickemMemory {
 }
 
 impl PickemMemory {
-    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+    pub(super) fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
@@ -286,8 +290,9 @@ impl PickemStore for MemoryStore {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
+        revision: Option<String>,
     ) -> Result<(), StoreError> {
-        self.save_resolution_now(tournament_id, predictions, answers, settled)
+        self.save_resolution_now(tournament_id, predictions, answers, settled, revision)
     }
 
     async fn list_prediction_configs(
@@ -413,21 +418,31 @@ impl PickemStore for MemoryStore {
 
     async fn leaderboard(
         &self,
-        tournament_id: Option<Uuid>,
+        filter: LeaderboardFilter,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<LeaderboardEntry>, StoreError> {
         let state = self.pickem.state();
+        let keep = |tournament_id: Uuid, user_id: Uuid| {
+            filter
+                .tournament_ids
+                .as_ref()
+                .is_none_or(|ids| ids.contains(&tournament_id))
+                && filter
+                    .user_ids
+                    .as_ref()
+                    .is_none_or(|ids| ids.contains(&user_id))
+        };
         let rows = state
             .predictions
             .iter()
-            .filter(|p| tournament_id.is_none_or(|t| p.tournament_id == t))
+            .filter(|p| keep(p.tournament_id, p.user_id))
             .map(|p| (p.user_id, p.outcome, p.points))
             .chain(
                 state
                     .answers
                     .iter()
-                    .filter(|a| tournament_id.is_none_or(|t| a.tournament_id == t))
+                    .filter(|a| keep(a.tournament_id, a.user_id))
                     .map(|a| (a.user_id, a.outcome, a.points)),
             );
         let mut totals: HashMap<Uuid, (f64, i64, i64)> = HashMap::new();
@@ -472,26 +487,70 @@ impl super::MemoryStore {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
+        revision: Option<String>,
     ) -> Result<(), StoreError> {
         let mut state = self.pickem.state();
         let now = now_rfc3339();
+        let mut changes = Vec::new();
         for resolved in predictions {
-            if let Some(p) = state.predictions.iter_mut().find(|p| p.id == resolved.id)
+            if let Some(p) = state
+                .predictions
+                .iter_mut()
+                .find(|p| p.id == resolved.id && p.tournament_id == tournament_id)
                 && (p.outcome != resolved.outcome || p.points != resolved.points)
             {
+                changes.push((
+                    LedgerSource::Prediction,
+                    p.id,
+                    p.user_id,
+                    p.match_id,
+                    p.outcome,
+                    p.points,
+                    resolved,
+                ));
                 p.outcome = resolved.outcome;
                 p.points = resolved.points;
                 p.updated_at = now.clone();
             }
         }
         for resolved in answers {
-            if let Some(a) = state.answers.iter_mut().find(|a| a.id == resolved.id)
+            if let Some(a) = state
+                .answers
+                .iter_mut()
+                .find(|a| a.id == resolved.id && a.tournament_id == tournament_id)
                 && (a.outcome != resolved.outcome || a.points != resolved.points)
             {
+                changes.push((
+                    LedgerSource::Answer,
+                    a.id,
+                    a.user_id,
+                    a.question_id,
+                    a.outcome,
+                    a.points,
+                    resolved,
+                ));
                 a.outcome = resolved.outcome;
                 a.points = resolved.points;
                 a.updated_at = now.clone();
             }
+        }
+        for (source, source_id, user_id, subject_id, old_outcome, old_points, new) in changes {
+            let id = state.ledger.last().map_or(1, |e| e.id + 1);
+            state.ledger.push(LedgerEntry {
+                id,
+                user_id,
+                tournament_id,
+                source,
+                source_id,
+                subject_id,
+                old_outcome,
+                new_outcome: new.outcome,
+                old_points,
+                new_points: new.points,
+                reason: LedgerReason::between(old_outcome, new.outcome),
+                revision: revision.clone(),
+                created_at: now.clone(),
+            });
         }
         state.resolution_clock += 1;
         let clock = state.resolution_clock;

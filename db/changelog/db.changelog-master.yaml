@@ -58,3 +58,5 @@ databaseChangeLog:
       file: changelog/0022-exact-score-predictions.yaml
   - include:
       file: changelog/0023-prediction-config-and-cancellations.yaml
+  - include:
+      file: changelog/0024-seasons-groups-score-ledger-awards.yaml

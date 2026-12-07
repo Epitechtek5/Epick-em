@@ -55,7 +55,7 @@ struct ResetToken {
 }
 
 #[derive(Default, Clone)]
-struct State {
+pub(super) struct State {
     users: Vec<UserRecord>,
     settings: HashMap<Uuid, UserSettings>,
     /// Appareils push, du plus ancien au plus récent.
@@ -109,6 +109,10 @@ struct State {
     /// Invitations avec l'empreinte du jeton de leur lien.
     invitations: Vec<(Invitation, Option<String>)>,
     invitation_events: Vec<(Uuid, InvitationEvent)>,
+    /// Saisons des spectateurs, avec leurs tournois.
+    pub(super) seasons: Vec<super::Season>,
+    /// Groupes d'amis, avec leurs membres.
+    pub(super) groups: Vec<super::Group>,
 }
 
 #[derive(Default)]
@@ -318,7 +322,7 @@ impl MemoryStore {
         result
     }
 
-    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+    pub(super) fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
@@ -330,6 +334,10 @@ impl AuthStore for MemoryStore {
     }
 
     fn pickem(&self) -> &dyn super::PickemStore {
+        self
+    }
+
+    fn spectator(&self) -> &dyn super::SpectatorStore {
         self
     }
 
@@ -2742,7 +2750,13 @@ impl AuthStore for MemoryStore {
             return Err(StoreError::MatchState);
         }
         // Same lock order as prediction writes: competition, then spectator data.
-        let result = self.save_resolution_now(tournament_id, predictions, answers, settled);
+        let result = self.save_resolution_now(
+            tournament_id,
+            predictions,
+            answers,
+            settled,
+            Some(expected_revision),
+        );
         drop(state);
         result
     }
@@ -3973,6 +3987,17 @@ impl State {
                     external_id: None,
                     display_name: None,
                 });
+            }
+            InvitationType::Group => {
+                let Some(group) = self.groups.iter_mut().find(|g| {
+                    g.id == invitation.resource_id && g.owner_id == invitation.inviter_id
+                }) else {
+                    return Err(StoreError::InvitationUnavailable);
+                };
+                if group.member_ids.contains(&actor) {
+                    return Err(StoreError::AlreadyGroupMember);
+                }
+                group.member_ids.push(actor);
             }
         }
         Ok(())

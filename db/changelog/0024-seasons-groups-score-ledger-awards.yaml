@@ -1,0 +1,97 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0024-seasons-groups-score-ledger-awards
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE season (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                name varchar(100) NOT NULL,
+                starts_at timestamptz NOT NULL,
+                ends_at timestamptz NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                updated_at timestamptz NOT NULL DEFAULT now(),
+                CONSTRAINT season_dates_check CHECK (ends_at > starts_at)
+              );
+              COMMENT ON TABLE season IS 'Saison des spectateurs : regroupe des tournois dans un classement commun';
+
+              CREATE TABLE season_tournament (
+                tournament_id uuid PRIMARY KEY REFERENCES tournaments(id) ON DELETE CASCADE,
+                season_id uuid NOT NULL REFERENCES season(id) ON DELETE CASCADE,
+                added_at timestamptz NOT NULL DEFAULT now()
+              );
+              CREATE INDEX season_tournament_season_idx ON season_tournament (season_id);
+              COMMENT ON TABLE season_tournament IS 'Tournois d''une saison ; un tournoi appartient à une saison au plus';
+
+              CREATE TABLE spectator_group (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                name varchar(100) NOT NULL,
+                owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                updated_at timestamptz NOT NULL DEFAULT now()
+              );
+              COMMENT ON TABLE spectator_group IS 'Groupe privé d''amis spectateurs, avec son propre classement';
+
+              CREATE TABLE spectator_group_member (
+                group_id uuid NOT NULL REFERENCES spectator_group(id) ON DELETE CASCADE,
+                user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                joined_at timestamptz NOT NULL DEFAULT now(),
+                PRIMARY KEY (group_id, user_id)
+              );
+              CREATE INDEX spectator_group_member_user_idx ON spectator_group_member (user_id);
+              COMMENT ON TABLE spectator_group_member IS 'Membres d''un groupe d''amis ; le propriétaire en fait partie';
+
+              CREATE TABLE score_ledger (
+                id bigserial PRIMARY KEY,
+                user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tournament_id uuid NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+                source varchar(16) NOT NULL,
+                source_id uuid NOT NULL,
+                subject_id uuid NOT NULL,
+                old_outcome varchar(16) NOT NULL,
+                new_outcome varchar(16) NOT NULL,
+                old_points double precision NOT NULL,
+                new_points double precision NOT NULL,
+                reason varchar(16) NOT NULL,
+                revision text,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                CONSTRAINT score_ledger_source_check CHECK (source IN ('prediction', 'answer')),
+                CONSTRAINT score_ledger_reason_check CHECK (reason IN ('result', 'correction', 'cancelled'))
+              );
+              CREATE INDEX score_ledger_user_idx ON score_ledger (user_id, id);
+              CREATE INDEX score_ledger_tournament_idx ON score_ledger (tournament_id, id);
+              COMMENT ON TABLE score_ledger IS
+                'Historique des points des spectateurs : une ligne par changement d''issue ou de points d''un pronostic (subject_id = match) ou d''une réponse (subject_id = question). Une résolution rejouée n''écrit rien. revision : révision des données de compétition qui a produit le changement, quand elle est connue';
+
+              CREATE TABLE spectator_award (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tournament_id uuid NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+                kind varchar(32) NOT NULL,
+                level integer NOT NULL DEFAULT 0,
+                awarded_at timestamptz NOT NULL DEFAULT now(),
+                revoked_at timestamptz,
+                CONSTRAINT spectator_award_kind_check CHECK (kind IN ('best_predictor', 'streak')),
+                CONSTRAINT spectator_award_key UNIQUE (user_id, tournament_id, kind, level)
+              );
+              CREATE INDEX spectator_award_tournament_idx ON spectator_award (tournament_id);
+              COMMENT ON TABLE spectator_award IS
+                'Titres et badges des spectateurs, recalculés à chaque résolution : une ligne par récompense, révoquée (revoked_at) si une correction la retire, rétablie si elle est de nouveau méritée';
+
+              ALTER TABLE invitations DROP CONSTRAINT invitations_type_check;
+              ALTER TABLE invitations ADD CONSTRAINT invitations_type_check
+                CHECK (type IN ('team', 'tournament_team', 'tournament', 'group'));
+      rollback:
+        - sql:
+            sql: |
+              DELETE FROM invitations WHERE type = 'group';
+              ALTER TABLE invitations DROP CONSTRAINT invitations_type_check;
+              ALTER TABLE invitations ADD CONSTRAINT invitations_type_check
+                CHECK (type IN ('team', 'tournament_team', 'tournament'));
+              DROP TABLE spectator_award;
+              DROP TABLE score_ledger;
+              DROP TABLE spectator_group_member;
+              DROP TABLE spectator_group;
+              DROP TABLE season_tournament;
+              DROP TABLE season;
