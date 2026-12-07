@@ -7,18 +7,18 @@ pub(super) async fn snapshot(
     tid: Uuid,
 ) -> Result<CompetitionSnapshot, StoreError> {
     let tournament = tournament(
-        sqlx::query_as::<_, TournamentRow>(&format!(
+        sqlx::query_as::<_, TournamentRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM tournaments WHERE id = $1",
             tournament_columns()
-        ))
+        )))
         .bind(tid)
         .fetch_one(&mut **tx)
         .await?,
     )?;
-    let steps = sqlx::query_as::<_, StepRow>(&format!(
+    let steps = sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {} FROM step WHERE tournament_id = $1 ORDER BY id",
         step_columns()
-    ))
+    )))
     .bind(tid)
     .fetch_all(&mut **tx)
     .await?
@@ -27,18 +27,18 @@ pub(super) async fn snapshot(
     .collect::<Result<Vec<_>, _>>()?;
     let groups = sqlx::query_as::<_, (Uuid, Uuid, i32)>("SELECT id, step_id, index FROM step_group WHERE step_id IN (SELECT id FROM step WHERE tournament_id = $1) ORDER BY id").bind(tid).fetch_all(&mut **tx).await?.into_iter().map(|(id, step_id, index)| StepGroup { id, step_id, index }).collect();
     let step_members = sqlx::query_as::<_, StepParticipantRow>("SELECT step_id, participant_id, group_id, points::float8, final_rank, status, seed FROM step_participant WHERE step_id IN (SELECT id FROM step WHERE tournament_id = $1) ORDER BY step_id, participant_id").bind(tid).fetch_all(&mut **tx).await?.into_iter().map(step_participant).collect::<Result<Vec<_>, _>>()?;
-    let participants = sqlx::query_as::<_, ParticipantRow>(&format!(
+    let participants = sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {} FROM tournament_participant WHERE tournament_id = $1 ORDER BY id",
         participant_columns()
-    ))
+    )))
     .bind(tid)
     .fetch_all(&mut **tx)
     .await?
     .into_iter()
     .map(participant)
     .collect::<Result<Vec<_>, _>>()?;
-    let matches = sqlx::query_as::<_, MatchRow>(&format!("SELECT {} FROM match WHERE step_id IN (SELECT id FROM step WHERE tournament_id = $1) AND NOT archived ORDER BY id", match_columns())).bind(tid).fetch_all(&mut **tx).await?.into_iter().map(match_from).collect::<Result<Vec<_>, _>>()?;
-    let members = sqlx::query_as::<_, MatchParticipantRow>(&format!("SELECT {MATCH_PARTICIPANT_COLUMNS} FROM match_participant WHERE match_id IN (SELECT id FROM match WHERE step_id IN (SELECT id FROM step WHERE tournament_id = $1) AND NOT archived) ORDER BY match_id, participant_id")).bind(tid).fetch_all(&mut **tx).await?.into_iter().map(match_participant).collect::<Result<Vec<_>, _>>()?;
+    let matches = sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!("SELECT {} FROM match WHERE step_id IN (SELECT id FROM step WHERE tournament_id = $1) AND NOT archived ORDER BY id", match_columns()))).bind(tid).fetch_all(&mut **tx).await?.into_iter().map(match_from).collect::<Result<Vec<_>, _>>()?;
+    let members = sqlx::query_as::<_, MatchParticipantRow>(sqlx::AssertSqlSafe(format!("SELECT {MATCH_PARTICIPANT_COLUMNS} FROM match_participant WHERE match_id IN (SELECT id FROM match WHERE step_id IN (SELECT id FROM step WHERE tournament_id = $1) AND NOT archived) ORDER BY match_id, participant_id"))).bind(tid).fetch_all(&mut **tx).await?.into_iter().map(match_participant).collect::<Result<Vec<_>, _>>()?;
     let games = load_games_in(tx, "g.match_id IN (SELECT id FROM match WHERE step_id IN (SELECT id FROM step WHERE tournament_id = $1) AND NOT archived)", tid).await?;
     let configuration = sqlx::query_scalar::<_, serde_json::Value>("SELECT jsonb_build_object('stats', COALESCE((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.id) FROM stats s JOIN stat_game sg ON sg.stat_id = s.id WHERE sg.game_id = $1), '[]'::jsonb), 'options', COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.stat_id, o.position, o.key) FROM stat_option o WHERE o.game_id = $1), '[]'::jsonb), 'rules', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM scoring_rule r WHERE r.tournament_id = $2), '[]'::jsonb))").bind(tournament.game_id).bind(tid).fetch_one(&mut **tx).await?;
     let mut snapshot = CompetitionSnapshot {

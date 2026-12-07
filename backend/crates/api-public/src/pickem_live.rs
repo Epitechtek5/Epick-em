@@ -113,5 +113,25 @@ mod tests {
         let global = receiver.recv().await.unwrap();
         assert_eq!(global.topic, topics::LEADERBOARD);
         assert_eq!(global.data, json!({}));
+
+        // A cancellation created by the pass is announced with its reason, ids only.
+        let question_id = Uuid::new_v4();
+        report.changed = 0;
+        report.cancelled = vec![crate::store::Cancellation {
+            question_id,
+            tournament_id: report.tournament_id,
+            reason: crate::store::CancellationReason::DataUnavailable,
+            user_ids: vec![Uuid::new_v4()],
+            created_at: String::new(),
+        }];
+        announce(&bus, &report).await;
+        let cancelled = receiver.recv().await.unwrap();
+        assert_eq!(cancelled.event, live::PICKEM_QUESTION_CANCELLED);
+        assert_eq!(
+            cancelled.data,
+            json!({ "tournament_id": report.tournament_id, "question_id": question_id,
+                    "reason": "data_unavailable" })
+        );
+        assert!(receiver.try_recv().is_err());
     }
 }

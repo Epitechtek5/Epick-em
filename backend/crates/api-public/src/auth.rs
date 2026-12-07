@@ -360,13 +360,10 @@ fn decode_claims(token: &str, secret: &str, check_expiry: bool) -> Option<Claims
     let mut validation = Validation::new(Algorithm::HS256);
     validation.leeway = 0;
     validation.validate_exp = check_expiry;
-    jsonwebtoken::decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &validation,
-    )
-    .ok()
-    .map(|data| data.claims)
+    let key = DecodingKey::from_secret(secret.as_bytes()).ok()?;
+    jsonwebtoken::decode::<Claims>(token, &key, &validation)
+        .ok()
+        .map(|data| data.claims)
 }
 
 /// Crée un compte et renvoie directement les jetons, comme `/login`.
@@ -686,7 +683,7 @@ fn token_response(
     let access_token = jsonwebtoken::encode(
         &Header::new(Algorithm::HS256),
         &claims,
-        &EncodingKey::from_secret(config.jwt_secret.as_bytes()),
+        &EncodingKey::from_secret(config.jwt_secret.as_bytes()).map_err(ApiError::internal)?,
     )
     .map_err(ApiError::internal)?;
     Ok(TokenResponse {

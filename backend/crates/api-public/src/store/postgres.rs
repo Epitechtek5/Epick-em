@@ -424,7 +424,7 @@ async fn apply_invitation(
                     bool,
                     bool,
                 ),
-            >(&format!(
+            >(sqlx::AssertSqlSafe(format!(
                 "SELECT participant_type, status, max_participants, {}, {}, {}, \
                         registration_policy, waiting_list_enabled, \
                         EXISTS (SELECT 1 FROM users WHERE id = $2 AND role = 'admin') \
@@ -432,7 +432,7 @@ async fn apply_invitation(
                 ts("registration_open_at"),
                 ts("registration_close_at"),
                 ts("now()")
-            ))
+            )))
             .bind(invitation.resource_id)
             .bind(invitation.inviter_id)
             .fetch_optional(&mut *conn)
@@ -703,11 +703,11 @@ async fn start_step_in(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     start: StepStart,
 ) -> Result<Option<Step>, StoreError> {
-    let updated = sqlx::query_as::<_, StepRow>(&format!(
+    let updated = sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
         "UPDATE step SET status = 'ongoing', updated_at = now() \
          WHERE id = $1 AND status = 'pending' RETURNING {}",
         step_columns()
-    ))
+    )))
     .bind(start.step_id)
     .fetch_optional(&mut **tx)
     .await?;
@@ -846,10 +846,10 @@ async fn upsert_tournament_in(
             .execute(&mut **tx)
             .await?;
     }
-    let row = sqlx::query_as::<_, TournamentRow>(&format!(
+    let row = sqlx::query_as::<_, TournamentRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {} FROM tournaments WHERE id = $1",
         tournament_columns()
-    ))
+    )))
     .bind(id)
     .fetch_one(&mut **tx)
     .await?;
@@ -1276,7 +1276,7 @@ async fn load_games_in(
     condition: &str,
     param: Uuid,
 ) -> Result<Vec<MatchGame>, StoreError> {
-    let rows = sqlx::query_as::<_, MatchGameRow>(&format!(
+    let rows = sqlx::query_as::<_, MatchGameRow>(sqlx::AssertSqlSafe(format!(
         "SELECT g.id, g.match_id, g.number, g.status, g.attributes::text, {} AS started_at, \
          {} AS ended_at, {} AS created_at, {} AS updated_at \
          FROM match_game g WHERE {condition} ORDER BY g.match_id, g.number",
@@ -1284,15 +1284,15 @@ async fn load_games_in(
         ts("g.ended_at"),
         ts("g.created_at"),
         ts("g.updated_at"),
-    ))
+    )))
     .bind(param)
     .fetch_all(&mut *connection)
     .await?;
-    let members = sqlx::query_as::<_, GameParticipantRow>(&format!(
+    let members = sqlx::query_as::<_, GameParticipantRow>(sqlx::AssertSqlSafe(format!(
         "SELECT p.game_id, p.participant_id, p.stats::text, p.points::float8, p.rank, p.result \
          FROM match_game_participant p JOIN match_game g ON g.id = p.game_id \
          WHERE {condition} ORDER BY p.game_id, p.participant_id"
-    ))
+    )))
     .bind(param)
     .fetch_all(&mut *connection)
     .await?;
@@ -1356,11 +1356,11 @@ async fn finish_match_in(
         .execute(&mut **tx)
         .await?;
     }
-    let row = sqlx::query_as::<_, MatchRow>(&format!(
+    let row = sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!(
         "UPDATE match SET status = 'finished', started_at = COALESCE(started_at, now()), \
                  ended_at = now(), updated_at = now() WHERE id = $1 RETURNING {}",
         match_columns()
-    ))
+    )))
     .bind(finish.match_id)
     .fetch_one(&mut **tx)
     .await?;
@@ -1652,13 +1652,13 @@ async fn promote_in(
     if free <= 0 {
         return Ok(Vec::new());
     }
-    sqlx::query_as::<_, ParticipantRow>(&format!(
+    sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
         "UPDATE tournament_participant SET status = 'registered' WHERE id IN ( \
              SELECT id FROM tournament_participant \
              WHERE tournament_id = $1 AND status = 'waitlisted' \
              ORDER BY registered_at, id LIMIT $2 FOR UPDATE) RETURNING {}",
         participant_columns()
-    ))
+    )))
     .bind(tournament_id)
     .bind(free)
     .fetch_all(&mut **tx)
@@ -2754,11 +2754,11 @@ impl AuthStore for PgStore {
         limit: i64,
         offset: i64,
     ) -> Result<Vec<Team>, StoreError> {
-        Ok(sqlx::query_as::<_, TeamRow>(&format!(
+        Ok(sqlx::query_as::<_, TeamRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM teams WHERE $1::uuid IS NULL OR game_id = $1 \
              ORDER BY lower(name), id LIMIT $2 OFFSET $3",
             team_columns()
-        ))
+        )))
         .bind(game_id)
         .bind(limit)
         .bind(offset)
@@ -2770,10 +2770,10 @@ impl AuthStore for PgStore {
     }
 
     async fn find_team(&self, id: Uuid) -> Result<Option<Team>, StoreError> {
-        Ok(sqlx::query_as::<_, TeamRow>(&format!(
+        Ok(sqlx::query_as::<_, TeamRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM teams WHERE id = $1",
             team_columns()
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -2782,11 +2782,11 @@ impl AuthStore for PgStore {
 
     async fn create_team(&self, input: TeamInput) -> Result<Team, StoreError> {
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query_as::<_, TeamRow>(&format!(
+        let row = sqlx::query_as::<_, TeamRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO teams (game_id, name, tag, picture_url, owner_id) \
              VALUES ($1, $2, $3, $4, $5) RETURNING {}",
             team_columns()
-        ))
+        )))
         .bind(input.game_id)
         .bind(input.name)
         .bind(input.tag)
@@ -2805,7 +2805,7 @@ impl AuthStore for PgStore {
     }
 
     async fn update_team(&self, id: Uuid, update: TeamUpdate) -> Result<Option<Team>, StoreError> {
-        Ok(sqlx::query_as::<_, TeamRow>(&format!(
+        Ok(sqlx::query_as::<_, TeamRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE teams SET \
                  name = COALESCE($2, name), \
                  tag = CASE WHEN $3 THEN $4 ELSE tag END, \
@@ -2813,7 +2813,7 @@ impl AuthStore for PgStore {
                  updated_at = now() \
              WHERE id = $1 RETURNING {}",
             team_columns()
-        ))
+        )))
         .bind(id)
         .bind(update.name)
         .bind(update.tag.is_some())
@@ -2846,10 +2846,10 @@ impl AuthStore for PgStore {
         if !exists {
             return Ok(None);
         }
-        sqlx::query_as::<_, TeamMemberRow>(&format!(
+        sqlx::query_as::<_, TeamMemberRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM team_member WHERE team_id = $1 ORDER BY joined_at, user_id",
             member_columns()
-        ))
+        )))
         .bind(team_id)
         .fetch_all(&self.pool)
         .await?
@@ -2865,10 +2865,10 @@ impl AuthStore for PgStore {
         user_id: Uuid,
         role: TeamRole,
     ) -> Result<Option<TeamMember>, StoreError> {
-        let row = sqlx::query_as::<_, TeamMemberRow>(&format!(
+        let row = sqlx::query_as::<_, TeamMemberRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO team_member (team_id, user_id, role) VALUES ($1, $2, $3) RETURNING {}",
             member_columns()
-        ))
+        )))
         .bind(team_id)
         .bind(user_id)
         .bind(role.as_str())
@@ -2888,11 +2888,11 @@ impl AuthStore for PgStore {
         user_id: Uuid,
         role: TeamRole,
     ) -> Result<Option<TeamMember>, StoreError> {
-        sqlx::query_as::<_, TeamMemberRow>(&format!(
+        sqlx::query_as::<_, TeamMemberRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE team_member SET role = $3 \
              WHERE team_id = $1 AND user_id = $2 AND left_at IS NULL RETURNING {}",
             member_columns()
-        ))
+        )))
         .bind(team_id)
         .bind(user_id)
         .bind(role.as_str())
@@ -2932,7 +2932,7 @@ impl AuthStore for PgStore {
                     String,
                     bool,
                 ),
-            >(&format!(
+            >(sqlx::AssertSqlSafe(format!(
                 "INSERT INTO teams (game_id, name, tag, picture_url, owner_id) \
                  VALUES ($1, $2, $3, $4, $5) \
                  ON CONFLICT (game_id, lower(name)) DO UPDATE SET \
@@ -2943,7 +2943,7 @@ impl AuthStore for PgStore {
                      updated_at = now() \
                  RETURNING {}, (xmax = 0)",
                 team_columns()
-            ))
+            )))
             .bind(input.game_id)
             .bind(input.name)
             .bind(input.tag)
@@ -2986,30 +2986,34 @@ impl AuthStore for PgStore {
         limit: i64,
         offset: i64,
     ) -> Result<Vec<TournamentTeam>, StoreError> {
-        Ok(sqlx::query_as::<_, TournamentTeamRow>(&format!(
-            "SELECT {} FROM tournament_teams WHERE tournament_id = $1 \
+        Ok(
+            sqlx::query_as::<_, TournamentTeamRow>(sqlx::AssertSqlSafe(format!(
+                "SELECT {} FROM tournament_teams WHERE tournament_id = $1 \
              ORDER BY lower(name), id LIMIT $2 OFFSET $3",
-            tournament_team_columns()
-        ))
-        .bind(tournament_id)
-        .bind(limit)
-        .bind(offset)
-        .fetch_all(&self.pool)
-        .await?
-        .into_iter()
-        .map(tournament_team)
-        .collect())
+                tournament_team_columns()
+            )))
+            .bind(tournament_id)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&self.pool)
+            .await?
+            .into_iter()
+            .map(tournament_team)
+            .collect(),
+        )
     }
 
     async fn find_tournament_team(&self, id: Uuid) -> Result<Option<TournamentTeam>, StoreError> {
-        Ok(sqlx::query_as::<_, TournamentTeamRow>(&format!(
-            "SELECT {} FROM tournament_teams WHERE id = $1",
-            tournament_team_columns()
-        ))
-        .bind(id)
-        .fetch_optional(&self.pool)
-        .await?
-        .map(tournament_team))
+        Ok(
+            sqlx::query_as::<_, TournamentTeamRow>(sqlx::AssertSqlSafe(format!(
+                "SELECT {} FROM tournament_teams WHERE id = $1",
+                tournament_team_columns()
+            )))
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?
+            .map(tournament_team),
+        )
     }
 
     async fn create_tournament_team(
@@ -3017,11 +3021,11 @@ impl AuthStore for PgStore {
         input: TournamentTeamInput,
     ) -> Result<TournamentTeam, StoreError> {
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query_as::<_, TournamentTeamRow>(&format!(
+        let row = sqlx::query_as::<_, TournamentTeamRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO tournament_teams (tournament_id, team_id, name, tag, picture_url, owner_id) \
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING {}",
             tournament_team_columns()
-        ))
+        )))
         .bind(input.tournament_id)
         .bind(input.team_id)
         .bind(input.name)
@@ -3053,23 +3057,25 @@ impl AuthStore for PgStore {
         id: Uuid,
         update: TeamUpdate,
     ) -> Result<Option<TournamentTeam>, StoreError> {
-        Ok(sqlx::query_as::<_, TournamentTeamRow>(&format!(
-            "UPDATE tournament_teams SET \
+        Ok(
+            sqlx::query_as::<_, TournamentTeamRow>(sqlx::AssertSqlSafe(format!(
+                "UPDATE tournament_teams SET \
                  name = COALESCE($2, name), \
                  tag = CASE WHEN $3 THEN $4 ELSE tag END, \
                  picture_url = CASE WHEN $5 THEN $6 ELSE picture_url END \
              WHERE id = $1 RETURNING {}",
-            tournament_team_columns()
-        ))
-        .bind(id)
-        .bind(update.name)
-        .bind(update.tag.is_some())
-        .bind(update.tag.flatten())
-        .bind(update.picture_url.is_some())
-        .bind(update.picture_url.flatten())
-        .fetch_optional(&self.pool)
-        .await?
-        .map(tournament_team))
+                tournament_team_columns()
+            )))
+            .bind(id)
+            .bind(update.name)
+            .bind(update.tag.is_some())
+            .bind(update.tag.flatten())
+            .bind(update.picture_url.is_some())
+            .bind(update.picture_url.flatten())
+            .fetch_optional(&self.pool)
+            .await?
+            .map(tournament_team),
+        )
     }
 
     async fn delete_tournament_team(&self, id: Uuid) -> Result<bool, StoreError> {
@@ -3184,13 +3190,13 @@ impl AuthStore for PgStore {
     ) -> Result<Vec<Tournament>, StoreError> {
         // Le statut d'un tournoi importé n'est pas en base : ses lignes passent le filtre, puis
         // sont filtrées sur le statut lu dans le cache (une page peut alors être plus courte).
-        let mut tournaments = sqlx::query_as::<_, TournamentRow>(&format!(
+        let mut tournaments = sqlx::query_as::<_, TournamentRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM tournaments \
              WHERE is_template = $5 AND ($1::uuid IS NULL OR game_id = $1) AND ($2::text IS NULL OR status = $2 \
                OR id IN (SELECT tournament_id FROM external_sources WHERE tournament_id IS NOT NULL)) \
              ORDER BY start_date, id LIMIT $3 OFFSET $4",
             tournament_columns()
-        ))
+        )))
         .bind(game_id)
         .bind(status.map(|status| status.as_str()))
         .bind(limit)
@@ -3207,10 +3213,10 @@ impl AuthStore for PgStore {
     }
 
     async fn find_tournament(&self, id: Uuid) -> Result<Option<Tournament>, StoreError> {
-        let found = sqlx::query_as::<_, TournamentRow>(&format!(
+        let found = sqlx::query_as::<_, TournamentRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM tournaments WHERE id = $1",
             tournament_columns()
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -3223,7 +3229,7 @@ impl AuthStore for PgStore {
 
     async fn create_tournament(&self, input: TournamentInput) -> Result<Tournament, StoreError> {
         let settings = input.settings;
-        let row = sqlx::query_as::<_, TournamentRow>(&format!(
+        let row = sqlx::query_as::<_, TournamentRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO tournaments (game_id, name, description, start_date, end_date, \
                  registration_open_at, registration_close_at, participant_type, \
                  max_participants, team_scoring_mode, team_scoring_n, mode, location, \
@@ -3234,7 +3240,7 @@ impl AuthStore for PgStore {
                  $7::timestamptz, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, \
                  $21::jsonb, $22::timestamptz, $23::timestamptz, $24, $25) RETURNING {}",
             tournament_columns()
-        ))
+        )))
         .bind(input.game_id)
         .bind(input.name)
         .bind(input.description)
@@ -3274,7 +3280,7 @@ impl AuthStore for PgStore {
         // Chaque champ de configuration n'est écrit que s'il est fourni : deux modifications
         // concurrentes de champs différents ne s'écrasent pas.
         let settings = update.settings;
-        sqlx::query_as::<_, TournamentRow>(&format!(
+        sqlx::query_as::<_, TournamentRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE tournaments SET \
                  name = COALESCE($2, name), \
                  description = CASE WHEN $3 THEN $4 ELSE description END, \
@@ -3300,7 +3306,7 @@ impl AuthStore for PgStore {
                  updated_at = now() \
              WHERE id = $1 RETURNING {}",
             tournament_columns()
-        ))
+        )))
         .bind(id)
         .bind(update.name)
         .bind(update.description.is_some())
@@ -3344,10 +3350,10 @@ impl AuthStore for PgStore {
         id: Uuid,
         status: TournamentStatus,
     ) -> Result<Option<Tournament>, StoreError> {
-        sqlx::query_as::<_, TournamentRow>(&format!(
+        sqlx::query_as::<_, TournamentRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE tournaments SET status = $2, updated_at = now() WHERE id = $1 RETURNING {}",
             tournament_columns()
-        ))
+        )))
         .bind(id)
         .bind(status.as_str())
         .fetch_optional(&self.pool)
@@ -3369,11 +3375,11 @@ impl AuthStore for PgStore {
         &self,
         tournament_id: Uuid,
     ) -> Result<Vec<ScoringRule>, StoreError> {
-        sqlx::query_as::<_, ScoringRuleRow>(&format!(
+        sqlx::query_as::<_, ScoringRuleRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {SCORING_RULE_COLUMNS} FROM scoring_rule r \
              WHERE tournament_id = $1 \
              ORDER BY (SELECT key FROM stats WHERE id = r.stat_id), id"
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -3383,9 +3389,9 @@ impl AuthStore for PgStore {
     }
 
     async fn find_scoring_rule(&self, id: Uuid) -> Result<Option<ScoringRule>, StoreError> {
-        sqlx::query_as::<_, ScoringRuleRow>(&format!(
+        sqlx::query_as::<_, ScoringRuleRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {SCORING_RULE_COLUMNS} FROM scoring_rule WHERE id = $1"
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -3399,14 +3405,14 @@ impl AuthStore for PgStore {
     ) -> Result<Option<ScoringRule>, StoreError> {
         // `game_id` vient du tournoi ; la liaison statistique / jeu est garantie par la clé
         // étrangère vers `stat_game`, qui rend aussi l'insertion impossible sinon.
-        sqlx::query_as::<_, ScoringRuleRow>(&format!(
+        sqlx::query_as::<_, ScoringRuleRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO scoring_rule (tournament_id, game_id, stat_id, mode, coefficient, points_table) \
              SELECT t.id, t.game_id, $2, $3, $4::float8::numeric, $5::jsonb \
              FROM tournaments t \
              WHERE t.id = $1 \
                AND EXISTS (SELECT 1 FROM stat_game sg WHERE sg.stat_id = $2 AND sg.game_id = t.game_id) \
              RETURNING {SCORING_RULE_COLUMNS}"
-        ))
+        )))
         .bind(input.tournament_id)
         .bind(input.stat_id)
         .bind(input.definition.mode.as_str())
@@ -3424,11 +3430,11 @@ impl AuthStore for PgStore {
         id: Uuid,
         definition: ScoringRuleDefinition,
     ) -> Result<Option<ScoringRule>, StoreError> {
-        sqlx::query_as::<_, ScoringRuleRow>(&format!(
+        sqlx::query_as::<_, ScoringRuleRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE scoring_rule SET mode = $2, coefficient = $3::float8::numeric, \
                  points_table = $4::jsonb \
              WHERE id = $1 RETURNING {SCORING_RULE_COLUMNS}"
-        ))
+        )))
         .bind(id)
         .bind(definition.mode.as_str())
         .bind(definition.coefficient)
@@ -3456,11 +3462,11 @@ impl AuthStore for PgStore {
         if let Some(model) = self.imports.tournament(tournament_id).await {
             return Ok(model.participants(limit, offset));
         }
-        sqlx::query_as::<_, ParticipantRow>(&format!(
+        sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM tournament_participant WHERE tournament_id = $1 \
              ORDER BY registered_at, id LIMIT $2 OFFSET $3",
             participant_columns()
-        ))
+        )))
         .bind(tournament_id)
         .bind(limit)
         .bind(offset)
@@ -3478,10 +3484,10 @@ impl AuthStore for PgStore {
         if let Some(found) = self.imports.owner(id).await.and_then(|m| m.participant(id)) {
             return Ok(Some(found));
         }
-        sqlx::query_as::<_, ParticipantRow>(&format!(
+        sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM tournament_participant WHERE id = $1",
             participant_columns()
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -3516,12 +3522,12 @@ impl AuthStore for PgStore {
         } else {
             ParticipantStatus::Registered
         };
-        let row = sqlx::query_as::<_, ParticipantRow>(&format!(
+        let row = sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO tournament_participant \
                  (tournament_id, user_id, tournament_team_id, status, responses) \
              VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING {}",
             participant_columns()
-        ))
+        )))
         .bind(input.tournament_id)
         .bind(input.user_id)
         .bind(input.tournament_team_id)
@@ -3550,10 +3556,10 @@ impl AuthStore for PgStore {
         {
             return Err(StoreError::TournamentFull);
         }
-        let row = sqlx::query_as::<_, ParticipantRow>(&format!(
+        let row = sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE tournament_participant SET status = $2 WHERE id = $1 RETURNING {}",
             participant_columns()
-        ))
+        )))
         .bind(id)
         .bind(status.as_str())
         .fetch_one(&mut *tx)
@@ -3609,7 +3615,7 @@ impl AuthStore for PgStore {
             Option<String>,
             Option<String>,
         );
-        sqlx::query_as::<_, NamedRow>(&format!(
+        sqlx::query_as::<_, NamedRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {}, \
                  (SELECT username FROM users u WHERE u.id = p.user_id), \
                  (SELECT name FROM tournament_teams tt WHERE tt.id = p.tournament_team_id) \
@@ -3617,7 +3623,7 @@ impl AuthStore for PgStore {
              WHERE tournament_id = $1 AND status IN ('registered', 'checked_in') \
              ORDER BY registered_at, id LIMIT $2 OFFSET $3",
             participant_columns()
-        ))
+        )))
         .bind(tournament_id)
         .bind(limit)
         .bind(offset)
@@ -3671,10 +3677,10 @@ impl AuthStore for PgStore {
         } else {
             return Err(StoreError::TournamentFull);
         };
-        let row = sqlx::query_as::<_, ParticipantRow>(&format!(
+        let row = sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE tournament_participant SET status = $2 WHERE id = $1 RETURNING {}",
             participant_columns()
-        ))
+        )))
         .bind(id)
         .bind(target.as_str())
         .fetch_one(&mut *tx)
@@ -3700,10 +3706,10 @@ impl AuthStore for PgStore {
         if status != "pending" && status != "waitlisted" {
             return Err(StoreError::ParticipantState);
         }
-        let row = sqlx::query_as::<_, ParticipantRow>(&format!(
+        let row = sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE tournament_participant SET status = 'rejected' WHERE id = $1 RETURNING {}",
             participant_columns()
-        ))
+        )))
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
@@ -3739,11 +3745,11 @@ impl AuthStore for PgStore {
             .bind(tournament_id)
             .execute(&mut *tx)
             .await?;
-        let absent = sqlx::query_as::<_, ParticipantRow>(&format!(
+        let absent = sqlx::query_as::<_, ParticipantRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE tournament_participant SET status = 'absent' \
              WHERE tournament_id = $1 AND status = 'registered' RETURNING {}",
             participant_columns()
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&mut *tx)
         .await?
@@ -3775,11 +3781,11 @@ impl AuthStore for PgStore {
         &self,
         tournament_id: Uuid,
     ) -> Result<Vec<RoleAssignment>, StoreError> {
-        sqlx::query_as::<_, (Uuid, String, Option<Uuid>, String)>(&format!(
+        sqlx::query_as::<_, (Uuid, String, Option<Uuid>, String)>(sqlx::AssertSqlSafe(format!(
             "SELECT user_id, role, granted_by, {} FROM tournament_role \
              WHERE tournament_id = $1 ORDER BY granted_at, user_id",
             ts("granted_at")
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -3811,13 +3817,15 @@ impl AuthStore for PgStore {
         {
             return Ok(None);
         }
-        let row = sqlx::query_as::<_, (Uuid, String, Option<Uuid>, String)>(&format!(
-            "INSERT INTO tournament_role (tournament_id, user_id, role, granted_by) \
+        let row = sqlx::query_as::<_, (Uuid, String, Option<Uuid>, String)>(sqlx::AssertSqlSafe(
+            format!(
+                "INSERT INTO tournament_role (tournament_id, user_id, role, granted_by) \
              VALUES ($1, $2, $3, $4) \
              ON CONFLICT (tournament_id, user_id) DO UPDATE SET \
                  role = EXCLUDED.role, granted_by = EXCLUDED.granted_by, granted_at = now() \
              RETURNING user_id, role, granted_by, {}",
-            ts("granted_at")
+                ts("granted_at")
+            ),
         ))
         .bind(tournament_id)
         .bind(user_id)
@@ -3934,11 +3942,11 @@ impl AuthStore for PgStore {
                 Option<String>,
                 String,
             ),
-        >(&format!(
+        >(sqlx::AssertSqlSafe(format!(
             "SELECT id, actor_id, action, target_user_id, role, {} \
                  FROM tournament_role_audit WHERE tournament_id = $1 ORDER BY created_at, id",
             ts("created_at")
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -3960,21 +3968,23 @@ impl AuthStore for PgStore {
         &self,
         tournament_id: Uuid,
     ) -> Result<Vec<TournamentInvitation>, StoreError> {
-        Ok(sqlx::query_as::<_, (Uuid, Option<Uuid>, String)>(&format!(
-            "SELECT user_id, invited_by, {} FROM tournament_invitation \
+        Ok(
+            sqlx::query_as::<_, (Uuid, Option<Uuid>, String)>(sqlx::AssertSqlSafe(format!(
+                "SELECT user_id, invited_by, {} FROM tournament_invitation \
              WHERE tournament_id = $1 ORDER BY invited_at, user_id",
-            ts("invited_at")
-        ))
-        .bind(tournament_id)
-        .fetch_all(&self.pool)
-        .await?
-        .into_iter()
-        .map(|(user_id, invited_by, invited_at)| TournamentInvitation {
-            user_id,
-            invited_by,
-            invited_at,
-        })
-        .collect())
+                ts("invited_at")
+            )))
+            .bind(tournament_id)
+            .fetch_all(&self.pool)
+            .await?
+            .into_iter()
+            .map(|(user_id, invited_by, invited_at)| TournamentInvitation {
+                user_id,
+                invited_by,
+                invited_at,
+            })
+            .collect(),
+        )
     }
 
     async fn add_invitation(
@@ -3983,13 +3993,13 @@ impl AuthStore for PgStore {
         user_id: Uuid,
         invited_by: Uuid,
     ) -> Result<Option<TournamentInvitation>, StoreError> {
-        let row = sqlx::query_as::<_, (Uuid, Option<Uuid>, String)>(&format!(
+        let row = sqlx::query_as::<_, (Uuid, Option<Uuid>, String)>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO tournament_invitation (tournament_id, user_id, invited_by) \
              VALUES ($1, $2, $3) \
              ON CONFLICT (tournament_id, user_id) DO UPDATE SET user_id = EXCLUDED.user_id \
              RETURNING user_id, invited_by, {}",
             ts("invited_at")
-        ))
+        )))
         .bind(tournament_id)
         .bind(user_id)
         .bind(invited_by)
@@ -4053,10 +4063,10 @@ impl AuthStore for PgStore {
         if let Some(model) = self.imports.tournament(tournament_id).await {
             return Ok(model.steps);
         }
-        sqlx::query_as::<_, StepRow>(&format!(
+        sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM step WHERE tournament_id = $1 ORDER BY position",
             step_columns()
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -4069,10 +4079,10 @@ impl AuthStore for PgStore {
         if let Some(found) = self.imports.owner(id).await.and_then(|m| m.step(id)) {
             return Ok(Some(found));
         }
-        sqlx::query_as::<_, StepRow>(&format!(
+        sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM step WHERE id = $1",
             step_columns()
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -4082,14 +4092,14 @@ impl AuthStore for PgStore {
 
     async fn create_step(&self, input: StepInput) -> Result<Option<Step>, StoreError> {
         let definition = input.definition;
-        sqlx::query_as::<_, StepRow>(&format!(
+        sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO step (tournament_id, position, format, match_type, group_count, \
                  group_size, matches_per_group, advance_per_group, tiebreak, rules) \
              SELECT t.id, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb \
              FROM tournaments t WHERE t.id = $1 \
              RETURNING {}",
             step_columns()
-        ))
+        )))
         .bind(input.tournament_id)
         .bind(definition.position)
         .bind(definition.format.as_str())
@@ -4112,13 +4122,13 @@ impl AuthStore for PgStore {
         id: Uuid,
         definition: StepDefinition,
     ) -> Result<Option<Step>, StoreError> {
-        sqlx::query_as::<_, StepRow>(&format!(
+        sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE step SET position = $2, format = $3, match_type = $4, group_count = $5, \
                  group_size = $6, matches_per_group = $7, advance_per_group = $8, \
                  tiebreak = $9::jsonb, rules = $10::jsonb, updated_at = now() \
              WHERE id = $1 RETURNING {}",
             step_columns()
-        ))
+        )))
         .bind(id)
         .bind(definition.position)
         .bind(definition.format.as_str())
@@ -4216,11 +4226,11 @@ impl AuthStore for PgStore {
                 return Err(StoreError::StepState);
             }
         }
-        let updated = sqlx::query_as::<_, StepRow>(&format!(
+        let updated = sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE step SET status = 'finished', updated_at = now() \
              WHERE id = $1 AND status = 'ongoing' RETURNING {}",
             step_columns()
-        ))
+        )))
         .bind(closing.step_id)
         .fetch_optional(&mut *tx)
         .await?;
@@ -4282,7 +4292,7 @@ impl AuthStore for PgStore {
         if let Some(model) = self.imports.owner(step_id).await {
             return Ok(model.matches(step_id, group_id, status));
         }
-        sqlx::query_as::<_, MatchRow>(&format!(
+        sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM match \
              WHERE step_id = $1 AND NOT archived AND ($2::uuid IS NULL OR group_id = $2) \
                  AND ($3::text IS NULL OR status = $3) \
@@ -4290,7 +4300,7 @@ impl AuthStore for PgStore {
                  CASE bracket WHEN 'losers' THEN 1 WHEN 'grand_final' THEN 2 ELSE 0 END, number, \
                  created_at, id",
             match_columns()
-        ))
+        )))
         .bind(step_id)
         .bind(group_id)
         .bind(status.map(|s| s.as_str()))
@@ -4305,10 +4315,10 @@ impl AuthStore for PgStore {
         if let Some(found) = self.imports.owner(id).await.and_then(|m| m.find_match(id)) {
             return Ok(Some(found));
         }
-        sqlx::query_as::<_, MatchRow>(&format!(
+        sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM match WHERE id = $1",
             match_columns()
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -4323,11 +4333,11 @@ impl AuthStore for PgStore {
         if let Some(model) = self.imports.owner(step_id).await {
             return Ok(model.match_participants(step_id));
         }
-        sqlx::query_as::<_, MatchParticipantRow>(&format!(
+        sqlx::query_as::<_, MatchParticipantRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {MATCH_PARTICIPANT_COLUMNS} FROM match_participant \
              WHERE match_id IN (SELECT id FROM match WHERE step_id = $1 AND NOT archived) \
              ORDER BY match_id, participant_id"
-        ))
+        )))
         .bind(step_id)
         .fetch_all(&self.pool)
         .await?
@@ -4338,12 +4348,12 @@ impl AuthStore for PgStore {
 
     async fn create_match(&self, input: MatchInput) -> Result<Match, StoreError> {
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query_as::<_, MatchRow>(&format!(
+        let row = sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO match (game_id, step_id, group_id, round, bracket, next_match_id, \
                  best_of, scheduled_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $8, $7::timestamptz) RETURNING {}",
             match_columns()
-        ))
+        )))
         .bind(input.game_id)
         .bind(input.step_id)
         .bind(input.group_id)
@@ -4368,7 +4378,7 @@ impl AuthStore for PgStore {
         update: MatchUpdate,
     ) -> Result<Option<Match>, StoreError> {
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query_as::<_, MatchRow>(&format!(
+        let row = sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE match SET \
                  round = CASE WHEN $2 THEN $3 ELSE round END, \
                  bracket = CASE WHEN $4 THEN $5 ELSE bracket END, \
@@ -4378,7 +4388,7 @@ impl AuthStore for PgStore {
                  updated_at = now() \
              WHERE id = $1 RETURNING {}",
             match_columns()
-        ))
+        )))
         .bind(id)
         .bind(update.round.is_some())
         .bind(update.round.flatten())
@@ -4421,10 +4431,11 @@ impl AuthStore for PgStore {
             }
             _ => return Err(StoreError::MatchState),
         };
-        let row = sqlx::query_as::<_, MatchRow>(&format!("{sql}{}", match_columns()))
-            .bind(id)
-            .fetch_one(&mut *tx)
-            .await?;
+        let row =
+            sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!("{sql}{}", match_columns())))
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
         tx.commit().await?;
         Ok(Some(match_from(row)?))
     }
@@ -4650,10 +4661,10 @@ impl AuthStore for PgStore {
                 return Err(StoreError::MatchState);
             }
             lock_match_step(&mut tx, update.match_id).await?;
-            let current = sqlx::query_as::<_, (String, String)>(&format!(
+            let current = sqlx::query_as::<_, (String, String)>(sqlx::AssertSqlSafe(format!(
                 "SELECT status, {} FROM match WHERE id = $1 FOR UPDATE",
                 ts("updated_at")
-            ))
+            )))
             .bind(update.match_id)
             .fetch_optional(&mut *tx)
             .await?;
@@ -4687,10 +4698,10 @@ impl AuthStore for PgStore {
     ) -> Result<MatchWorkflow, StoreError> {
         let mut tx = self.pool.begin().await?;
         lock_match_step(&mut tx, update.match_id).await?;
-        let exists = sqlx::query_scalar::<_, String>(&format!(
+        let exists = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM match WHERE id = $1 FOR UPDATE",
             ts("updated_at")
-        ))
+        )))
         .bind(update.match_id)
         .fetch_optional(&mut *tx)
         .await?;
@@ -4784,7 +4795,7 @@ impl AuthStore for PgStore {
     }
 
     async fn match_evidence(&self, id: Uuid) -> Result<Option<MatchEvidence>, StoreError> {
-        let row = sqlx::query(&format!("SELECT id, match_id, actor_id, filename, media_type, content, {} AS created_at FROM match_evidence WHERE id = $1", ts("created_at")))
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT id, match_id, actor_id, filename, media_type, content, {} AS created_at FROM match_evidence WHERE id = $1", ts("created_at"))))
             .bind(id).fetch_optional(&self.pool).await?;
         row.map(|row| {
             Ok(MatchEvidence {
@@ -4893,10 +4904,10 @@ impl AuthStore for PgStore {
             .execute(&mut *tx)
             .await?;
         }
-        let rows = sqlx::query_as::<_, MatchRow>(&format!(
+        let rows = sqlx::query_as::<_, MatchRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM match WHERE id = ANY($1)",
             match_columns()
-        ))
+        )))
         .bind(&ids)
         .fetch_all(&mut *tx)
         .await?;
@@ -5131,10 +5142,12 @@ impl AuthStore for PgStore {
             let id = saved.id;
             // Les enfants sont remplacés : étapes (et leurs matchs), puis inscrits, puis équipes.
             for table in ["step", "tournament_participant", "tournament_teams"] {
-                sqlx::query(&format!("DELETE FROM {table} WHERE tournament_id = $1"))
-                    .bind(id)
-                    .execute(&mut *tx)
-                    .await?;
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "DELETE FROM {table} WHERE tournament_id = $1"
+                )))
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             }
             let mut team_ids = Vec::with_capacity(teams.len());
             for team in teams {
@@ -5190,12 +5203,12 @@ impl AuthStore for PgStore {
             };
             for step_plan in steps {
                 let definition = step_plan.definition;
-                let created_step = sqlx::query_as::<_, StepRow>(&format!(
+                let created_step = sqlx::query_as::<_, StepRow>(sqlx::AssertSqlSafe(format!(
                     "INSERT INTO step (tournament_id, position, format, match_type, group_count, \
                          group_size, matches_per_group, advance_per_group, tiebreak, rules) \
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb) RETURNING {}",
                     step_columns()
-                ))
+                )))
                 .bind(id)
                 .bind(definition.position)
                 .bind(definition.format.as_str())
@@ -5368,13 +5381,13 @@ impl AuthStore for PgStore {
             None => serde_json::json!({}),
         };
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query_as::<_, InvitationRow>(&format!(
+        let row = sqlx::query_as::<_, InvitationRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO invitations \
              (type, resource_id, inviter_id, recipient_id, token_hash, max_uses, metadata, expires_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7::text::jsonb, now() + make_interval(secs => $8)) \
              RETURNING {}",
             invitation_columns()
-        ))
+        )))
         .bind(input.kind.as_str())
         .bind(input.resource_id)
         .bind(input.inviter_id)
@@ -5407,10 +5420,10 @@ impl AuthStore for PgStore {
     }
 
     async fn find_invitation(&self, id: Uuid) -> Result<Option<Invitation>, StoreError> {
-        sqlx::query_as::<_, InvitationRow>(&format!(
+        sqlx::query_as::<_, InvitationRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM invitations WHERE id = $1",
             invitation_columns()
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -5422,10 +5435,10 @@ impl AuthStore for PgStore {
         &self,
         token_hash: &str,
     ) -> Result<Option<Invitation>, StoreError> {
-        sqlx::query_as::<_, InvitationRow>(&format!(
+        sqlx::query_as::<_, InvitationRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM invitations WHERE token_hash = $1",
             invitation_columns()
-        ))
+        )))
         .bind(token_hash)
         .fetch_optional(&self.pool)
         .await?
@@ -5443,20 +5456,20 @@ impl AuthStore for PgStore {
              AND ($4::text IS NULL OR type = $4)";
         let status = filter.status.map(InvitationStatus::as_str);
         let kind = filter.kind.map(InvitationType::as_str);
-        let total = sqlx::query_scalar::<_, i64>(&format!(
+        let total = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
             "SELECT count(*) FROM invitations WHERE {condition}"
-        ))
+        )))
         .bind(filter.recipient_id)
         .bind(filter.inviter_id)
         .bind(status)
         .bind(kind)
         .fetch_one(&self.pool)
         .await?;
-        let rows = sqlx::query_as::<_, InvitationRow>(&format!(
+        let rows = sqlx::query_as::<_, InvitationRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM invitations WHERE {condition} \
              ORDER BY created_at DESC, id LIMIT $5 OFFSET $6",
             invitation_columns()
-        ))
+        )))
         .bind(filter.recipient_id)
         .bind(filter.inviter_id)
         .bind(status)
@@ -5472,11 +5485,11 @@ impl AuthStore for PgStore {
     }
 
     async fn list_invitation_events(&self, id: Uuid) -> Result<Vec<InvitationEvent>, StoreError> {
-        sqlx::query_as::<_, (String, Option<Uuid>, String)>(&format!(
+        sqlx::query_as::<_, (String, Option<Uuid>, String)>(sqlx::AssertSqlSafe(format!(
             "SELECT kind, actor_id, {} FROM invitation_events \
              WHERE invitation_id = $1 ORDER BY created_at, id",
             ts("created_at")
-        ))
+        )))
         .bind(id)
         .fetch_all(&self.pool)
         .await?
@@ -5533,10 +5546,10 @@ impl AuthStore for PgStore {
                 "status = 'revoked', responded_at = now()",
             ),
             InvitationAction::Accept => {
-                let current = sqlx::query_as::<_, InvitationRow>(&format!(
+                let current = sqlx::query_as::<_, InvitationRow>(sqlx::AssertSqlSafe(format!(
                     "SELECT {} FROM invitations WHERE id = $1",
                     invitation_columns()
-                ))
+                )))
                 .bind(id)
                 .fetch_one(&mut *tx)
                 .await?;
@@ -5550,10 +5563,10 @@ impl AuthStore for PgStore {
                 )
             }
         };
-        let row = sqlx::query_as::<_, InvitationRow>(&format!(
+        let row = sqlx::query_as::<_, InvitationRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE invitations SET {update}, updated_at = now() WHERE id = $1 RETURNING {}",
             invitation_columns()
-        ))
+        )))
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
@@ -5564,11 +5577,11 @@ impl AuthStore for PgStore {
 
     async fn expire_invitations(&self) -> Result<Vec<Invitation>, StoreError> {
         let mut tx = self.pool.begin().await?;
-        let rows = sqlx::query_as::<_, InvitationRow>(&format!(
+        let rows = sqlx::query_as::<_, InvitationRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE invitations SET status = 'expired', updated_at = now(), responded_at = now() \
              WHERE status = 'pending' AND expires_at <= now() RETURNING {}",
             invitation_columns()
-        ))
+        )))
         .fetch_all(&mut *tx)
         .await?;
         let expired: Vec<Invitation> =
@@ -5625,10 +5638,10 @@ where
             &format!("r.match_id IN (SELECT id FROM match WHERE step_id IN ({steps}))"),
         ),
     ];
-    Ok(sqlx::query_scalar::<_, String>(&format!(
+    Ok(sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!(
         "SELECT md5(concat_ws('|', {}))",
         parts.join(", ")
-    ))
+    )))
     .bind(tournament_id)
     .fetch_one(executor)
     .await?)
