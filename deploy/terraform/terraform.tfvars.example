@@ -1,0 +1,2 @@
+# Copier en terraform.tfvars (ignoré par git) pour un usage local.
+acme_email = "ops@example.org"

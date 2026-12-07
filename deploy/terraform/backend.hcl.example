@@ -1,0 +1,7 @@
+# Copier en backend.hcl (ignoré par git) : terraform init -backend-config=backend.hcl
+# Identifiants : variables d'environnement AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.
+bucket = "epickem-tfstate"
+region = "fr-par"
+endpoints = {
+  s3 = "https://s3.fr-par.scw.cloud"
+}

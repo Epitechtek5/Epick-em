@@ -1,0 +1,4 @@
+apiVersion: v2
+name: cluster-issuer
+description: ClusterIssuer Let's Encrypt (défi HTTP-01 via Traefik) pour cert-manager
+version: 0.1.0
