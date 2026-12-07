@@ -21,20 +21,13 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: backend
-      - run: cargo test --workspace --locked
-
   # Tests marqués #[ignore] : ils exigent un vrai PostgreSQL migré (image db/, ADR-006) et Redis.
   integration:
+    name: Rust tests and coverage
     runs-on: ubuntu-latest
     env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_TEST_DEBUG: "1"
       DATABASE_URL: postgres://epickem:epickem@localhost:5432/epickem
       REDIS_URL: redis://localhost:6379
     services:
@@ -61,6 +54,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov@0.8.6
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
@@ -74,7 +72,24 @@ jobs:
             -e LIQUIBASE_COMMAND_USERNAME=epickem \
             -e LIQUIBASE_COMMAND_PASSWORD=epickem \
             epickem-migrations
-      - run: cargo test --workspace --locked -- --ignored
+      - name: Run documentation tests
+        run: cargo test --workspace --locked --doc
+      - name: Run workspace and database tests with coverage
+        run: cargo llvm-cov --workspace --locked --no-report -- --include-ignored
+      - name: Export backend line coverage
+        id: coverage
+        run: |
+          mkdir -p target/coverage
+          cargo llvm-cov report --lcov --output-path target/coverage/lcov.info
+      - name: Require 90% backend line coverage
+        run: cargo llvm-cov report --summary-only --fail-under-lines 90
+      - name: Upload backend line coverage
+        if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/target/coverage/lcov.info
+          if-no-files-found: error
 
   build:
     runs-on: ubuntu-latest

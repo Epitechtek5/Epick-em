@@ -2,16 +2,19 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { MatchPredictionPanel } from '@/components/matches/MatchPredictionPanel';
 import { useAuth } from '@/features/auth/session';
 import type { Match } from '@/features/matches/types';
 import type { MatchPrediction, PickemAnswer } from '@/features/predictions/api';
-import { liveUrl } from '@/features/predictions/live';
+import { predictionError } from '@/features/predictions/api';
+import { ApiError } from '@/lib/api';
+import { liveUrl, useLiveUpdates } from '@/features/predictions/live';
 import i18n from '@/i18n';
 import LeaderboardScreen from '@/screens/tournaments/LeaderboardScreen';
 import MyPredictionsScreen from '@/screens/tournaments/MyPredictionsScreen';
@@ -95,6 +98,7 @@ class TestSocket {
   static opened: TestSocket[] = [];
   onopen?: () => void;
   onmessage?: (message: { data: string }) => void;
+  onerror?: () => void;
   onclose?: (event: { code: number }) => void;
   send = jest.fn();
   close = jest.fn();
@@ -420,4 +424,183 @@ it('authenticates the live connection, refreshes matching events and paginates b
   expect(socket.close).toHaveBeenCalled();
   await mounted.unmount();
   expect(TestSocket.opened.at(-1)?.close).toHaveBeenCalled();
+});
+
+it.each([
+  [400, 'predictions.invalid'],
+  [401, 'errors.unauthorized'],
+  [403, 'errors.forbidden'],
+  [404, 'predictions.unavailable'],
+  [500, 'errors.server'],
+])('maps rejected predictions with status %s', (status, key) => {
+  expect(predictionError(new ApiError(Number(status), 'server error'))).toBe(
+    key,
+  );
+});
+
+it('reconnects live predictions after a token refresh and pauses while in the background', async () => {
+  jest.useFakeTimers();
+  try {
+    const listeners = jest.spyOn(AppState, 'addEventListener');
+    const events = ['prediction_resolved'];
+    const update = jest.fn();
+    const refresh = jest.mocked(useAuth)().refreshUser;
+    const hook = await renderHook(() =>
+      useLiveUpdates('tournament:cup', events, update),
+    );
+    const onState = listeners.mock.calls.find(
+      ([type]) => type === 'change',
+    )?.[1];
+    const first = TestSocket.opened[0];
+    await act(async () => first.onmessage?.({ data: '{' }));
+    expect(update).not.toHaveBeenCalled();
+    await act(async () => first.onclose?.({ code: 4001 }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTimeAsync(999));
+    expect(TestSocket.opened).toHaveLength(1);
+    await act(async () => jest.advanceTimersByTimeAsync(1));
+    expect(TestSocket.opened).toHaveLength(2);
+    const second = TestSocket.opened[1];
+    await act(async () =>
+      second.message({ type: 'subscribed', topic: 'tournament:cup' }),
+    );
+    expect(hook.result.current).toBe(true);
+    await act(async () => onState?.('background'));
+    expect(second.close).toHaveBeenCalledTimes(1);
+    expect(hook.result.current).toBe(false);
+    await act(async () => second.onclose?.({ code: 1006 }));
+    await act(async () => jest.advanceTimersByTimeAsync(30000));
+    expect(TestSocket.opened).toHaveLength(2);
+    await act(async () => onState?.('active'));
+    const third = TestSocket.opened[2];
+    await act(async () => third.onerror?.());
+    expect(third.close).toHaveBeenCalledTimes(1);
+    await act(async () => third.onclose?.({ code: 1006 }));
+    await hook.unmount();
+    await act(async () => jest.advanceTimersByTimeAsync(30000));
+    expect(TestSocket.opened).toHaveLength(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('limits qualifier selections across a large roster and handles an answer locked by the server', async () => {
+  const people = Array.from({ length: 10 }, (_, n) => ({
+    id: 'player-' + n,
+    display_name: 'Player ' + n,
+  }));
+  const submitted = jest.fn();
+  const question = {
+    id: 'qualifiers',
+    kind: 'step_qualifiers',
+    params: { step_id: 'pools' },
+    points: 2,
+    opens_at: '2025-01-01T10:00:00Z',
+    locks_at: '2099-01-01T10:00:00Z',
+    expected: 2,
+    locked: false,
+    upcoming: false,
+    correct_participant_ids: null,
+    my_answer: null,
+  };
+  mockApi((path, options) => {
+    if (path.endsWith('/pickem')) return response([question]);
+    if (path.endsWith('/steps'))
+      return response([{ id: 'pools', position: 1 }]);
+    if (path.includes('/participants?')) return response(people);
+    if (path.endsWith('/answer')) {
+      submitted(JSON.parse(String(options?.body)));
+      return response({ error: 'pickem_locked' }, 409);
+    }
+    return response({ name: 'Winter Open' });
+  });
+  await render(<PickemScreen />);
+  const choose = async (label: string) => {
+    await fireEvent.press(
+      await screen.findByLabelText('Participant: Select a participant'),
+    );
+    await fireEvent.press(await screen.findByRole('radio', { name: label }));
+  };
+  await choose('Player 0');
+  await choose('Player 1');
+  expect(
+    screen.getByLabelText('Participant: Select a participant'),
+  ).toBeDisabled();
+  await fireEvent.press(screen.getByText('Remove Player 0'));
+  await choose('Player 2');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save answer' }));
+  expect(submitted).toHaveBeenCalledWith({
+    participant_ids: ['player-1', 'player-2'],
+  });
+  expect(
+    await screen.findByText(i18n.t('predictions.closedWhileEditing')),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Save answer' })).toBeNull();
+});
+
+it('rechecks the match deadline with the server and displays the official ranking', async () => {
+  jest.useFakeTimers();
+  try {
+    const start = Date.UTC(2026, 8, 1, 12);
+    jest.setSystemTime(start);
+    let unavailable = true;
+    let locked = false;
+    const loads = jest.fn();
+    mockApi((path) => {
+      if (path.endsWith('/predictions')) {
+        loads();
+        return response({
+          locked,
+          count: 1,
+          distribution: {},
+          score_wins_required: null,
+        });
+      }
+      if (unavailable) return response({ error: 'unavailable' }, 503);
+      return response({
+        ...basePrediction,
+        ranking: ['navi', 'solary'],
+        locked,
+      });
+    });
+    const advance = async (ms: number) =>
+      act(async () => jest.advanceTimersByTimeAsync(ms));
+    await render(
+      <MatchPredictionPanel
+        tournamentId="cup"
+        match={{
+          ...match,
+          scheduled_at: new Date(start + 61000).toISOString(),
+        }}
+        type="ffa"
+        names={names}
+      />,
+    );
+    unavailable = false;
+    await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+    await advance(0);
+    expect(screen.getByText('Closes in 2 min')).toBeOnTheScreen();
+    await advance(2000);
+    expect(screen.getByText('Closes in 59 s')).toBeOnTheScreen();
+    await advance(59000);
+    expect(
+      screen.getByText(i18n.t('predictions.checkingDeadline')),
+    ).toBeOnTheScreen();
+    const readsAtExpiry = loads.mock.calls.length;
+    locked = true;
+    await advance(15000);
+    expect(loads.mock.calls.length).toBeGreaterThan(readsAtExpiry);
+    expect(
+      screen.getByText(
+        i18n.t('predictions.position', { rank: 1, name: 'NAVI' }),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        i18n.t('predictions.position', { rank: 2, name: 'Solary' }),
+      ),
+    ).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });

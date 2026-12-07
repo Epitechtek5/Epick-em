@@ -195,3 +195,45 @@ it('accepts match workflow links and rejects external or malformed destinations'
   expect(notificationPath({ path: 'https://example.com' + base })).toBeNull();
   expect(notificationPath({ path: base + '/../settings' })).toBeNull();
 });
+
+it('revokes an enrolled device after push is disabled in account preferences', async () => {
+  rememberPushToken('ExpoPushToken[opt-out]');
+  jest.mocked(settingsApi.revokePushToken).mockResolvedValue(undefined);
+  jest.mocked(usePreferences).mockReturnValue({
+    notifications: { tournaments: { email: true, push: false } },
+    accountReady: true,
+  } as ReturnType<typeof usePreferences>);
+  await render(<PushNotificationsProvider />);
+  await waitFor(() =>
+    expect(settingsApi.revokePushToken).toHaveBeenCalledWith(
+      'ExpoPushToken[opt-out]',
+    ),
+  );
+  expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
+});
+
+it('registers a rotated token and detaches the listener at unmount', async () => {
+  const view = await render(<PushNotificationsProvider />);
+  await waitFor(() =>
+    expect(settingsApi.registerPushToken).toHaveBeenCalledTimes(1),
+  );
+  jest
+    .mocked(Notifications.getExpoPushTokenAsync)
+    .mockResolvedValue({ data: 'ExpoPushToken[new]', type: 'expo' });
+  const listener = jest.mocked(Notifications.addPushTokenListener).mock
+    .calls[0][0];
+  listener({ type: 'android', data: 'rotated' });
+  await waitFor(() =>
+    expect(settingsApi.registerPushToken).toHaveBeenCalledWith(
+      'ExpoPushToken[new]',
+      'android',
+    ),
+  );
+  await view.unmount();
+  expect(
+    jest.mocked(Notifications.addPushTokenListener).mock.results[0].value
+      .remove,
+  ).toHaveBeenCalled();
+  listener({ type: 'android', data: 'later' });
+  expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledTimes(2);
+});

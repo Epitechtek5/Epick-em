@@ -39,6 +39,7 @@ jobs:
       EXPO_NO_TELEMETRY: "1"
       EPICKEM_BUILD_PROFILE: ${{ matrix.platform == 'android' && (vars.MOBILE_ANDROID_BUILD_PROFILE || 'demo') || 'demo' }}
       EXPO_PUBLIC_API_URL: ${{ vars[matrix.api_variable] || vars.MOBILE_API_URL }}
+      PUBLIC_URL: ${{ vars.MOBILE_PUBLIC_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,9 +55,13 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
-      - name: Validate public API configuration
+      - name: Validate public build configuration
         run: |
-          node --input-type=module -e "import('./config/environment.js').then(({default: env}) => env.validateApiEnvironment(process.env, {required: true}))"
+          node -e '
+            const { validateApiEnvironment, validatePublicUrl } = require("./config/environment");
+            validateApiEnvironment(process.env, { required: true });
+            validatePublicUrl(process.env, { required: Boolean(process.env.PUBLIC_URL) });
+          '
       - uses: actions/setup-java@v4
         if: matrix.platform == 'android'
         with:

@@ -39,7 +39,12 @@ jest.mock('../src/features/invitations/api', () => ({
   createInvitation: jest.fn(),
 }));
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: {
+    push: jest.fn(),
+    replace: jest.fn(),
+    canGoBack: jest.fn(),
+    back: jest.fn(),
+  },
   Stack: { Screen: () => null },
   useLocalSearchParams: jest.fn(),
   useFocusEffect: (callback: () => void) => {
@@ -252,4 +257,250 @@ it('preserves a guest invitation through login and clears it on logout', async (
     </InvitationReturnProvider>,
   );
   expect(screen.getByTestId('return-target')).toHaveTextContent('null');
+});
+
+describe('invitation creation', () => {
+  function openTeamForm() {
+    jest
+      .mocked(useLocalSearchParams)
+      .mockReturnValue({ type: 'team', resourceId: id });
+    jest.mocked(api.invitationResource).mockResolvedValue({
+      id,
+      name: 'Vitality',
+      owner_id: recipient,
+    } as Awaited<ReturnType<typeof api.invitationResource>>);
+  }
+
+  it('clears the selected recipient when paging and retries a failed targeted invitation', async () => {
+    openTeamForm();
+    const members = Array.from({ length: 20 }, (_, n) => ({
+      id: 'member-' + n,
+      username: 'Player ' + n,
+      role: 'user' as const,
+    }));
+    jest
+      .mocked(listUsers)
+      .mockImplementation(async (_token, { offset } = {}) =>
+        offset ? [{ id: sender, username: 'Alice', role: 'user' }] : members,
+      );
+    jest
+      .mocked(api.createInvitation)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ...invitation, token: null, link: null });
+    await render(<CreateInvitationScreen />);
+    await fireEvent.press(await screen.findByText('Player 0'));
+    await fireEvent.press(screen.getByText(i18n.t('invitations.next')));
+    await screen.findByText('Alice');
+    await fireEvent.press(screen.getByText(i18n.t('invitations.send')));
+    expect(
+      await screen.findByText(i18n.t('invitations.errors.recipient')),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(i18n.t('invitations.previous')));
+    await fireEvent.changeText(
+      await screen.findByLabelText(i18n.t('invitations.search')),
+      'player 11',
+    );
+    await fireEvent.press(await screen.findByText('Player 11'));
+    await fireEvent.press(screen.getByText(i18n.t('invitations.send')));
+    expect(
+      await screen.findByText(i18n.t('invitations.errors.network')),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(i18n.t('invitations.send')));
+    await fireEvent.press(await screen.findByText(i18n.t('invitations.done')));
+    expect(api.createInvitation).toHaveBeenLastCalledWith('access', {
+      type: 'team',
+      resource_id: id,
+      role: 'member',
+      recipient_id: 'member-11',
+    });
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/invitations/[id]',
+      params: { id },
+    });
+  });
+
+  it('allows retrying revocation and removes sharing after confirmation', async () => {
+    openTeamForm();
+    jest.mocked(listUsers).mockResolvedValue([]);
+    const link = 'https://example.test/invite/' + 'a'.repeat(64);
+    jest.mocked(api.createInvitation).mockResolvedValue({
+      ...invitation,
+      is_link: true,
+      link,
+      token: 'a'.repeat(64),
+    });
+    jest
+      .mocked(api.actOnInvitation)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ...invitation, status: 'revoked' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockRejectedValueOnce(new Error('cancelled'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      await render(<CreateInvitationScreen />);
+      await fireEvent.press(
+        await screen.findByText(i18n.t('invitations.modes.link')),
+      );
+      await fireEvent.press(screen.getByText(i18n.t('invitations.generate')));
+      await fireEvent.press(
+        await screen.findByText(i18n.t('invitations.share')),
+      );
+      expect(
+        await screen.findByText(i18n.t('invitations.errors.share')),
+      ).toBeOnTheScreen();
+      const revoke = async () => {
+        await fireEvent.press(screen.getByText(i18n.t('invitations.revoke')));
+        const action = alert.mock.lastCall?.[2]?.find(
+          (button) => button.style === 'destructive',
+        );
+        await act(async () => action?.onPress?.());
+      };
+      await revoke();
+      expect(
+        await screen.findByText(i18n.t('invitations.errors.network')),
+      ).toBeOnTheScreen();
+      await revoke();
+      expect(
+        await screen.findByText(i18n.t('invitations.messages.revoke')),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText(i18n.t('invitations.share'))).toBeNull();
+      expect(api.actOnInvitation).toHaveBeenLastCalledWith(
+        'access',
+        id,
+        'revoke',
+      );
+    } finally {
+      alert.mockRestore();
+      share.mockRestore();
+    }
+  });
+
+  it('rejects unknown invitation types before loading a resource', async () => {
+    jest
+      .mocked(useLocalSearchParams)
+      .mockReturnValue({ type: 'other', resourceId: id });
+    await render(<CreateInvitationScreen />);
+    expect(
+      screen.getByText(i18n.t('invitations.errors.unavailable')),
+    ).toBeOnTheScreen();
+    expect(api.invitationResource).not.toHaveBeenCalled();
+  });
+});
+
+it('recovers from an unavailable inbox and resets pagination when filtering', async () => {
+  jest
+    .mocked(api.listInvitations)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementation(async (_token, { offset }) => ({
+      offset: offset ?? 0,
+      limit: 20,
+      total: 25,
+      items: [invitation],
+    }));
+  await render(<InvitationsScreen />);
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  await screen.findByText('Vitality');
+  await fireEvent.press(screen.getByText(i18n.t('invitations.next')));
+  await waitFor(() =>
+    expect(api.listInvitations).toHaveBeenLastCalledWith(
+      'access',
+      expect.objectContaining({ offset: 20 }),
+    ),
+  );
+  await fireEvent.press(screen.getByText(i18n.t('invitations.previous')));
+  await screen.findByText('Vitality');
+  await fireEvent.press(screen.getByLabelText(/^Status:/));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Accepted' }));
+  await fireEvent.press(screen.getByLabelText(/^Type:/));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Tournament' }));
+  await waitFor(() =>
+    expect(api.listInvitations).toHaveBeenLastCalledWith('access', {
+      direction: 'incoming',
+      offset: 0,
+      type: 'tournament',
+      status: 'accepted',
+    }),
+  );
+  await fireEvent.press(await screen.findByText(i18n.t('invitations.view')));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/invitations/[id]',
+    params: { id },
+  });
+});
+
+it.each(['tournament', 'tournament_team'] as const)(
+  'retries a failed acceptance of a %s link and opens the destination',
+  async (type) => {
+    const token = 'b'.repeat(64);
+    jest.mocked(useLocalSearchParams).mockReturnValue({ token });
+    jest
+      .mocked(api.resolveInvitationLink)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({
+        type,
+        resource_name: 'Winter Open',
+        inviter_username: 'Alex',
+        role: null,
+        expires_at: invitation.expires_at,
+      });
+    jest
+      .mocked(api.acceptInvitationLink)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({
+        invitation_id: id,
+        type,
+        resource_id: id,
+        role: null,
+      });
+    await render(<InvitationScreen />);
+    await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+    await fireEvent.press(
+      await screen.findByText(i18n.t('invitations.accept')),
+    );
+    expect(
+      await screen.findByText(i18n.t('invitations.errors.network')),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(i18n.t('invitations.accept')));
+    await fireEvent.press(
+      await screen.findByText(
+        i18n.t(
+          type === 'tournament'
+            ? 'invitations.openTournament'
+            : 'invitations.openTeam',
+        ),
+      ),
+    );
+    expect(router.replace).toHaveBeenCalledWith(
+      type === 'tournament'
+        ? {
+            pathname: '/(authenticated)/tournaments/[tournamentId]',
+            params: { tournamentId: id },
+          }
+        : {
+            pathname: '/(authenticated)/tournament-teams/[id]',
+            params: { id },
+          },
+    );
+  },
+);
+
+it('keeps the original invitation through guest registration and provides a login fallback', async () => {
+  jest.mocked(useAuth).mockReturnValue({ ...session, user: null, token: null });
+  jest.mocked(router.canGoBack).mockReturnValue(false);
+  await render(
+    <InvitationReturnProvider>
+      <InvitationScreen />
+      <ReturnProbe />
+    </InvitationReturnProvider>,
+  );
+  await fireEvent.press(screen.getByText(i18n.t('register.title')));
+  expect(router.push).toHaveBeenCalledWith('/register');
+  expect(screen.getByTestId('return-target')).toHaveTextContent(
+    JSON.stringify({ pathname: '/invitations/[id]', params: { id } }),
+  );
+  await fireEvent.press(screen.getByLabelText(i18n.t('common.back')));
+  expect(router.replace).toHaveBeenCalledWith('/login');
+  await fireEvent.press(screen.getByText(i18n.t('login.title')));
+  expect(router.push).toHaveBeenCalledWith('/login');
 });

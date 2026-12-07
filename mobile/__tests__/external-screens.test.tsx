@@ -6,7 +6,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
+import ExternalImportsScreen from '@/screens/tournaments/ExternalImportsScreen';
 import { useAuth } from '../src/features/auth/session';
 import { useGameResource } from '../src/features/games/use-game-resource';
 import {
@@ -310,5 +311,67 @@ it('shows background import status and opens the competition after synchronizati
     expect(screen.queryByText(/Import in progress/)).toBeNull();
   } finally {
     jest.useRealTimers();
+  }
+});
+
+it('lets administrators resynchronize a stale import, open its tournament, and confirm its deletion', async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    ...useAuth(),
+    refreshUser: jest.fn().mockResolvedValue(undefined),
+  });
+  jest
+    .mocked(useGameResource)
+    .mockImplementation(
+      jest.requireActual('../src/features/games/use-game-resource')
+        .useGameResource,
+    );
+  const stale = {
+    ...source,
+    name: 'Spring Open',
+    tournament_id: 'tournament',
+    event_ids: ['singles'],
+    stale: true,
+  };
+  const synced = { ...stale, stale: false };
+  api.list
+    .mockResolvedValueOnce([stale])
+    .mockResolvedValueOnce([synced])
+    .mockResolvedValue([]);
+  api.sync
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(synced);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await render(<ExternalImportsScreen />);
+    await screen.findByText('Spring Open');
+    await fireEvent.press(screen.getByText(i18n.t('external.view')));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/(authenticated)/tournaments/[tournamentId]',
+      params: { tournamentId: 'tournament' },
+    });
+    await fireEvent.press(screen.getByText(i18n.t('external.sync')));
+    expect(await screen.findByText(i18n.t('errors.network'))).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(i18n.t('external.sync')));
+    expect(
+      await screen.findByText('fake · ' + i18n.t('external.readOnlyShort')),
+    ).toBeOnTheScreen();
+    expect(api.sync).toHaveBeenLastCalledWith(stale.id);
+    await fireEvent.press(screen.getByText(i18n.t('external.remove')));
+    expect(api.remove).not.toHaveBeenCalled();
+    await act(() =>
+      alert.mock.lastCall?.[2]
+        ?.find((button) => button.style === 'destructive')
+        ?.onPress?.(),
+    );
+    expect(api.remove).toHaveBeenCalledWith(stale.id);
+    expect(
+      await screen.findByText(i18n.t('external.noImports')),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(i18n.t('external.import')));
+    expect(router.push).toHaveBeenLastCalledWith(
+      '/(authenticated)/tournaments/external-import',
+    );
+  } finally {
+    alert.mockRestore();
   }
 });

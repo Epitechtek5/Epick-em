@@ -73,6 +73,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
+    "test:coverage": "jest --ci --runInBand --coverage",
     "test:watch": "jest --watch",
     "config:check": "expo config --type prebuild",
     "build": "expo export --platform android --platform ios",

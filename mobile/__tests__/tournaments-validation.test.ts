@@ -159,3 +159,38 @@ it('offers only backend-permitted lifecycle transitions', () => {
   expect(allowedTransitions('ongoing')).toEqual(['finished', 'cancelled']);
   expect(allowedTransitions('finished')).toEqual([]);
 });
+
+it.each([
+  [{ game_id: '' }, 'game'],
+  [{ description: 'x'.repeat(4001) }, 'description'],
+  [
+    { start_date: '2026-04-04T10:00:00Z', end_date: '2026-04-04T10:00:00Z' },
+    'dates',
+  ],
+  [{ registration_open_at: 'yesterday' }, 'dates'],
+  [{ registration_close_at: 'tomorrow' }, 'dates'],
+  [
+    {
+      registration_open_at: input.end_date,
+      registration_close_at: input.start_date,
+    },
+    'dates',
+  ],
+  [{ check_in_open_at: 'before noon' }, 'checkIn'],
+  [{ check_in_close_at: 'after noon' }, 'checkIn'],
+  [
+    { check_in_open_at: input.end_date, check_in_close_at: input.start_date },
+    'checkIn',
+  ],
+] as const)('rejects invalid tournament input %j', (changes, key) => {
+  expect(validateTournament({ ...input, ...changes })).toBe(
+    'tournaments.validation.' + key,
+  );
+});
+
+it.each(['{', 'null', '[10]', '0', '{"first":10}', '{"1":"10"}'])(
+  'rejects an invalid scoring table %s',
+  (table) => {
+    expect(parseScoringDefinition('table', table)).toBeNull();
+  },
+);

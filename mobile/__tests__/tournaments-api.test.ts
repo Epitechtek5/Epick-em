@@ -1,5 +1,23 @@
 import {
   approveParticipant,
+  closeCheckIn,
+  createTournamentFromTemplate,
+  deleteTournament,
+  duplicateTournament,
+  getPublicPlayerRanking,
+  getPublicTeamRanking,
+  inviteToTournament,
+  listPublicMatches,
+  listPublicParticipants,
+  listPublicSteps,
+  listPublicTournaments,
+  listTournamentInvitations,
+  listTournamentTemplates,
+  rejectParticipant,
+  revokeTournamentRole,
+  saveTournamentTemplate,
+  transferTournamentOwnership,
+  uninviteFromTournament,
   assignTournamentRole,
   checkInParticipant,
   createScoringRule,
@@ -265,4 +283,150 @@ it('preserves HTTP authorization and conflict errors', async () => {
   await expect(registerParticipant('token', id, other)).rejects.toMatchObject({
     fields: ['tournament_team_id'],
   });
+});
+
+it.each([
+  [
+    'catalog',
+    '/public/tournaments?limit=8&offset=16',
+    () => listPublicTournaments(8, 16),
+  ],
+  [
+    'entrants',
+    '/public/tournaments/' + id + '/participants?limit=12&offset=24',
+    () => listPublicParticipants(id, 12, 24),
+  ],
+  [
+    'players',
+    '/public/tournaments/' + id + '/ranking',
+    () => getPublicPlayerRanking(id),
+  ],
+  [
+    'teams',
+    '/public/tournaments/' + id + '/team-ranking',
+    () => getPublicTeamRanking(id),
+  ],
+  ['steps', '/public/tournaments/' + id + '/steps', () => listPublicSteps(id)],
+  [
+    'matches',
+    '/public/tournaments/' + id + '/steps/' + other + '/matches',
+    () => listPublicMatches(id, other),
+  ],
+] as const)(
+  'reads public %s without sending credentials',
+  async (_label, path, read) => {
+    jest.mocked(fetch).mockResolvedValue(response(200, []));
+    await expect(read()).resolves.toEqual([]);
+    expect(fetch).toHaveBeenLastCalledWith(
+      base + path,
+      expect.objectContaining({
+        headers: expect.not.objectContaining({
+          Authorization: expect.anything(),
+        }),
+      }),
+    );
+  },
+);
+
+it.each([
+  [
+    'remove tournament',
+    'DELETE',
+    '/tournaments/' + id,
+    () => deleteTournament('token', id),
+  ],
+  [
+    'reject entrant',
+    'POST',
+    '/tournaments/' + id + '/participants/' + other + '/reject',
+    () => rejectParticipant('token', id, other),
+  ],
+  [
+    'close check-in',
+    'POST',
+    '/tournaments/' + id + '/check-in/close',
+    () => closeCheckIn('token', id),
+  ],
+  [
+    'revoke role',
+    'DELETE',
+    '/tournaments/' + id + '/roles/' + other,
+    () => revokeTournamentRole('token', id, other),
+  ],
+  [
+    'invite',
+    'PUT',
+    '/tournaments/' + id + '/invitations/' + other,
+    () => inviteToTournament('token', id, other),
+  ],
+  [
+    'uninvite',
+    'DELETE',
+    '/tournaments/' + id + '/invitations/' + other,
+    () => uninviteFromTournament('token', id, other),
+  ],
+] as const)(
+  'authenticates the %s request to its tournament',
+  async (_label, method, path, mutate) => {
+    jest.mocked(fetch).mockResolvedValue(response(200, {}));
+    await mutate();
+    expect(fetch).toHaveBeenCalledWith(
+      base + path,
+      expect.objectContaining({
+        method,
+        headers: expect.objectContaining({ Authorization: 'Bearer token' }),
+      }),
+    );
+  },
+);
+
+it('posts typed copy and transfer requests to their scoped resources', async () => {
+  jest.mocked(fetch).mockResolvedValue(response(200, {}));
+  const copy = { name: 'New open', start_date: '2027-01-01T10:00:00Z' };
+  const copies = [
+    [
+      '/tournaments/' + id + '/duplicate',
+      () => duplicateTournament('token', id, copy),
+    ],
+    [
+      '/tournaments/' + id + '/templates',
+      () => saveTournamentTemplate('token', id, copy),
+    ],
+    [
+      '/tournament-templates/' + other + '/tournaments',
+      () => createTournamentFromTemplate('token', other, copy),
+    ],
+  ] as const;
+  for (const [path, makeCopy] of copies) {
+    await makeCopy();
+    expect(fetch).toHaveBeenLastCalledWith(
+      base + path,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(copy) }),
+    );
+  }
+  await transferTournamentOwnership('token', id, other);
+  expect(fetch).toHaveBeenLastCalledWith(
+    base + '/tournaments/' + id + '/transfer-ownership',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ user_id: other }),
+    }),
+  );
+});
+
+it.each([
+  ['/tournament-templates', () => listTournamentTemplates('token')],
+  [
+    '/tournaments/' + id + '/invitations',
+    () => listTournamentInvitations('token', id),
+  ],
+] as const)('requires the current account to read %s', async (path, read) => {
+  jest.mocked(fetch).mockResolvedValue(response(200, []));
+  await expect(read()).resolves.toEqual([]);
+  expect(fetch).toHaveBeenCalledWith(
+    base + path,
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer token' }),
+    }),
+  );
 });

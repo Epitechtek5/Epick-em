@@ -341,3 +341,64 @@ it('exports selected CSV and uses neutral share-sheet feedback', async () => {
   );
   expect(screen.getByText('Share sheet closed.')).toBeOnTheScreen();
 });
+
+it('retries a missing game, skips unchanged edits, and preserves changes after a rejected save', async () => {
+  jest
+    .mocked(api.getGame)
+    .mockRejectedValueOnce(new ApiError(404, 'missing'))
+    .mockResolvedValue(game);
+  jest
+    .mocked(api.updateGame)
+    .mockRejectedValueOnce(new ApiError(403, 'forbidden'))
+    .mockResolvedValue(game);
+  await render(<EditGameScreen />);
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  await screen.findByDisplayValue(game.name);
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(await screen.findByText(i18n.t('form.noChanges'))).toBeOnTheScreen();
+  expect(api.updateGame).not.toHaveBeenCalled();
+  await fireEvent.changeText(
+    screen.getByLabelText('Image 1'),
+    'https://example.org/new.jpg',
+  );
+  await fireEvent.press(screen.getByLabelText('Move image 1 down'));
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(
+    (await screen.findAllByText(i18n.t('errors.forbidden'))).length,
+  ).toBeGreaterThan(0);
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(api.updateGame).toHaveBeenLastCalledWith(session.token, id, {
+    images: [game.images[1], 'https://example.org/new.jpg'],
+  });
+});
+
+it('lets an administrator retry a failed file export and distinguishes picker cancellation', async () => {
+  jest
+    .mocked(files.saveGamesExport)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue(undefined);
+  jest
+    .mocked(files.fileErrorKey)
+    .mockReturnValueOnce(null)
+    .mockReturnValueOnce('games.transferCanceled');
+  jest
+    .mocked(files.pickAndImportGames)
+    .mockRejectedValueOnce(new Error('dismissed'));
+  await render(<GameTransferScreen />);
+  await fireEvent.press(screen.getByText(i18n.t('games.saveFile')));
+  expect(await screen.findByText(i18n.t('errors.network'))).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('games.chooseFile')));
+  expect(
+    await screen.findByText(i18n.t('games.transferCanceled')),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('games.saveFile')));
+  expect(
+    await screen.findByText(i18n.t('games.exportSaved')),
+  ).toBeOnTheScreen();
+  expect(files.saveGamesExport).toHaveBeenCalledWith(
+    session.token,
+    'json',
+    false,
+    i18n.t('games.export'),
+  );
+});
