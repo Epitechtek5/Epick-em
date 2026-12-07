@@ -6025,3 +6025,127 @@ async fn imported_tournament_indexes_remain_consistent_across_feed_updates() {
     imports.save(&updated).await.unwrap();
     assert_eq!(imports.owner(updated.matches[0].id).await, Some(updated));
 }
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn prediction_config_and_cancellations_are_scoped_unique_and_idempotent() {
+    use api_public::store::{
+        CancellationReason, NewCancellation, PredictionConfigInput, PredictionMode, QuestionInput,
+        QuestionKind,
+    };
+    let store = store().await;
+    let tournament = store
+        .create_tournament(tournament_input(game(&store).await))
+        .await
+        .unwrap();
+    let pickem = store.pickem();
+    let step = Uuid::new_v4();
+    let input = |step_id, mode| PredictionConfigInput {
+        tournament_id: tournament.id,
+        step_id,
+        mode,
+        winner_points: 20.0,
+        exact_score_bonus: 0.0,
+        round_weights: vec![1.0, 2.5],
+        locks_at: step_id.map(|_| "2099-01-01T00:00:00Z".to_string()),
+    };
+
+    // One setting per scope: saving again replaces it, a step setting sits next to the default.
+    pickem
+        .upsert_prediction_config(input(None, PredictionMode::Match))
+        .await
+        .unwrap();
+    let default = pickem
+        .upsert_prediction_config(input(None, PredictionMode::Combined))
+        .await
+        .unwrap();
+    assert_eq!(default.mode, PredictionMode::Combined);
+    assert_eq!(default.round_weights, vec![1.0, 2.5]);
+    assert!(default.locks_at.is_none());
+    let scoped = pickem
+        .upsert_prediction_config(input(Some(step), PredictionMode::Bracket))
+        .await
+        .unwrap();
+    assert_eq!(
+        scoped.locks_at.as_deref(),
+        Some("2099-01-01T00:00:00.000000Z")
+    );
+    let listed = pickem.list_prediction_configs(tournament.id).await.unwrap();
+    assert_eq!(listed.len(), 2);
+    assert!(listed[0].step_id.is_none() && listed[1].step_id == Some(step));
+    // The database refuses an invalid scale whatever the API says.
+    let mut bad = input(None, PredictionMode::Match);
+    bad.winner_points = 0.0;
+    assert!(pickem.upsert_prediction_config(bad).await.is_err());
+    assert!(
+        pickem
+            .delete_prediction_config(tournament.id, step)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !pickem
+            .delete_prediction_config(tournament.id, step)
+            .await
+            .unwrap()
+    );
+
+    // A cancellation is created once, survives replays and goes away if the question is solvable again.
+    let question = |kind| QuestionInput {
+        tournament_id: tournament.id,
+        kind,
+        params: serde_json::json!({}),
+        points: 10,
+        opens_at: "2000-01-01T00:00:00Z".into(),
+        locks_at: "2099-01-01T00:00:00Z".into(),
+    };
+    let first = pickem
+        .create_question(question(QuestionKind::Ranking))
+        .await
+        .unwrap();
+    let second = pickem
+        .create_question(question(QuestionKind::YesNo))
+        .await
+        .unwrap();
+    let voided = |q: &api_public::store::Question| NewCancellation {
+        question_id: q.id,
+        tournament_id: tournament.id,
+        reason: CancellationReason::DataUnavailable,
+        user_ids: vec![Uuid::new_v4()],
+    };
+    let created = pickem
+        .sync_cancellations(tournament.id, vec![voided(&first), voided(&second)])
+        .await
+        .unwrap();
+    assert_eq!(created.len(), 2);
+    for _ in 0..2 {
+        let again = pickem
+            .sync_cancellations(tournament.id, vec![voided(&first), voided(&second)])
+            .await
+            .unwrap();
+        assert!(again.is_empty());
+    }
+    assert_eq!(
+        pickem
+            .list_cancellations(tournament.id)
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+    let back = pickem
+        .sync_cancellations(tournament.id, vec![voided(&second)])
+        .await
+        .unwrap();
+    assert!(back.is_empty());
+    let left = pickem.list_cancellations(tournament.id).await.unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].question_id, second.id);
+    // Cancelled again later: a fresh record, announced once more.
+    let again = pickem
+        .sync_cancellations(tournament.id, vec![voided(&first), voided(&second)])
+        .await
+        .unwrap();
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].question_id, first.id);
+}

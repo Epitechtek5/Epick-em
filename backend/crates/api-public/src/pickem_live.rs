@@ -32,6 +32,22 @@ pub async fn announce(bus: &dyn LiveBus, report: &ResolutionReport) {
         }
     }
     drop(states);
+    // `report.cancelled` only holds cancellations created by this pass, so none is repeated.
+    for cancellation in &report.cancelled {
+        crate::realtime::broadcast(
+            bus,
+            LiveMessage::new(
+                topics::tournament(report.tournament_id),
+                live::PICKEM_QUESTION_CANCELLED,
+                json!({
+                    "tournament_id": report.tournament_id,
+                    "question_id": cancellation.question_id,
+                    "reason": cancellation.reason.as_str(),
+                }),
+            ),
+        )
+        .await;
+    }
     if report.changed > 0 {
         crate::realtime::broadcast(
             bus,
@@ -70,6 +86,7 @@ mod tests {
             settled: false,
             changed: 0,
             locked: vec![],
+            cancelled: vec![],
         };
         announce(&bus, &report).await;
         receiver.recv().await.unwrap();

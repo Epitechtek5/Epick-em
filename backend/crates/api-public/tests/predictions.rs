@@ -360,8 +360,11 @@ async fn predictions_and_pickem_are_resolved_into_leaderboards() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     let (_, templates) = get(&app, &format!("{pickem}/templates"), &a.admin).await;
     let templates = templates.as_array().unwrap();
+    // The fixture has no selectable statistic: only the character/map family is withheld.
     assert!(
-        templates.iter().all(|t| t["available"] == true),
+        templates
+            .iter()
+            .all(|t| t["available"] == true || t["kind"] == "most_picked"),
         "{templates:?}"
     );
     let qualifiers = templates
@@ -815,4 +818,465 @@ async fn an_open_question_is_immutable_even_before_the_first_answer() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(delete(&app, &one, &a.admin).await, StatusCode::CONFLICT);
+}
+
+/// Crée le match unique de l'arène (un groupe, quatre participants) à l'heure `scheduled_at`.
+async fn arena_match(app: &app_type!(), a: &Arena, scheduled_at: &str) -> (String, String) {
+    let (tid, step) = (&a.tournament, &a.step);
+    let matches = format!("/tournaments/{tid}/steps/{step}/matches");
+    let (_, ranking) = get(
+        app,
+        &format!("/tournaments/{tid}/steps/{step}/ranking"),
+        &a.admin,
+    )
+    .await;
+    let group = ranking[0]["group_id"].as_str().unwrap().to_string();
+    let (status, found) = post(
+        app,
+        &matches,
+        &a.admin,
+        json!({ "group_id": group, "round": 1, "scheduled_at": scheduled_at,
+                "participant_ids": a.participants }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{found}");
+    (matches, id(&found))
+}
+
+async fn finish_arena_match(
+    app: &app_type!(),
+    a: &Arena,
+    matches: &str,
+    found: &str,
+    kills: [i32; 4],
+) {
+    let results: Vec<Value> = a
+        .participants
+        .iter()
+        .zip(kills)
+        .map(|(p, kills)| json!({ "participant_id": p, "stats": { "kills": kills } }))
+        .collect();
+    let (status, body) = put(
+        app,
+        &format!("{matches}/{found}/results"),
+        &a.admin,
+        json!({ "results": results }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, done) = post(
+        app,
+        &format!("{matches}/{found}/status"),
+        &a.admin,
+        json!({ "status": "finished" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{done}");
+}
+
+fn view_of<'a>(views: &'a Value, question: &str) -> &'a Value {
+    views
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == question)
+        .unwrap()
+}
+
+#[actix_web::test]
+async fn the_five_question_families_are_validated_answered_and_resolved() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let a = arena(&app, store).await;
+    let (tid, ids) = (&a.tournament, &a.participants);
+    let (fan, rival) = (&a.fans[0], &a.fans[1]);
+    let (matches, played) = arena_match(&app, &a, FUTURE).await;
+    let pickem = format!("/tournaments/{tid}/pickem");
+    let questions = format!("{pickem}/questions");
+
+    // Eligibility comes from the data: no select statistic and no series here.
+    let (_, templates) = get(&app, &format!("{pickem}/templates"), &a.admin).await;
+    let template = |kind: &str| {
+        templates
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["kind"] == kind)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(template("most_picked")["available"], false);
+    assert_eq!(template("ranking")["max_size"], 4);
+    let keys = |kind: &str, param: &str| -> Vec<String> {
+        template(kind)["param_options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|o| o["param"] == param)
+            .map(|o| o["key"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(keys("total", "metric"), ["matches", "games", "stat"]);
+    assert_eq!(keys("yes_no", "predicate"), ["stat_threshold"]);
+    assert_eq!(keys("top_scorer", "stat"), ["kills"]);
+
+    for (body, field) in [
+        (json!({ "kind": "most_picked", "locks_at": FUTURE }), "kind"),
+        (
+            json!({ "kind": "yes_no", "locks_at": FUTURE, "params": { "predicate": "decider_game" } }),
+            "params",
+        ),
+        (
+            json!({ "kind": "ranking", "locks_at": FUTURE, "params": { "size": 5 } }),
+            "params",
+        ),
+        (
+            json!({ "kind": "ranking", "locks_at": FUTURE, "params": { "size": 1 } }),
+            "params",
+        ),
+        (
+            json!({ "kind": "total", "locks_at": FUTURE, "params": { "metric": "stat", "stat": "deaths" } }),
+            "params",
+        ),
+        (
+            json!({ "kind": "top_scorer", "locks_at": FUTURE, "params": { "stat": "deaths" } }),
+            "params",
+        ),
+        (
+            json!({ "kind": "yes_no", "locks_at": FUTURE,
+                    "params": { "predicate": "stat_threshold", "stat": "kills" } }),
+            "params",
+        ),
+    ] {
+        let (status, error) = post(&app, &questions, &a.admin, body.clone()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}: {error}");
+        assert!(error["errors"][field].is_string(), "{body}: {error}");
+    }
+
+    let mut created = Vec::new();
+    for body in [
+        json!({ "kind": "total", "locks_at": FUTURE, "params": { "metric": "matches" } }),
+        json!({ "kind": "total", "locks_at": FUTURE, "params": { "metric": "stat", "stat": "kills" } }),
+        json!({ "kind": "top_scorer", "locks_at": FUTURE, "params": { "stat": "kills" } }),
+        json!({ "kind": "ranking", "locks_at": FUTURE, "params": { "size": 2 } }),
+        json!({ "kind": "yes_no", "locks_at": FUTURE,
+                "params": { "predicate": "stat_threshold", "stat": "kills", "at_least": 9 } }),
+        json!({ "kind": "yes_no", "locks_at": FUTURE,
+                "params": { "predicate": "stat_threshold", "stat": "kills", "at_least": 100 } }),
+    ] {
+        let (status, question) = post(&app, &questions, &a.admin, body).await;
+        assert_eq!(status, StatusCode::CREATED, "{question}");
+        created.push(id(&question));
+    }
+    let [matches_q, kills_q, scorer_q, order_q, nine_q, hundred_q] = &created[..] else {
+        unreachable!()
+    };
+    let answer = |q: &str| format!("{questions}/{q}/answer");
+
+    // Each family accepts only its own answer shape.
+    for (q, body) in [
+        (matches_q, json!({ "yes": true })),
+        (matches_q, json!({ "count": 1_000_001 })),
+        (nine_q, json!({ "count": 1 })),
+        (order_q, json!({ "participant_ids": [ids[0]] })),
+        (order_q, json!({ "participant_ids": [ids[0], ids[0]] })),
+        (
+            order_q,
+            json!({ "participant_ids": [ids[0], Uuid::new_v4()] }),
+        ),
+        (scorer_q, json!({ "choice": "jett" })),
+    ] {
+        let (status, error) = put(&app, &answer(q), fan, body.clone()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}: {error}");
+    }
+    for (q, who, body) in [
+        (matches_q, fan, json!({ "count": 1 })),
+        (matches_q, rival, json!({ "count": 2 })),
+        (kills_q, fan, json!({ "count": 18 })),
+        (kills_q, rival, json!({ "count": 17 })),
+        (scorer_q, fan, json!({ "participant_id": ids[0] })),
+        (order_q, fan, json!({ "participant_ids": [ids[0], ids[1]] })),
+        (
+            order_q,
+            rival,
+            json!({ "participant_ids": [ids[1], ids[0]] }),
+        ),
+        (nine_q, fan, json!({ "yes": true })),
+        (nine_q, rival, json!({ "yes": false })),
+        (hundred_q, fan, json!({ "yes": false })),
+    ] {
+        let (status, saved) = put(&app, &answer(q), who, body).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+    }
+
+    // Data has not arrived yet: pending, never cancelled.
+    finish_arena_match(&app, &a, &matches, &played, [9, 6, 3, 0]).await;
+    let tournament_id: Uuid = tid.parse().unwrap();
+    resolve_tournament(a.store.as_ref() as &dyn AuthStore, tournament_id)
+        .await
+        .unwrap();
+    let (_, view) = get(&app, &pickem, fan).await;
+    assert_eq!(view_of(&view, matches_q)["status"], "pending");
+    assert!(view_of(&view, matches_q)["cancellation_reason"].is_null());
+    // The last step is finished, so the ranking is known before the tournament ends.
+    assert_eq!(view_of(&view, order_q)["status"], "pending");
+
+    post(
+        &app,
+        &format!("/tournaments/{tid}/status"),
+        &a.admin,
+        json!({ "status": "finished" }),
+    )
+    .await;
+    let report = resolve_tournament(a.store.as_ref() as &dyn AuthStore, tournament_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(report.cancelled.is_empty());
+    let (_, view) = get(&app, &pickem, fan).await;
+    let outcome = |who: &Value, q: &str| view_of(who, q)["my_answer"]["outcome"].clone();
+    assert_eq!(outcome(&view, matches_q), "correct");
+    assert_eq!(outcome(&view, kills_q), "correct");
+    assert_eq!(outcome(&view, scorer_q), "correct");
+    assert_eq!(outcome(&view, order_q), "correct");
+    assert_eq!(outcome(&view, nine_q), "correct");
+    assert_eq!(outcome(&view, hundred_q), "correct");
+    assert_eq!(view_of(&view, kills_q)["status"], "resolved");
+    assert_eq!(
+        view_of(&view, kills_q)["correct_answer"],
+        json!({ "value": 18.0 })
+    );
+    assert_eq!(
+        view_of(&view, nine_q)["correct_answer"],
+        json!({ "value": true })
+    );
+    assert_eq!(
+        view_of(&view, order_q)["correct_answer"],
+        json!({ "participant_ids": [ids[0], ids[1]] })
+    );
+    let (_, theirs) = get(&app, &pickem, rival).await;
+    assert_eq!(outcome(&theirs, matches_q), "incorrect");
+    assert_eq!(outcome(&theirs, kills_q), "incorrect");
+    assert_eq!(outcome(&theirs, order_q), "incorrect");
+    assert_eq!(outcome(&theirs, nine_q), "incorrect");
+    // Replaying and correcting award the same points, once.
+    let (_, before) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
+    for _ in 0..2 {
+        resolve_tournament(a.store.as_ref() as &dyn AuthStore, tournament_id)
+            .await
+            .unwrap();
+    }
+    let (_, after) = get(&app, &format!("/tournaments/{tid}/leaderboard"), fan).await;
+    assert_eq!(after, before);
+    // 20 + 20 + 20 + 25 + 10 + 10 for fan; nothing for rival.
+    assert_eq!(after[0]["points"], 105.0);
+}
+
+#[actix_web::test]
+async fn a_missing_fact_cancels_once_while_a_real_zero_still_scores() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let a = arena(&app, store).await;
+    let (tid, ids) = (&a.tournament, &a.participants);
+    let (fan, rival) = (&a.fans[0], &a.fans[1]);
+    let (matches, only) = arena_match(&app, &a, FUTURE).await;
+    let questions = format!("/tournaments/{tid}/pickem/questions");
+    let mut created = Vec::new();
+    for body in [
+        json!({ "kind": "total", "locks_at": FUTURE, "params": { "metric": "matches" } }),
+        json!({ "kind": "total", "locks_at": FUTURE, "params": { "metric": "stat", "stat": "kills" } }),
+        json!({ "kind": "ranking", "locks_at": FUTURE, "params": { "size": 2 } }),
+    ] {
+        let (status, question) = post(&app, &questions, &a.admin, body).await;
+        assert_eq!(status, StatusCode::CREATED, "{question}");
+        created.push(id(&question));
+    }
+    let [matches_q, kills_q, order_q] = &created[..] else {
+        unreachable!()
+    };
+    for (q, who, body) in [
+        (matches_q, fan, json!({ "count": 0 })),
+        (matches_q, rival, json!({ "count": 1 })),
+        (kills_q, fan, json!({ "count": 5 })),
+        (
+            order_q,
+            rival,
+            json!({ "participant_ids": [ids[0], ids[1]] }),
+        ),
+    ] {
+        let (status, saved) = put(&app, &format!("{questions}/{q}/answer"), who, body).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+    }
+
+    // The only match is cancelled and the tournament ends: no match was played at all.
+    let (status, _) = post(
+        &app,
+        &format!("{matches}/{only}/status"),
+        &a.admin,
+        json!({ "status": "cancelled" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    post(
+        &app,
+        &format!("/tournaments/{tid}/status"),
+        &a.admin,
+        json!({ "status": "finished" }),
+    )
+    .await;
+    let tournament_id: Uuid = tid.parse().unwrap();
+    let store: &dyn AuthStore = a.store.as_ref();
+    let first = resolve_tournament(store, tournament_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut cancelled: Vec<Uuid> = first.cancelled.iter().map(|c| c.question_id).collect();
+    cancelled.sort_unstable();
+    let mut expected: Vec<Uuid> = [kills_q, order_q]
+        .iter()
+        .map(|q| q.parse().unwrap())
+        .collect();
+    expected.sort_unstable();
+    assert_eq!(cancelled, expected);
+    // The cancellation names the participants who had answered.
+    let kills_cancel = first
+        .cancelled
+        .iter()
+        .find(|c| c.question_id.to_string() == *kills_q)
+        .unwrap();
+    assert_eq!(kills_cancel.reason.as_str(), "data_unavailable");
+    assert_eq!(kills_cancel.user_ids.len(), 1);
+
+    let (_, view) = get(&app, &format!("/tournaments/{tid}/pickem"), fan).await;
+    assert_eq!(view_of(&view, matches_q)["status"], "resolved");
+    // A real zero is an answer: 0 matches finished, and fan said 0.
+    assert_eq!(view_of(&view, matches_q)["my_answer"]["outcome"], "correct");
+    assert_eq!(view_of(&view, matches_q)["my_answer"]["points"], 20.0);
+    assert_eq!(view_of(&view, kills_q)["status"], "cancelled");
+    assert_eq!(
+        view_of(&view, kills_q)["cancellation_reason"],
+        "data_unavailable"
+    );
+    assert_eq!(view_of(&view, kills_q)["my_answer"]["outcome"], "void");
+    assert_eq!(view_of(&view, kills_q)["my_answer"]["points"], 0.0);
+
+    // Replaying the resolution announces no cancellation a second time.
+    for _ in 0..3 {
+        let again = resolve_tournament(store, tournament_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(again.cancelled.is_empty());
+    }
+    let stored = store
+        .pickem()
+        .list_cancellations(tournament_id)
+        .await
+        .unwrap();
+    assert_eq!(stored.len(), 2);
+}
+
+#[actix_web::test]
+async fn prediction_modes_points_and_round_weights_are_configurable() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let a = arena(&app, store).await;
+    let (tid, step, ids) = (&a.tournament, &a.step, &a.participants);
+    let fan = &a.fans[0];
+    let (matches, played) = arena_match(&app, &a, FUTURE).await;
+    let config = format!("/tournaments/{tid}/prediction-config");
+    let step_config = format!("/tournaments/{tid}/steps/{step}/prediction-config");
+    let prediction = format!("/tournaments/{tid}/matches/{played}/prediction");
+
+    // Without any setting, the historical scale applies.
+    let (status, shown) = get(&app, &config, fan).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(shown[0]["configured"], false);
+    assert_eq!(
+        (
+            shown[0]["mode"].clone(),
+            shown[0]["winner_points"].clone(),
+            shown[0]["exact_score_bonus"].clone()
+        ),
+        (json!("match"), json!(10.0), json!(5.0))
+    );
+    assert_eq!(shown[1]["step_id"], step.as_str());
+
+    let (status, _) = put(&app, &config, fan, json!({ "mode": "match" })).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    for body in [
+        json!({ "mode": "match", "winner_points": 0 }),
+        json!({ "mode": "match", "exact_score_bonus": -1 }),
+        json!({ "mode": "match", "round_weights": [1.0, 0.0] }),
+        json!({ "mode": "match", "round_weights": vec![1.0; 33] }),
+        json!({ "mode": "match", "locks_at": FUTURE }),
+        json!({ "mode": "nobody" }),
+    ] {
+        let (status, error) = put(&app, &config, &a.admin, body.clone()).await;
+        assert!(status.is_client_error(), "{body}: {error}");
+    }
+    // The step has started: its own rules can no longer change.
+    let (status, _) = put(&app, &step_config, &a.admin, json!({ "mode": "bracket" })).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    // Round weights multiply the points of the round; the final weight repeats.
+    let (status, saved) = put(
+        &app,
+        &config,
+        &a.admin,
+        json!({ "mode": "combined", "winner_points": 20, "round_weights": [2.0, 3.0] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["configured"], true);
+    let (status, _) = put(
+        &app,
+        &prediction,
+        fan,
+        json!({ "ranking": [ids[0], ids[1]] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // `bracket` closes the whole phase once it has started, even for a match still to come.
+    put(&app, &config, &a.admin, json!({ "mode": "bracket" })).await;
+    let (status, error) = put(
+        &app,
+        &prediction,
+        fan,
+        json!({ "ranking": [ids[1], ids[0]] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["error"], "prediction_locked");
+    assert_eq!(delete(&app, &prediction, fan).await, StatusCode::CONFLICT);
+    let (_, mine) = get(&app, &prediction, fan).await;
+    assert_eq!(mine["locked"], true);
+    put(
+        &app,
+        &config,
+        &a.admin,
+        json!({ "mode": "combined", "round_weights": [2.0, 3.0] }),
+    )
+    .await;
+    let (status, _) = put(
+        &app,
+        &prediction,
+        fan,
+        json!({ "ranking": [ids[0], ids[1]] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    finish_arena_match(&app, &a, &matches, &played, [9, 6, 3, 0]).await;
+    let tournament_id: Uuid = tid.parse().unwrap();
+    resolve_tournament(a.store.as_ref() as &dyn AuthStore, tournament_id)
+        .await
+        .unwrap();
+    // Two exact ranks (5 + 5) in round 1, weighted 2.
+    let (_, mine) = get(&app, &prediction, fan).await;
+    assert_eq!(
+        (mine["outcome"].clone(), mine["points"].clone()),
+        (json!("correct"), json!(20.0))
+    );
 }

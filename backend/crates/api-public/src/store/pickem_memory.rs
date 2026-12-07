@@ -6,8 +6,9 @@ use std::sync::Mutex;
 use uuid::Uuid;
 
 use super::pickem::{
-    Answer, AnswerInput, LeaderboardEntry, PickOutcome, PickemStore, Prediction, PredictionInput,
-    Question, QuestionInput, QuestionUpdate, Resolved,
+    Answer, AnswerInput, Cancellation, LeaderboardEntry, NewCancellation, PickOutcome, PickemStore,
+    Prediction, PredictionConfig, PredictionConfigInput, PredictionInput, Question, QuestionInput,
+    QuestionUpdate, Resolved,
 };
 use super::{MemoryStore, StoreError, now_rfc3339};
 
@@ -19,6 +20,8 @@ struct State {
     /// Tournoi → (ordre de résolution, réglé).
     resolutions: HashMap<Uuid, (u64, bool)>,
     resolution_clock: u64,
+    configs: Vec<PredictionConfig>,
+    cancellations: Vec<Cancellation>,
 }
 
 #[derive(Default)]
@@ -285,6 +288,103 @@ impl PickemStore for MemoryStore {
         settled: bool,
     ) -> Result<(), StoreError> {
         self.save_resolution_now(tournament_id, predictions, answers, settled)
+    }
+
+    async fn list_prediction_configs(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<PredictionConfig>, StoreError> {
+        let mut found: Vec<PredictionConfig> = self
+            .pickem
+            .state()
+            .configs
+            .iter()
+            .filter(|c| c.tournament_id == tournament_id)
+            .cloned()
+            .collect();
+        found.sort_by_key(|c| (c.step_id.is_some(), c.step_id));
+        Ok(found)
+    }
+
+    async fn upsert_prediction_config(
+        &self,
+        input: PredictionConfigInput,
+    ) -> Result<PredictionConfig, StoreError> {
+        let mut state = self.pickem.state();
+        let config = PredictionConfig {
+            tournament_id: input.tournament_id,
+            step_id: input.step_id,
+            mode: input.mode,
+            winner_points: input.winner_points,
+            exact_score_bonus: input.exact_score_bonus,
+            round_weights: input.round_weights,
+            locks_at: input.locks_at,
+            updated_at: now_rfc3339(),
+        };
+        state
+            .configs
+            .retain(|c| !(c.tournament_id == config.tournament_id && c.step_id == config.step_id));
+        state.configs.push(config.clone());
+        Ok(config)
+    }
+
+    async fn delete_prediction_config(
+        &self,
+        tournament_id: Uuid,
+        step_id: Uuid,
+    ) -> Result<bool, StoreError> {
+        let mut state = self.pickem.state();
+        let before = state.configs.len();
+        state
+            .configs
+            .retain(|c| !(c.tournament_id == tournament_id && c.step_id == Some(step_id)));
+        Ok(state.configs.len() != before)
+    }
+
+    async fn sync_cancellations(
+        &self,
+        tournament_id: Uuid,
+        voided: Vec<NewCancellation>,
+    ) -> Result<Vec<Cancellation>, StoreError> {
+        let mut state = self.pickem.state();
+        let still: HashSet<Uuid> = voided.iter().map(|v| v.question_id).collect();
+        state
+            .cancellations
+            .retain(|c| c.tournament_id != tournament_id || still.contains(&c.question_id));
+        let mut created = Vec::new();
+        for v in voided {
+            if state
+                .cancellations
+                .iter()
+                .any(|c| c.question_id == v.question_id)
+            {
+                continue;
+            }
+            let cancellation = Cancellation {
+                question_id: v.question_id,
+                tournament_id: v.tournament_id,
+                reason: v.reason,
+                user_ids: v.user_ids,
+                created_at: now_rfc3339(),
+            };
+            state.cancellations.push(cancellation.clone());
+            created.push(cancellation);
+        }
+        Ok(created)
+    }
+
+    async fn list_cancellations(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<Cancellation>, StoreError> {
+        Ok(self
+            .pickem
+            .state()
+            .cancellations
+            .iter()
+            .filter(|c| c.tournament_id == tournament_id)
+            .cloned()
+            .collect())
     }
 
     async fn tournaments_to_resolve(&self, limit: i64) -> Result<Vec<Uuid>, StoreError> {

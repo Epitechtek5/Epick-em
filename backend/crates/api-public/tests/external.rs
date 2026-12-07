@@ -1123,6 +1123,81 @@ async fn check_predictions(app: &app_type!(), s: &Setup, store: &dyn AuthStore) 
     .await;
     assert_eq!(status, StatusCode::OK, "{answer}");
 
+    // Only what the source really provides is offered: no games, characters or maps here.
+    let find = |kind: &str| {
+        templates
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["kind"] == kind)
+            .unwrap()
+            .clone()
+    };
+    let most_picked = find("most_picked");
+    assert_eq!(most_picked["available"], false, "{templates}");
+    assert!(most_picked["reason"].as_str().unwrap().contains("parties"));
+    assert_eq!(find("yes_no")["available"], false, "{templates}");
+    assert_eq!(find("ranking")["available"], true, "{templates}");
+    assert_eq!(find("ranking")["max_size"], 2);
+    let total = find("total");
+    let totals: Vec<&str> = total["param_options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(totals, ["matches"], "{templates}");
+    let (status, rejected) = post(
+        app,
+        &format!("{pickem}/questions"),
+        &s.admin,
+        json!({ "kind": "total", "locks_at": "2099-01-01T00:00:00Z",
+                "params": { "metric": "games" } }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{rejected}");
+    let mut extra = Vec::new();
+    for body in [
+        json!({ "kind": "ranking", "locks_at": "2099-01-01T00:00:00Z", "params": { "size": 2 } }),
+        json!({ "kind": "total", "locks_at": "2099-01-01T00:00:00Z",
+               "params": { "metric": "matches" } }),
+    ] {
+        let (status, created) = post(app, &format!("{pickem}/questions"), &s.admin, body).await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+        extra.push(created["id"].as_str().unwrap().to_string());
+    }
+    let bob = participants
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["display_name"] == "Bob")
+        .unwrap()["id"]
+        .clone();
+    for (question, who, body) in [
+        (
+            &extra[0],
+            &s.player,
+            json!({ "participant_ids": [alice, bob] }),
+        ),
+        (
+            &extra[0],
+            &s.admin,
+            json!({ "participant_ids": [bob, alice] }),
+        ),
+        (&extra[1], &s.player, json!({ "count": 1 })),
+        (&extra[1], &s.admin, json!({ "count": 5 })),
+    ] {
+        let (status, saved) = send(
+            app,
+            TestRequest::put(),
+            &format!("{pickem}/questions/{question}/answer"),
+            who,
+            Some(body),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+    }
+
     // Alice gagne chez la source ; la synchronisation puis la résolution donnent les points.
     s.source.finished.store(true, Ordering::SeqCst);
     let (status, _) = post(
@@ -1149,8 +1224,29 @@ async fn check_predictions(app: &app_type!(), s: &Setup, store: &dyn AuthStore) 
         &s.player,
     )
     .await;
-    assert_eq!(board[0]["points"], 40.0, "{board}");
-    assert_eq!(board[0]["correct"], 2, "{board}");
+    // Match (10) + winner (30) + final ranking (25) + one match played (20).
+    assert_eq!(board[0]["points"], 85.0, "{board}");
+    assert_eq!(board[0]["correct"], 4, "{board}");
+    let (_, view) = get(app, &pickem, &s.player).await;
+    let ranking = view
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["id"] == extra[0].as_str())
+        .unwrap();
+    assert_eq!(ranking["status"], "resolved", "{view}");
+    assert_eq!(
+        ranking["correct_answer"],
+        json!({ "participant_ids": [alice, bob] })
+    );
+    let (_, admin_view) = get(app, &pickem, &s.admin).await;
+    assert!(
+        admin_view
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|q| { q["id"] == extra[1].as_str() && q["my_answer"]["outcome"] == "incorrect" })
+    );
     tournament
 }
 
