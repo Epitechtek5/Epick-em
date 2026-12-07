@@ -1,6 +1,7 @@
 # Production : jamais de données de démonstration ni de réinitialisation.
 environment: production
 publicUrl: https://epickem.eu
+mailFrom: "Epick'em <no-reply@epickem.eu>"
 ingress:
   host: epickem.eu
 secrets:

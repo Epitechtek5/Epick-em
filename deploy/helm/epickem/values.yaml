@@ -15,6 +15,8 @@ image:
 
 # Origine publique du site (liens des e-mails) ; l'ingress sert ce même hôte.
 publicUrl: https://epickem.example.org
+# Expéditeur des e-mails (Resend) : une adresse du domaine vérifié de la clé RESEND_API_KEY.
+mailFrom: "Epick'em <no-reply@epickem.example.org>"
 
 ingress:
   enabled: true
