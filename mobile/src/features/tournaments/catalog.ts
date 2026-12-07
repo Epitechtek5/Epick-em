@@ -74,6 +74,7 @@ export function filterTournaments(
 export async function listAllTournamentParticipants(
   token: string,
   tournamentId: string,
+  includeMembership = false,
 ) {
   const participants: Awaited<ReturnType<typeof listParticipants>> = [];
   for (let offset = 0; ; offset += SCAN_PAGE_SIZE) {
@@ -82,6 +83,7 @@ export async function listAllTournamentParticipants(
       tournamentId,
       SCAN_PAGE_SIZE,
       offset,
+      includeMembership,
     );
     participants.push(...page);
     if (page.length < SCAN_PAGE_SIZE) return participants;
@@ -134,6 +136,7 @@ export async function loadFilteredTournamentCatalog(
     offset += SCAN_PAGE_SIZE
   ) {
     const page = await listTournaments(token, {
+      ...(filters.registeredUserId ? { mine: true } : {}),
       game_id: filters.gameId,
       status: filters.status,
       limit: SCAN_PAGE_SIZE,
@@ -148,6 +151,7 @@ export async function loadFilteredTournamentCatalog(
 
   if (!reachedEnd) {
     const next = await listTournaments(token, {
+      ...(filters.registeredUserId ? { mine: true } : {}),
       game_id: filters.gameId,
       status: filters.status,
       limit: 1,
@@ -159,7 +163,11 @@ export async function loadFilteredTournamentCatalog(
   const registeredIds = new Set<string>();
   if (filters.registeredUserId) {
     for (const tournament of tournaments) {
-      if (await isUserRegistered(token, tournament, filters.registeredUserId)) {
+      // Servers predating the catalog projection return the unfiltered page.
+      if (
+        tournament.viewer_registered ??
+        (await isUserRegistered(token, tournament, filters.registeredUserId))
+      ) {
         registeredIds.add(tournament.id);
       }
     }

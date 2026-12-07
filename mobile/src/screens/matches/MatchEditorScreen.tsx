@@ -21,7 +21,7 @@ export default function MatchEditorScreen() {
   const { t } = useTranslation();
   const { token } = useAuth();
   const state = useMatchContext();
-  const { canReferee } = useTournamentAccess(state.tournamentId);
+  const { canReferee } = useTournamentAccess(state.tournamentId, true);
 
   if (!state.data) return <MatchState {...state} />;
 

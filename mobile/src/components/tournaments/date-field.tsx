@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Platform, View } from 'react-native';
 import DateTimePicker, {
   DateTimePickerAndroid,
@@ -15,11 +15,15 @@ export function TournamentDateField({
   value,
   onChange,
   optional = false,
+  mode = 'datetime',
+  renderTrigger,
 }: {
   label: string;
   value: string | null;
   onChange: (value: string | null) => void;
   optional?: boolean;
+  mode?: 'date' | 'datetime';
+  renderTrigger?: (open: () => void) => ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
@@ -35,6 +39,10 @@ export function TournamentDateField({
         mode: 'date',
         onValueChange: (_event, date) => {
           if (!date) return;
+          if (mode === 'date') {
+            onChange(date.toISOString());
+            return;
+          }
           const next = new Date(date);
           next.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
           DateTimePickerAndroid.open({
@@ -55,14 +63,20 @@ export function TournamentDateField({
 
   return (
     <View className="gap-2">
-      <Text className="font-medium">{label}</Text>
-      <Button variant="outline" accessibilityLabel={label} onPress={show}>
-        <Text>
-          {value
-            ? formatTournamentDate(value, i18n.language)
-            : t('tournaments.chooseDate')}
-        </Text>
-      </Button>
+      {renderTrigger ? (
+        renderTrigger(show)
+      ) : (
+        <>
+          <Text className="font-medium">{label}</Text>
+          <Button variant="outline" accessibilityLabel={label} onPress={show}>
+            <Text>
+              {value
+                ? formatTournamentDate(value, i18n.language)
+                : t('tournaments.chooseDate')}
+            </Text>
+          </Button>
+        </>
+      )}
       {optional && value ? (
         <Button size="sm" variant="ghost" onPress={() => onChange(null)}>
           <Text>{t('tournaments.clearDate')}</Text>
@@ -83,7 +97,7 @@ export function TournamentDateField({
               <Text className="text-lg font-semibold">{label}</Text>
               <DateTimePicker
                 value={draft}
-                mode="datetime"
+                mode={mode}
                 display="spinner"
                 themeVariant={colorScheme === 'dark' ? 'dark' : 'light'}
                 onValueChange={(_event, date) => {

@@ -34,6 +34,13 @@ export interface MatchInput extends MatchFields {
 }
 export type MatchChanges = Partial<Omit<MatchInput, 'group_id'>>;
 export interface Match extends MatchFields {
+  context?: {
+    tournament_name?: string;
+    step: import('@/features/steps/types').TournamentStep;
+    names: Record<string, string>;
+    numbers: Record<string, number>;
+    group_index: number | null;
+  };
   games?: MatchGame[];
   number?: number | null;
   next_slot?: number | null;

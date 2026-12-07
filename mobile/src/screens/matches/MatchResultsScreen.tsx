@@ -36,7 +36,7 @@ export default function MatchResultsScreen() {
   const { t } = useTranslation();
   const { token } = useAuth();
   const state = useMatchContext();
-  const { canReferee } = useTournamentAccess(state.tournamentId);
+  const { canReferee } = useTournamentAccess(state.tournamentId, true);
   const { data } = state;
   const match = data?.match;
   if (!data || !match) return <MatchState {...state} />;

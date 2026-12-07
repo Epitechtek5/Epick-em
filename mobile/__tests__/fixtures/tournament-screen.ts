@@ -40,6 +40,17 @@ export async function setupTournamentScreen() {
     .mocked(useAuth)
     .mockReturnValue({ ...session, user: { ...session.user, role: 'admin' } });
   jest.mocked(api.getTournament).mockResolvedValue(tournament);
+  jest.mocked(api.getTournamentAccess).mockImplementation(async () => {
+    const admin = useAuth().user?.role === 'admin';
+    return {
+      role: null,
+      global_admin: admin,
+      can_manage: admin,
+      can_referee: admin,
+      can_assign_roles: admin,
+      can_duplicate: admin,
+    };
+  });
   jest
     .mocked(api.listTournamentRoles)
     .mockResolvedValue({ owner_id: id, roles: [] });

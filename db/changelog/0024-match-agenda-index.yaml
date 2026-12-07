@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0024-match-agenda-index
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              CREATE INDEX match_agenda_time_idx
+                ON match (COALESCE(scheduled_at, started_at, 'infinity'::timestamptz), id)
+                WHERE NOT archived;
+      rollback:
+        - dropIndex:
+            indexName: match_agenda_time_idx
+            tableName: match

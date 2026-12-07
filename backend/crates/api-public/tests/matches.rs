@@ -302,6 +302,13 @@ async fn results_give_points_and_the_last_match_closes_the_step() {
     assert_eq!(status, StatusCode::CREATED, "{created}");
     let mid = id(&created);
     let one = format!("{base}/{mid}");
+    let (status, page) = get(&app, &format!("{one}?include_context=true"), &s.players[0]).await;
+    assert_eq!(status, StatusCode::OK);
+    let context = &page["context"];
+    assert_eq!(context["step"]["id"], step);
+    assert_eq!(context["group_index"], 1);
+    assert_eq!(context["numbers"][&mid], 1);
+    assert_eq!(context["names"].as_object().unwrap().len(), ids.len());
     assert_eq!(created["status"], "scheduled");
     assert_eq!(created["group_id"], group);
     assert_eq!(created["participants"].as_array().unwrap().len(), 4);

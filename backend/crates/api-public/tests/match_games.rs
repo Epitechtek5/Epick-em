@@ -595,6 +595,36 @@ async fn only_numeric_stats_enter_a_scoring_rule() {
 }
 
 #[actix_web::test]
+async fn prediction_history_uses_the_same_stage_number_as_the_match_screen() {
+    let (app, s) = setup().await;
+    let series = series(&app, &s, "pool").await;
+    for _ in 0..2 {
+        let id = new_match(&app, &s, &series, 1).await;
+        let path = format!("/tournaments/{}/matches/{id}/prediction", series.tid);
+        let (status, _) = put(&app, &path, &s.admin, json!({"winner_id":series.ids[0]})).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    let (_, history) = get(&app, "/predictions?include_context=true", &s.admin).await;
+    let mut numbers = Vec::new();
+    for row in history.as_array().unwrap() {
+        let id = row["match_id"].as_str().unwrap();
+        let (_, detail) = get(
+            &app,
+            &format!("{}/{id}?include_context=true", series.matches()),
+            &s.admin,
+        )
+        .await;
+        assert_eq!(
+            row["context"]["match_number"],
+            detail["context"]["numbers"][id]
+        );
+        numbers.push(row["context"]["match_number"].as_i64().unwrap());
+    }
+    numbers.sort_unstable();
+    assert_eq!(numbers, [1, 2]);
+}
+
+#[actix_web::test]
 async fn exact_score_predictions_are_optional_locked_and_resolved() {
     let (app, s) = setup().await;
     let series = series(&app, &s, "pool").await;

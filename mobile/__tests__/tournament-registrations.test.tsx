@@ -25,6 +25,9 @@ import TournamentParticipantsScreen from '../src/screens/tournaments/TournamentP
 import TournamentDetailsScreen from '../src/screens/tournaments/TournamentDetailsScreen';
 import { id, session, tournament } from './fixtures/tournament';
 
+jest.mock('@/components/matches/MatchBracket', () => ({
+  MatchBracket: () => null,
+}));
 jest.mock('../src/features/teams/api');
 
 const team = {
@@ -251,7 +254,6 @@ it('links the owner to tournament sections and requires confirmation for lifecyc
     ['tournaments.manageParticipants', 'participants'],
     ['teams.tournamentTeams', 'teams'],
     ['tournaments.management.title', 'management'],
-    ['tournaments.ranking', 'ranking'],
     ['predictions.pickem', 'pickem'],
     ['predictions.leaderboard', 'leaderboard'],
   ]) {
@@ -261,6 +263,13 @@ it('links the owner to tournament sections and requires confirmation for lifecyc
       params: { tournamentId: id },
     });
   }
+  jest.mocked(api.getPlayerRanking).mockResolvedValue([]);
+  jest.mocked(api.getTeamRanking).mockResolvedValue([]);
+  await press(i18n.t('navigation.ranking'));
+  expect(
+    await screen.findByText(i18n.t('tournaments.individualRanking')),
+  ).toBeOnTheScreen();
+  await press(i18n.t('navigation.overview'));
   await press(i18n.t('invitations.inviteParticipants'));
   expect(router.push).toHaveBeenLastCalledWith({
     pathname: '/(authenticated)/invitations/create',
@@ -306,16 +315,21 @@ it.each([
   'grants the proper tournament permissions for %s',
   async (role, canManage, canReferee) => {
     jest.mocked(useAuth).mockReturnValue(session);
-    jest.mocked(api.listTournamentRoles).mockResolvedValue({
-      owner_id: role === 'owner' ? id : 'owner',
-      roles:
-        role === 'admin' || role === 'referee'
-          ? [{ user_id: id, role, granted_at: '', granted_by: null }]
-          : [],
+    jest.mocked(api.getTournamentAccess).mockResolvedValue({
+      role: role === 'visitor' ? null : role,
+      global_admin: false,
+      can_manage: canManage,
+      can_referee: canReferee,
+      can_assign_roles: role === 'owner',
+      can_duplicate: false,
     });
     const { result } = await renderHook(() => useTournamentAccess(id));
     await waitFor(() =>
-      expect(api.listTournamentRoles).toHaveBeenCalledWith(session.token, id),
+      expect(api.getTournamentAccess).toHaveBeenCalledWith(
+        session.token,
+        id,
+        false,
+      ),
     );
     expect(result.current).toEqual({
       role: role === 'visitor' ? null : role,
@@ -357,4 +371,29 @@ it('pages through a solo roster after retrying an outage even when optional team
   expect(await screen.findByText('Entrant 21')).toBeOnTheScreen();
   await press(i18n.t('users.previous'));
   expect(await screen.findByText('Entrant 1')).toBeOnTheScreen();
+});
+
+it('reads the viewer team role from the overview page without fetching rosters', async () => {
+  jest.mocked(useAuth).mockReturnValue(session);
+  jest.mocked(api.getTournamentAccess).mockResolvedValue({
+    role: null,
+    global_admin: false,
+    can_manage: false,
+    can_referee: false,
+    can_assign_roles: false,
+    can_duplicate: false,
+  });
+  jest.mocked(api.listParticipants).mockResolvedValue([
+    {
+      ...participant,
+      user_id: null,
+      tournament_team_id: team.id,
+      viewer_team_role: 'member',
+    },
+  ]);
+  await render(<TournamentDetailsScreen />);
+  expect(await screen.findByText('View my registration')).toBeOnTheScreen();
+  expect(screen.queryByText('Withdraw')).toBeNull();
+  expect(teams.getTournamentTeam).not.toHaveBeenCalled();
+  expect(teams.listTournamentTeamMembers).not.toHaveBeenCalled();
 });

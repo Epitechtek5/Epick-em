@@ -368,3 +368,82 @@ it('displays the revision history and refreshes stale reports after a conflict',
   expect(screen.getByText('Score typo')).toBeOnTheScreen();
   expect(screen.getByText(new RegExp('Alice · 1 · 2'))).toBeOnTheScreen();
 });
+
+it.each([
+  ['submit', 'ongoing', true, false, true],
+  ['adjudicate', 'finished', false, true, true],
+  ['adjudicate', 'ongoing', false, false, false],
+  ['submit', 'finished', true, false, false],
+] as const)(
+  'opens the %s editor from a match action only when the current viewer may use it',
+  async (section, status, participant, manage, allowed) => {
+    setMatch(status);
+    view.participant_id = participant ? bob : null;
+    view.can_manage = manage;
+    await render(<MatchWorkflowScreen section={section} />);
+    await screen.findByText(t('independent'));
+    if (allowed)
+      expect(
+        await screen.findByLabelText('Alice · Placement'),
+      ).toBeOnTheScreen();
+    else expect(screen.queryByLabelText('Alice · Placement')).toBeNull();
+  },
+);
+
+it.each(['submit', 'adjudicate'] as const)(
+  'records the authorized %s from the match workflow',
+  async (kind) => {
+    view.can_manage = kind === 'adjudicate';
+    view.participant_id = kind === 'submit' ? bob : null;
+    view.workflow.submissions = [];
+    view.workflow.disputes =
+      kind === 'adjudicate'
+        ? [
+            {
+              id: 'claim',
+              submission_id: null,
+              actor_id: bob,
+              reason: 'Missing report',
+              evidence: [],
+              created_at: '',
+              decision: null,
+            },
+          ]
+        : [];
+    await open();
+    if (kind === 'adjudicate') await press('disputes');
+    await press(kind);
+    if (kind === 'adjudicate') {
+      const submit = screen.getAllByRole('button', { name: t(kind) }).at(-1)!;
+      expect(submit).toBeDisabled();
+      await fill('reason', 'Verified scores');
+    } else {
+      expect(screen.queryByLabelText(t('reason'))).toBeNull();
+    }
+    await fireEvent.changeText(
+      await screen.findByLabelText('Alice · Placement'),
+      '1',
+    );
+    await fireEvent.changeText(screen.getByLabelText('Bob · Placement'), '2');
+    await fireEvent.press(
+      screen.getAllByRole('button', { name: t(kind) }).at(-1)!,
+    );
+    await waitFor(() => expect(posts('workflow')).toHaveLength(1));
+    const result = posts('workflow')[0];
+    expect(result.action).toEqual({
+      kind,
+      ...(kind === 'adjudicate' ? { reason: 'Verified scores' } : {}),
+      report: {
+        games: [
+          {
+            attributes: {},
+            results: [
+              { participant_id: alice, rank: 1, stats: {} },
+              { participant_id: bob, rank: 2, stats: {} },
+            ],
+          },
+        ],
+      },
+    });
+  },
+);

@@ -48,7 +48,7 @@ export default function StepEditorScreen() {
     tournamentId: string;
     stepId?: string;
   }>();
-  const { canManage } = useTournamentAccess(tournamentId);
+  const { canManage } = useTournamentAccess(tournamentId, true);
   const insets = useSafeAreaInsets();
   const [values, setValues] = useState<StepInput | null>(null);
   const [criterion, setCriterion] = useState('');

@@ -85,6 +85,8 @@ impl Pagination {
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 struct TeamsQuery {
+    /// Only teams owned by or containing the authenticated account.
+    mine: Option<bool>,
     /// Ne renvoie que les équipes de ce jeu.
     game_id: Option<Uuid>,
     limit: Option<i64>,
@@ -119,6 +121,7 @@ pub(crate) struct UpdateMemberRequest {
 async fn list_teams(
     state: web::Data<AppState>,
     query: web::Query<TeamsQuery>,
+    claims: web::ReqData<Claims>,
 ) -> Result<HttpResponse, ApiError> {
     let (limit, offset) = Pagination {
         limit: query.limit,
@@ -127,7 +130,12 @@ async fn list_teams(
     .bounds();
     let teams = state
         .store
-        .list_teams(query.game_id, limit, offset)
+        .list_teams_for_member(
+            query.mine.unwrap_or(false).then_some(claims.sub),
+            query.game_id,
+            limit,
+            offset,
+        )
         .await
         .map_err(ApiError::internal)?;
     Ok(HttpResponse::Ok().json(teams))

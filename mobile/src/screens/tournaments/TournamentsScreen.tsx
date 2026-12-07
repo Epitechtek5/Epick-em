@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import GameController03Icon from '@hugeicons/core-free-icons/GameController03Icon';
+import TeamWorkIcon from '@hugeicons/core-free-icons/TeamWorkIcon';
+import { SegmentBar } from '@/components/ui/navigation';
 import { router } from 'expo-router';
 import Add01Icon from '@hugeicons/core-free-icons/Add01Icon';
 import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
@@ -16,11 +27,8 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useAuth } from '@/features/auth/session';
-import { getGame } from '@/features/games/api';
 import { useGameResource } from '@/features/games/use-game-resource';
 import type { Game } from '@/features/games/types';
-import { externalApi } from '@/features/tournaments/external';
-import { ApiError } from '@/lib/api';
 import { listTournaments } from '@/features/tournaments/api';
 import {
   hasAdvancedTournamentFilters,
@@ -41,6 +49,7 @@ const EMPTY_FILTERS: TournamentFilters = { name: '' };
 export default function TournamentsScreen() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const [game, setGame] = useState<Game | null>(null);
   const [filters, setFilters] = useState<TournamentFilters>(EMPTY_FILTERS);
   const [search, setSearch] = useState('');
@@ -48,12 +57,13 @@ export default function TournamentsScreen() {
   const [page, setPage] = useState(0);
 
   useEffect(() => {
+    if (filters.name === search) return;
     const timeout = setTimeout(() => {
       setFilters((current) => ({ ...current, name: search }));
       setPage(0);
     }, 300);
     return () => clearTimeout(timeout);
-  }, [search]);
+  }, [filters.name, search]);
 
   const advanced = hasAdvancedTournamentFilters(filters);
   const load = useCallback(
@@ -72,40 +82,10 @@ export default function TournamentsScreen() {
       const visible = advanced
         ? result.tournaments.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
         : result.tournaments;
-      const gameIds = [...new Set(visible.map((item) => item.game_id))];
-      const games = await Promise.all(
-        gameIds.map(async (id) => {
-          try {
-            return await getGame(token, id);
-          } catch {
-            return null;
-          }
-        }),
-      );
-      const sources = await Promise.all(
-        visible.map(async (item) => {
-          try {
-            return [
-              item.id,
-              await externalApi(token).source(item.id, false),
-            ] as const;
-          } catch (error) {
-            if (error instanceof ApiError && [401, 403].includes(error.status))
-              throw error;
-            return [item.id, null] as const;
-          }
-        }),
-      );
       return {
-        sources: Object.fromEntries(sources),
         tournaments: visible,
         total: advanced ? result.tournaments.length : undefined,
         complete: result.complete,
-        names: Object.fromEntries(
-          games
-            .filter((item): item is Game => item !== null)
-            .map((item) => [item.id, item.name]),
-        ),
       };
     },
     [advanced, filters, page],
@@ -113,6 +93,7 @@ export default function TournamentsScreen() {
   const { data, loading, refreshing, error, reload } = useGameResource(
     load,
     tournamentErrorKey,
+    '/tournaments',
   );
   const tournaments = data?.tournaments ?? [];
 
@@ -135,20 +116,34 @@ export default function TournamentsScreen() {
   return (
     <View className="flex-1 bg-background px-5 pt-4">
       <View className="mb-3 gap-3">
+        <SegmentBar
+          selected={filters.registeredUserId ? 'mine' : 'all'}
+          options={[
+            { key: 'all', label: t('navigation.allTournaments') },
+            { key: 'mine', label: t('navigation.yourTournaments') },
+          ]}
+          onSelect={(value) =>
+            updateFilters({
+              registeredUserId: value === 'mine' ? user?.id : undefined,
+            })
+          }
+        />
         <View className="flex-row flex-wrap gap-2">
           <Button
             size="sm"
-            variant="outline"
-            onPress={() => router.push('/(authenticated)/predictions')}
+            variant="secondary"
+            onPress={() => router.push('/(authenticated)/(tabs)/games')}
           >
-            <Text>{t('predictions.history')}</Text>
+            <Icon icon={GameController03Icon} tone="primary" />
+            <Text>{t('games.title')}</Text>
           </Button>
           <Button
             size="sm"
-            variant="outline"
-            onPress={() => router.push('/(authenticated)/leaderboard')}
+            variant="secondary"
+            onPress={() => router.push('/(authenticated)/(tabs)/teams')}
           >
-            <Text>{t('predictions.globalLeaderboard')}</Text>
+            <Icon icon={TeamWorkIcon} tone="primary" />
+            <Text>{t('teams.title')}</Text>
           </Button>
         </View>
         <View className="flex-row items-center gap-2">
@@ -175,75 +170,79 @@ export default function TournamentsScreen() {
         </View>
 
         {filtersOpen ? (
-          <Card>
-            <CardContent className="gap-4 pt-5">
-              <GameFilterSelect
-                selectedGame={game}
-                onSelect={(selected) => {
-                  setGame(selected);
-                  updateFilters({ gameId: selected?.id });
-                }}
-                label={t('tournaments.filterGame')}
-              />
-              <FilterChoice
-                label={t('tournaments.fields.status')}
-                values={[
-                  'draft',
-                  'registration',
-                  'ongoing',
-                  'finished',
-                  'cancelled',
-                ]}
-                selected={filters.status}
-                labelFor={(value) => t(`tournaments.status.${value}`)}
-                onSelect={(status) => updateFilters({ status })}
-              />
-              <FilterChoice
-                label={t('tournaments.fields.participantType')}
-                values={['solo', 'team']}
-                selected={filters.participantType}
-                labelFor={(value) => t(`tournaments.participantType.${value}`)}
-                onSelect={(participantType) =>
-                  updateFilters({ participantType })
-                }
-              />
-              <DateRange
-                label={t('tournaments.filters.startRange')}
-                after={filters.startsAfter}
-                before={filters.startsBefore}
-                onChange={(startsAfter, startsBefore) =>
-                  updateFilters({ startsAfter, startsBefore })
-                }
-              />
-              <DateRange
-                label={t('tournaments.filters.closeRange')}
-                after={filters.registrationClosesAfter}
-                before={filters.registrationClosesBefore}
-                onChange={(registrationClosesAfter, registrationClosesBefore) =>
-                  updateFilters({
-                    registrationClosesAfter,
-                    registrationClosesBefore,
-                  })
-                }
-              />
-              <Button
-                variant={filters.registeredUserId ? 'default' : 'outline'}
-                disabled={!user}
-                onPress={() =>
-                  updateFilters({
-                    registeredUserId: filters.registeredUserId
-                      ? undefined
-                      : user?.id,
-                  })
-                }
+          <Modal transparent onRequestClose={() => setFiltersOpen(false)}>
+            <View className="flex-1 justify-end bg-black/50">
+              <View
+                accessibilityViewIsModal
+                className="max-h-[85%] gap-3 rounded-t-3xl bg-card px-5 pt-4"
+                style={{ paddingBottom: insets.bottom + 12 }}
               >
-                <Text>{t('tournaments.filters.mine')}</Text>
-              </Button>
-              <Button variant="ghost" onPress={resetFilters}>
-                <Text>{t('tournaments.filters.reset')}</Text>
-              </Button>
-            </CardContent>
-          </Card>
+                <Text variant="h4">{t('tournaments.filters.toggle')}</Text>
+                <ScrollView contentContainerClassName="gap-4">
+                  <GameFilterSelect
+                    selectedGame={game}
+                    onSelect={(selected) => {
+                      setGame(selected);
+                      updateFilters({ gameId: selected?.id });
+                    }}
+                    label={t('tournaments.filterGame')}
+                  />
+                  <FilterChoice
+                    label={t('tournaments.fields.status')}
+                    values={[
+                      'draft',
+                      'registration',
+                      'ongoing',
+                      'finished',
+                      'cancelled',
+                    ]}
+                    selected={filters.status}
+                    labelFor={(value) => t(`tournaments.status.${value}`)}
+                    onSelect={(status) => updateFilters({ status })}
+                  />
+                  <FilterChoice
+                    label={t('tournaments.fields.participantType')}
+                    values={['solo', 'team']}
+                    selected={filters.participantType}
+                    labelFor={(value) =>
+                      t(`tournaments.participantType.${value}`)
+                    }
+                    onSelect={(participantType) =>
+                      updateFilters({ participantType })
+                    }
+                  />
+                  <DateRange
+                    label={t('tournaments.filters.startRange')}
+                    after={filters.startsAfter}
+                    before={filters.startsBefore}
+                    onChange={(startsAfter, startsBefore) =>
+                      updateFilters({ startsAfter, startsBefore })
+                    }
+                  />
+                  <DateRange
+                    label={t('tournaments.filters.closeRange')}
+                    after={filters.registrationClosesAfter}
+                    before={filters.registrationClosesBefore}
+                    onChange={(
+                      registrationClosesAfter,
+                      registrationClosesBefore,
+                    ) =>
+                      updateFilters({
+                        registrationClosesAfter,
+                        registrationClosesBefore,
+                      })
+                    }
+                  />
+                  <Button variant="ghost" onPress={resetFilters}>
+                    <Text>{t('tournaments.filters.reset')}</Text>
+                  </Button>
+                </ScrollView>
+                <Button onPress={() => setFiltersOpen(false)}>
+                  <Text>{t('common.confirm')}</Text>
+                </Button>
+              </View>
+            </View>
+          </Modal>
         ) : null}
 
         {user?.role === 'admin' ? (
@@ -316,59 +315,61 @@ export default function TournamentsScreen() {
           />
         }
         renderItem={({ item }) => (
-          <Card>
-            <CardContent className="gap-3 pt-5">
-              <View className="flex-row items-start justify-between gap-3">
-                <View className="flex-1 gap-1">
-                  <Text className="text-lg font-semibold">{item.name}</Text>
-                  {data?.sources?.[item.id] ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('tournaments.open', { name: item.name })}
+            onPress={() =>
+              router.push({
+                pathname: '/(authenticated)/tournaments/[tournamentId]',
+                params: { tournamentId: item.id },
+              })
+            }
+            className="active:opacity-80"
+          >
+            <Card>
+              <CardContent className="gap-3 pt-5">
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-1 gap-1">
+                    <Text className="text-lg font-semibold">{item.name}</Text>
+                    {item.source_provider ? (
+                      <Text variant="muted">
+                        {item.source_provider} · {t('external.readOnlyShort')}
+                      </Text>
+                    ) : null}
                     <Text variant="muted">
-                      {data.sources[item.id]?.provider_name} ·{' '}
-                      {t('external.readOnlyShort')}
+                      {item.game_name ?? item.game_id}
                     </Text>
-                  ) : null}
-                  <Text variant="muted">
-                    {data?.names[item.game_id] ?? item.game_id}
+                  </View>
+                  <StatusBadge
+                    status={item.status}
+                    label={t(`tournaments.status.${item.status}`)}
+                  />
+                </View>
+                <View className="flex-row items-center gap-2">
+                  <Icon
+                    icon={Calendar03Icon}
+                    tone="muted-foreground"
+                    size={18}
+                  />
+                  <Text className="flex-1" variant="muted">
+                    {item.source_provider
+                      ? t('external.readOnlyShort')
+                      : formatTournamentDate(item.start_date, i18n.language)}
                   </Text>
                 </View>
-                <StatusBadge
-                  status={item.status}
-                  label={t(`tournaments.status.${item.status}`)}
-                />
-              </View>
-              <View className="flex-row items-center gap-2">
-                <Icon icon={Calendar03Icon} tone="muted-foreground" size={18} />
-                <Text className="flex-1" variant="muted">
-                  {data?.sources?.[item.id]
-                    ? t('external.readOnlyShort')
-                    : formatTournamentDate(item.start_date, i18n.language)}
-                </Text>
-              </View>
-              <View className="flex-row items-center justify-between gap-3">
-                <Text variant="muted">
-                  {data?.sources?.[item.id]
-                    ? data.sources[item.id]?.provider_name
-                    : t(`tournaments.participantType.${item.participant_type}`)}
-                </Text>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  accessibilityLabel={t('tournaments.open', {
-                    name: item.name,
-                  })}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(authenticated)/tournaments/[tournamentId]',
-                      params: { tournamentId: item.id },
-                    })
-                  }
-                >
-                  <Text>{t('tournaments.details')}</Text>
-                  <Icon icon={ArrowRight01Icon} size={16} />
-                </Button>
-              </View>
-            </CardContent>
-          </Card>
+                <View className="flex-row items-center justify-between gap-3">
+                  <Text variant="muted">
+                    {item.source_provider
+                      ? item.source_provider
+                      : t(
+                          `tournaments.participantType.${item.participant_type}`,
+                        )}
+                  </Text>
+                  <Icon icon={ArrowRight01Icon} tone="primary" size={20} />
+                </View>
+              </CardContent>
+            </Card>
+          </Pressable>
         )}
       />
       <View className="flex-row items-center justify-between gap-2 border-t border-border py-4">

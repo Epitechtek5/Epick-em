@@ -26,6 +26,7 @@ import {
 } from '@/features/tournaments/api';
 import { tournamentErrorKey } from '@/features/tournaments/errors';
 import { formatTournamentDate } from '@/features/tournaments/presentation';
+import { invalidatePublicTournaments } from '@/lib/api';
 import { useTranslation } from '@/i18n';
 
 export function PublicTournamentsScreen() {
@@ -305,40 +306,45 @@ export function PublicTournamentDetailsScreen() {
 }
 
 function usePublicResource<T>(load: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      setData(await load());
-    } catch (caught) {
-      setData(null);
-      setError(tournamentErrorKey(caught));
-    } finally {
-      setLoading(false);
-    }
-  }, [load]);
+  const [revision, setRevision] = useState(0);
+  const [snapshot, setSnapshot] = useState<{
+    load: typeof load;
+    revision: number;
+    data: T | null;
+    error: string;
+  } | null>(null);
+  const current =
+    snapshot?.load === load && snapshot.revision === revision ? snapshot : null;
+  const reload = () => {
+    invalidatePublicTournaments();
+    setRevision((value) => value + 1);
+  };
   useEffect(() => {
     let active = true;
-    void load()
-      .then(
-        (result) => {
-          if (active) setData(result);
-        },
-        (caught) => {
-          if (active) setError(tournamentErrorKey(caught));
-        },
-      )
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    void load().then(
+      (data) => {
+        if (active) setSnapshot({ load, revision, data, error: '' });
+      },
+      (caught) => {
+        if (active)
+          setSnapshot({
+            load,
+            revision,
+            data: null,
+            error: tournamentErrorKey(caught),
+          });
+      },
+    );
     return () => {
       active = false;
     };
-  }, [load]);
-  return { data, loading, error, reload };
+  }, [load, revision]);
+  return {
+    data: current?.data ?? null,
+    loading: current === null,
+    error: current?.error ?? '',
+    reload,
+  };
 }
 
 function Section({

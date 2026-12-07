@@ -5,11 +5,16 @@ import { listAllTournamentParticipants } from '@/features/tournaments/catalog';
 import { getUser } from '@/features/users/api';
 import { getTournamentTeam } from '@/features/teams/api';
 import { useGameResource } from '@/features/games/use-game-resource';
-import { ApiError } from '@/lib/api';
+import { ApiError, peekSessionQuery } from '@/lib/api';
 import { detailed } from './validation';
 import { listGameStats } from '@/features/stats/api';
-import { matchApi } from './api';
-import type { MatchStatus } from './types';
+import { cachedMatchDetail, matchApi } from './api';
+import type { User } from '@/features/auth/types';
+import type { Stat } from '@/features/stats/types';
+import { useLiveUpdates } from '@/features/predictions/live';
+import type { Match, MatchStatus } from './types';
+
+const matchEvents = ['tournament.updated', 'tournament.deleted'];
 
 export function matchError(error: unknown) {
   if (!(error instanceof ApiError)) return 'errors.network';
@@ -56,35 +61,117 @@ export async function loadIdentities(token: string, tournamentId: string) {
   );
   return { participants, names };
 }
-export function useMatchContext(group_id?: string, status?: MatchStatus) {
-  const { tournamentId, stepId, matchId } = useLocalSearchParams<{
+function matchSummary(selected: Match | null | undefined) {
+  const snapshot = selected?.context;
+  if (selected && snapshot) {
+    const groups =
+      selected.group_id && snapshot.group_index !== null
+        ? [
+            {
+              group_id: selected.group_id,
+              index: snapshot.group_index,
+              participants: [],
+            },
+          ]
+        : [];
+    return {
+      step: snapshot.step,
+      groups,
+      names: snapshot.names,
+      participants: [],
+      matches: [selected],
+      visible: [selected],
+      match: selected,
+    };
+  }
+}
+
+function matchPlayers(match: Match | null) {
+  return new Set(
+    [
+      ...(match?.participants ?? []),
+      ...(match?.games?.flatMap((game) => game.participants) ?? []),
+    ].flatMap((p) =>
+      detailed(p.stats) ? Object.keys(p.stats.players ?? {}) : [],
+    ),
+  );
+}
+
+function needsDefinitions(match: Match) {
+  return (
+    !match.context ||
+    match.participants.some((score) => Object.keys(score.stats).length > 0) ||
+    Boolean(
+      match.games?.some(
+        (game) =>
+          Object.keys(game.attributes).length ||
+          game.participants.some((score) => Object.keys(score.stats).length),
+      ),
+    )
+  );
+}
+
+async function loadCompetition(
+  token: string,
+  tournamentId: string,
+  stepId: string,
+  matchId: string | undefined,
+  group_id: string | undefined,
+  status: MatchStatus | undefined,
+  detail: boolean,
+) {
+  const api = matchApi(token, tournamentId, stepId);
+  const selected = detail && matchId ? await api.get(matchId, true) : null;
+  const summary = matchSummary(selected);
+  if (summary) return summary;
+  // Editors and the bracket need stage-wide data. This also supports an older API.
+  const [step, groups, identities, matches, filtered, match] =
+    await Promise.all([
+      getStep(token, tournamentId, stepId),
+      getStepRanking(token, tournamentId, stepId),
+      loadIdentities(token, tournamentId),
+      api.list(),
+      group_id || status ? api.list({ group_id, status }) : null,
+      selected ?? (matchId ? api.get(matchId) : null),
+    ]);
+  return {
+    step,
+    groups,
+    ...identities,
+    matches,
+    visible: filtered ?? matches,
+    match,
+  };
+}
+
+export function useMatchContext(
+  group_id?: string,
+  status?: MatchStatus,
+  scope?: { tournamentId: string; stepId: string },
+  mode?: 'detail',
+) {
+  const route = useLocalSearchParams<{
     tournamentId: string;
     stepId: string;
     matchId?: string;
   }>();
+  const { tournamentId, stepId } = scope ?? route;
+  const matchId = scope ? undefined : route.matchId;
   const load = useCallback(
     async (token: string) => {
-      const api = matchApi(token, tournamentId, stepId);
-      const [step, groups, identities, matches, filtered, match] =
-        await Promise.all([
-          getStep(token, tournamentId, stepId),
-          getStepRanking(token, tournamentId, stepId),
-          loadIdentities(token, tournamentId),
-          api.list(),
-          group_id || status ? api.list({ group_id, status }) : null,
-          matchId ? api.get(matchId) : null,
-        ]);
-      const playerIds = new Set(
-        [
-          ...(match?.participants ?? []),
-          ...(match?.games?.flatMap((game) => game.participants) ?? []),
-        ].flatMap((p) =>
-          detailed(p.stats) ? Object.keys(p.stats.players ?? {}) : [],
-        ),
+      const competition = await loadCompetition(
+        token,
+        tournamentId,
+        stepId,
+        matchId,
+        group_id,
+        status,
+        mode === 'detail',
       );
+      const { match } = competition;
       const playerNames: Record<string, string> = {};
       await Promise.all(
-        [...playerIds].map(async (id) => {
+        [...matchPlayers(match)].map(async (id) => {
           try {
             playerNames[id] = (await getUser(token, id)).username;
           } catch (error) {
@@ -92,27 +179,53 @@ export function useMatchContext(group_id?: string, status?: MatchStatus) {
           }
         }),
       );
-      const statDefinitions = match
-        ? await listGameStats(token, match.game_id).catch((error: unknown) => {
-            if (error instanceof ApiError && error.status === 401) throw error;
-            return [];
-          })
-        : [];
-      return {
-        statDefinitions,
-        playerNames,
-        step,
-        groups,
-        ...identities,
-        matches,
-        visible: filtered ?? matches,
-        match,
-      };
+      const statDefinitions =
+        match && needsDefinitions(match)
+          ? await listGameStats(token, match.game_id).catch(
+              (error: unknown) => {
+                if (error instanceof ApiError && error.status === 401)
+                  throw error;
+                return [];
+              },
+            )
+          : [];
+      return { ...competition, statDefinitions, playerNames };
     },
-    [tournamentId, stepId, matchId, group_id, status],
+    [tournamentId, stepId, matchId, group_id, status, mode],
+  );
+  function readFresh(token: string) {
+    if (mode !== 'detail' || !matchId) return undefined;
+    const match = cachedMatchDetail(token, tournamentId, stepId, matchId);
+    const summary = matchSummary(match);
+    if (!match || !summary) return undefined;
+    const statDefinitions = needsDefinitions(match)
+      ? peekSessionQuery<Stat[]>(
+          token,
+          `/games/${encodeURIComponent(match.game_id)}/stats`,
+        )
+      : [];
+    if (!statDefinitions) return undefined;
+    const playerNames: Record<string, string> = {};
+    for (const id of matchPlayers(match)) {
+      const player = peekSessionQuery<User>(
+        token,
+        `/user/${encodeURIComponent(id)}`,
+      );
+      if (!player) return undefined;
+      playerNames[id] = player.username;
+    }
+    return { ...summary, statDefinitions, playerNames };
+  }
+  const resource = useGameResource(load, matchError, undefined, readFresh);
+  const live = useLiveUpdates(
+    mode === 'detail' ? 'tournament:' + tournamentId : undefined,
+    matchEvents,
+    () => resource.reload(false, true),
+    matchId,
   );
   return {
-    ...useGameResource(load, matchError),
+    ...resource,
+    ...(live ? { live: true } : {}),
     tournamentId,
     stepId,
     matchId,

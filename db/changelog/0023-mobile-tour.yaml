@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0023-mobile-tour
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE users ADD COLUMN mobile_tour_v1 SMALLINT CHECK (mobile_tour_v1 BETWEEN 0 AND 5);
+              ALTER TABLE users ALTER COLUMN mobile_tour_v1 SET DEFAULT 0;
+      rollback:
+        - dropColumn:
+            tableName: users
+            columnName: mobile_tour_v1

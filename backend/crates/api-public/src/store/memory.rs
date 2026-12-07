@@ -31,6 +31,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
+mod agenda;
 mod security;
 
 #[derive(Clone)]
@@ -58,6 +59,7 @@ struct ResetToken {
 struct State {
     users: Vec<UserRecord>,
     settings: HashMap<Uuid, UserSettings>,
+    mobile_tour: HashMap<Uuid, i16>,
     /// Appareils push, du plus ancien au plus récent.
     push_tokens: Vec<PushToken>,
     notification_log: HashSet<(String, Uuid, Channel)>,
@@ -325,6 +327,14 @@ impl MemoryStore {
 
 #[async_trait]
 impl AuthStore for MemoryStore {
+    async fn agenda(
+        &self,
+        user: &UserRecord,
+        f: &super::AgendaFilter,
+    ) -> Result<Vec<super::AgendaMatch>, StoreError> {
+        Ok(self.agenda_page(user, f).await)
+    }
+
     fn imports(&self) -> &Imports {
         &self.imports
     }
@@ -650,6 +660,24 @@ impl AuthStore for MemoryStore {
         Ok(Some(profile))
     }
 
+    async fn mobile_tour(
+        &self,
+        user: Uuid,
+        advance: Option<i16>,
+    ) -> Result<Option<i16>, StoreError> {
+        let mut state = self.state();
+        if !state.users.iter().any(|entry| entry.id == user) {
+            return Ok(None);
+        }
+        let step = state.mobile_tour.entry(user).or_default();
+        if *step < 4
+            && let Some(next) = advance
+        {
+            *step = (*step).max(next);
+        }
+        Ok(Some(*step))
+    }
+
     async fn user_settings(&self, user_id: Uuid) -> Result<Option<UserSettings>, StoreError> {
         let state = self.state();
         if !state.users.iter().any(|user| user.id == user_id) {
@@ -796,6 +824,7 @@ impl AuthStore for MemoryStore {
         let before = state.users.len();
         state.users.retain(|user| user.id != id);
         state.settings.remove(&id);
+        state.mobile_tour.remove(&id);
         state.push_tokens.retain(|t| t.user_id != id);
         state.notification_log.retain(|(_, user, _)| *user != id);
         state.tokens.retain(|_, token| token.user_id != id);
@@ -870,6 +899,81 @@ impl AuthStore for MemoryStore {
             .into_iter()
             .skip(usize::try_from(offset).unwrap_or(0))
             .take(usize::try_from(limit).unwrap_or(0))
+            .collect())
+    }
+
+    async fn tournament_team_roles(
+        &self,
+        user: Uuid,
+        teams: &[Uuid],
+    ) -> Result<Vec<(Uuid, TeamRole)>, StoreError> {
+        let state = self.state();
+        let membership: HashMap<_, _> = state
+            .tournament_team_members
+            .iter()
+            .filter(|(_, member)| member.user_id == user)
+            .map(|(team, member)| (*team, member.role))
+            .collect();
+        Ok(state
+            .tournament_teams
+            .iter()
+            .filter(|team| teams.contains(&team.id))
+            .filter_map(|team| {
+                let role = if team.owner_id == user {
+                    TeamRole::Owner
+                } else {
+                    match membership.get(&team.id)? {
+                        TeamRole::Substitute => TeamRole::Substitute,
+                        _ => TeamRole::Member,
+                    }
+                };
+                Some((team.id, role))
+            })
+            .collect())
+    }
+
+    async fn registered_tournaments(&self, user: Uuid) -> Result<Vec<Uuid>, StoreError> {
+        let state = self.state();
+        let teams: HashSet<_> = state
+            .tournament_teams
+            .iter()
+            .filter(|team| {
+                team.owner_id == user
+                    || state
+                        .tournament_team_members
+                        .iter()
+                        .any(|(id, member)| *id == team.id && member.user_id == user)
+            })
+            .map(|team| team.id)
+            .collect();
+        let team_events: HashSet<_> = state
+            .tournaments
+            .iter()
+            .filter(|t| t.participant_type == ParticipantType::Team)
+            .map(|t| t.id)
+            .collect();
+        Ok(state
+            .participants
+            .iter()
+            .filter(|p| {
+                matches!(
+                    p.status,
+                    ParticipantStatus::Registered | ParticipantStatus::CheckedIn
+                ) && (p.user_id == Some(user)
+                    || (team_events.contains(&p.tournament_id)
+                        && p.tournament_team_id.is_some_and(|id| teams.contains(&id))))
+            })
+            .map(|p| p.tournament_id)
+            .collect())
+    }
+
+    async fn game_names(&self, ids: &[Uuid]) -> Result<Vec<(Uuid, String)>, StoreError> {
+        Ok(self
+            .state()
+            .games
+            .iter()
+            .filter(|game| ids.contains(&game.id))
+            .map(|game| (game.id, game.name.clone()))
             .collect())
     }
 
@@ -1168,17 +1272,26 @@ impl AuthStore for MemoryStore {
         Ok(removed)
     }
 
-    async fn list_teams(
+    async fn list_teams_for_member(
         &self,
+        member: Option<Uuid>,
         game_id: Option<Uuid>,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<Team>, StoreError> {
-        let mut teams: Vec<Team> = self
-            .state()
+        let state = self.state();
+        let mut teams: Vec<Team> = state
             .teams
             .iter()
             .filter(|t| game_id.is_none_or(|game| t.game_id == game))
+            .filter(|t| {
+                member.is_none_or(|user| {
+                    t.owner_id == user
+                        || state.team_members.iter().any(|(team, entry)| {
+                            *team == t.id && entry.user_id == user && entry.left_at.is_none()
+                        })
+                })
+            })
             .cloned()
             .collect();
         teams.sort_by_key(|t| (t.name.to_lowercase(), t.id));

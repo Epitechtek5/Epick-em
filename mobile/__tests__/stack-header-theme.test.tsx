@@ -15,6 +15,8 @@ jest.mock('expo-router', () => {
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
     Redirect: () => null,
+    usePathname: () => '/home',
+    useGlobalSearchParams: () => ({}),
     Stack: Object.assign(
       jest.fn(
         ({

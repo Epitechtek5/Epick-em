@@ -42,6 +42,7 @@ fn api_routes(cfg: &mut ServiceConfig) {
         .configure(crate::steps::routes)
         .configure(crate::generation::routes)
         .configure(crate::matches::routes)
+        .configure(crate::agenda::routes)
         .configure(crate::match_games::routes)
         .configure(crate::match_workflows::routes)
         .configure(crate::match_corrections::routes)

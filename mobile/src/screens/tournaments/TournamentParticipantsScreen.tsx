@@ -16,7 +16,7 @@ import {
   approveParticipant,
   closeCheckIn,
   getTournament,
-  listTournamentRoles,
+  getTournamentAccess,
   promoteWaitingList,
   registerParticipant,
   rejectParticipant,
@@ -62,14 +62,14 @@ export default function TournamentParticipantsScreen() {
   const [success, setSuccess] = useState(false);
   const load = useCallback(
     async (accessToken: string) => {
-      const [tournament, allParticipants, teams, roles] = await Promise.all([
+      const [tournament, allParticipants, teams, access] = await Promise.all([
         getTournament(accessToken, tournamentId),
         listAllTournamentParticipants(accessToken, tournamentId),
         listTournamentTeams(accessToken, tournamentId, {
           limit: PAGE_SIZE,
           offset: teamPage * PAGE_SIZE,
         }),
-        listTournamentRoles(accessToken, tournamentId).catch(() => null),
+        getTournamentAccess(accessToken, tournamentId, true),
       ]);
       const participants = participantId
         ? allParticipants.filter(
@@ -188,7 +188,7 @@ export default function TournamentParticipantsScreen() {
         referencedTeams: referencedTeams.filter(
           (team): team is TournamentTeam => team !== null,
         ),
-        roles,
+        access,
       };
     },
     [participantId, tournamentId, page, teamPage, user?.id, user?.role],
@@ -261,12 +261,7 @@ export default function TournamentParticipantsScreen() {
     );
   const { tournament, participants, teams, names } = data;
   const canManage =
-    !source &&
-    (user?.role === 'admin' ||
-      data.roles?.owner_id === user?.id ||
-      data.roles?.roles.some(
-        (role) => role.user_id === user?.id && role.role === 'admin',
-      ));
+    !source && (data.access?.can_manage ?? user?.role === 'admin');
   const teamById = new Map(
     [...teams, ...data.referencedTeams].map((team) => [team.id, team]),
   );

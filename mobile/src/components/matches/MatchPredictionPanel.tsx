@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
 import { Text } from '@/components/ui/text';
+import { isApiAvailable, useApiAvailable } from '@/lib/api-availability';
 import { useAuth } from '@/features/auth/session';
 import { useGameResource } from '@/features/games/use-game-resource';
 import type { Match } from '@/features/matches/types';
@@ -15,6 +17,9 @@ import {
 import { useLiveUpdates } from '@/features/predictions/live';
 import type { StepMatchType } from '@/features/steps/types';
 import { useTranslation } from '@/i18n';
+
+// The server batches WebSocket broadcasts. Recover even when its notification is lost.
+const RECONCILE_TIMEOUT = 1500;
 
 const predictionEvents = [
   'predictions.updated',
@@ -34,6 +39,7 @@ interface Props {
   type: StepMatchType;
   names: Record<string, string>;
   live?: boolean;
+  readOnly?: boolean;
 }
 
 function fromPrediction(prediction: MatchPrediction | null): Draft {
@@ -80,6 +86,7 @@ export function MatchPredictionPanel({
   type,
   names,
   live = true,
+  readOnly = false,
 }: Props) {
   const { token } = useAuth();
   const { t, i18n } = useTranslation();
@@ -94,14 +101,45 @@ export function MatchPredictionPanel({
     },
     [tournamentId, match.id],
   );
-  const { data, loading, error, reload } = useGameResource(
+  const { data, loading, error, reload, setData } = useGameResource(
     load,
     predictionError,
   );
-  useLiveUpdates(
+  const focus = useRef<{ reload: typeof reload } | null>(null);
+  const pendingWrite = useRef<{
+    observed: boolean;
+    committed: boolean;
+    timer?: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const reconcile = useCallback(() => {
+    clearTimeout(pendingWrite.current?.timer);
+    pendingWrite.current = null;
+    void focus.current?.reload(false, true);
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      focus.current = { reload };
+      return () => {
+        focus.current = null;
+        clearTimeout(pendingWrite.current?.timer);
+        pendingWrite.current = null;
+      };
+    }, [reload]),
+  );
+  const connected = useLiveUpdates(
     live ? `tournament:${tournamentId}` : undefined,
     predictionEvents,
-    () => reload(false, true),
+    () => {
+      const pending = pendingWrite.current;
+      if (!pending || pending.committed) {
+        reconcile();
+      } else {
+        pending.observed = true;
+        // A slow write must not hold back a concurrent update indefinitely.
+        pending.timer ??= setTimeout(reconcile, RECONCILE_TIMEOUT);
+      }
+    },
+    match.id,
   );
   const [draft, setDraft] = useState<Draft | null>(null);
   const [notice, setNotice] = useState('');
@@ -109,6 +147,12 @@ export function MatchPredictionPanel({
   const [lockedOnWrite, setLockedOnWrite] = useState(false);
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
+  const available = useApiAvailable();
+  const writeDisabled = readOnly || !available || Boolean(error);
+  const writeDisabledRef = useRef(writeDisabled);
+  useEffect(() => {
+    writeDisabledRef.current = writeDisabled;
+  }, [writeDisabled]);
   const locked = Boolean(
     data?.summary.locked || data?.mine?.locked || lockedOnWrite,
   );
@@ -140,6 +184,7 @@ export function MatchPredictionPanel({
   const enoughParticipants = eligible.size >= 2;
   const canSave =
     !busy &&
+    !writeDisabled &&
     !locked &&
     enoughParticipants &&
     (type === 'duel' ? Boolean(winner) : ranking.length > 0);
@@ -148,13 +193,30 @@ export function MatchPredictionPanel({
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' });
 
   async function mutate(remove: boolean) {
-    if (!token || locked || operation.current || (!remove && !canSave)) return;
+    if (
+      !token ||
+      !isApiAvailable() ||
+      writeDisabledRef.current ||
+      locked ||
+      operation.current ||
+      (!remove && !canSave)
+    )
+      return;
     operation.current = true;
+    const scope = focus.current;
+    const pending = {
+      observed: Boolean(pendingWrite.current),
+      committed: false,
+      timer: undefined as ReturnType<typeof setTimeout> | undefined,
+    };
+    clearTimeout(pendingWrite.current?.timer);
+    pendingWrite.current = pending;
     setBusy(true);
     setNotice('');
     setWriteError('');
     const api = predictionsApi(token);
     try {
+      let saved: MatchPrediction | null = null;
       if (remove) {
         await api.remove(tournamentId, match.id);
       } else {
@@ -169,17 +231,35 @@ export function MatchPredictionPanel({
                   : {}),
               }
             : { ranking };
-        await api.save(tournamentId, match.id, body);
+        saved = await api.save(tournamentId, match.id, body);
       }
-      await reload(false, true);
+      if (focus.current !== scope) return;
+      setData((current) => current && { ...current, mine: saved });
+      pending.committed = true;
+      if (!connected || pending.observed || pendingWrite.current !== pending) {
+        reconcile();
+      } else {
+        pending.timer = setTimeout(reconcile, RECONCILE_TIMEOUT);
+      }
       setDraft(null);
       setNotice(remove ? 'predictions.deleted' : 'predictions.saved');
     } catch (caught) {
+      if (focus.current !== scope) return;
       const key = predictionError(caught);
       setWriteError(key);
       if (key === 'predictions.closedWhileEditing') {
         setLockedOnWrite(true);
-        void reload(false, true);
+        reconcile();
+      } else if (
+        pending.observed ||
+        key === 'errors.forbidden' ||
+        key === 'errors.unauthorized' ||
+        key === 'predictions.unavailable'
+      ) {
+        reconcile();
+      } else if (pendingWrite.current === pending) {
+        clearTimeout(pending.timer);
+        pendingWrite.current = null;
       }
     } finally {
       operation.current = false;
@@ -315,7 +395,7 @@ export function MatchPredictionPanel({
                       )
                     : label
                 }
-                disabled={busy}
+                disabled={busy || writeDisabled}
                 onPress={() =>
                   type === 'duel'
                     ? setDraft({
@@ -350,7 +430,7 @@ export function MatchPredictionPanel({
                         games === selectedScore ? 'secondary' : 'outline'
                       }
                       className="min-h-12"
-                      disabled={busy}
+                      disabled={busy || writeDisabled}
                       accessibilityState={{ selected: games === selectedScore }}
                       onPress={() =>
                         setDraft({ ...selection, losingGames: games })
@@ -377,7 +457,7 @@ export function MatchPredictionPanel({
           {mine ? (
             <Button
               variant="ghost"
-              disabled={busy}
+              disabled={busy || writeDisabled}
               className="min-h-12 py-2"
               onPress={confirmRemove}
             >

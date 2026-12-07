@@ -97,6 +97,10 @@ export interface ResolvedTournament {
   already_imported: string | null;
 }
 
+export function tournamentSourcePath(id: string, details = true) {
+  return `/tournaments/${encodeURIComponent(id)}/source${details ? '?details=true' : ''}`;
+}
+
 export function externalApi(token: string) {
   function request<T>(
     path: string,
@@ -161,7 +165,7 @@ export function externalApi(token: string) {
     source: async (id: string, details = true) => {
       try {
         return await request<TournamentSource>(
-          `/tournaments/${encodeURIComponent(id)}/source${details ? '?details=true' : ''}`,
+          tournamentSourcePath(id, details),
         );
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;

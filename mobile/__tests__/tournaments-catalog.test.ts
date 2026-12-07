@@ -125,6 +125,7 @@ it('finds solo and owned team registrations across complete participant pages', 
     complete: true,
   });
   expect(tournamentApi.listTournaments).toHaveBeenCalledWith('token', {
+    mine: true,
     game_id: undefined,
     status: undefined,
     limit: 100,
@@ -173,4 +174,17 @@ it('checks one bounded sentinel page before reporting complete scan results', as
     limit: 1,
     offset: 1000,
   });
+});
+
+it('uses the server registration projection for My tournaments without inspecting team rosters', async () => {
+  jest
+    .mocked(tournamentApi.listTournaments)
+    .mockResolvedValue([{ ...base, viewer_registered: true }]);
+  const result = await loadFilteredTournamentCatalog('token', {
+    name: '',
+    registeredUserId: userId,
+  });
+  expect(result.tournaments).toHaveLength(1);
+  expect(tournamentApi.listParticipants).not.toHaveBeenCalled();
+  expect(teamApi.getTournamentTeam).not.toHaveBeenCalled();
 });

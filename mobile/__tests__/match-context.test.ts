@@ -12,7 +12,7 @@ import {
   describeValues,
 } from '@/features/matches/workflow-types';
 import { stepErrorKey } from '@/features/steps/errors';
-import { ApiError } from '@/lib/api';
+import { ApiError, configureSessionRequest } from '@/lib/api';
 import { session } from './fixtures/tournament';
 import {
   alice,
@@ -225,3 +225,94 @@ it('reads current and historical score formats and displays named per-player sta
     { label: 'wins', value: '2' },
   ]);
 });
+
+it('loads the match screen with a single projected GET without reading unrelated identities or fixtures', async () => {
+  const matchPath = matches + '/' + matchId + '?include_context=true';
+  routes = {
+    [matchPath]: {
+      ...match,
+      group_id: 'g',
+      context: {
+        step: context.step,
+        names: { [alice]: 'Alice' },
+        numbers: { [matchId]: 7 },
+        group_index: 2,
+      },
+    },
+  };
+  const { result } = await renderHook(() =>
+    useMatchContext(undefined, undefined, undefined, 'detail'),
+  );
+  await waitFor(() => expect(result.current.data?.match?.id).toBe(matchId));
+  expect(result.current.data).toMatchObject({
+    groups: [{ group_id: 'g', index: 2 }],
+    names: { [alice]: 'Alice' },
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  'complete',
+  'missing-detail',
+  'missing-stats',
+  'missing-player',
+] as const)(
+  'uses only a complete fresh %s snapshot on the first match render',
+  async (state) => {
+    const matchPath = matches + '/' + matchId + '?include_context=true';
+    const userPath = '/user/' + player;
+    const cached = new Map<string, unknown>([
+      [
+        matchPath,
+        {
+          ...match,
+          participants: [
+            {
+              ...match.participants[0],
+              stats: {
+                total: { kills: 3 },
+                players: { [player]: { kills: 3 } },
+              },
+            },
+          ],
+          context: {
+            step: context.step,
+            names: { [alice]: 'Alice' },
+            numbers: { [matchId]: 2 },
+            group_index: null,
+          },
+        },
+      ],
+      [stats, [{ key: 'kills', name: 'Eliminations' }]],
+      [userPath, { username: 'Captain' }],
+    ]);
+    if (state === 'missing-detail') cached.delete(matchPath);
+    if (state === 'missing-stats') cached.delete(stats);
+    if (state === 'missing-player') cached.delete(userPath);
+    const read = <T>(token: string, path: string) =>
+      token === session.token ? (cached.get(path) as T | undefined) : undefined;
+    configureSessionRequest(
+      () => new Promise<never>(() => {}),
+      undefined,
+      read,
+    );
+    try {
+      const { result } = await renderHook(() =>
+        useMatchContext(undefined, undefined, undefined, 'detail'),
+      );
+      if (state === 'complete') {
+        expect(result.current.loading).toBe(false);
+        expect(result.current.data).toMatchObject({
+          match: { id: matchId, context: { numbers: { [matchId]: 2 } } },
+          statDefinitions: [{ name: 'Eliminations' }],
+          playerNames: { [player]: 'Captain' },
+        });
+      } else {
+        expect(result.current.loading).toBe(true);
+        expect(result.current.data).toBeNull();
+      }
+    } finally {
+      configureSessionRequest(null);
+    }
+  },
+);

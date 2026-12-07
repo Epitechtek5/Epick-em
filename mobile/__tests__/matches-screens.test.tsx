@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { apiRequest } from '@/lib/api';
 import { Alert } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { router } from 'expo-router';
@@ -437,6 +438,7 @@ it('uses game results for BO3 and locks the format after the first game starts',
       resource({ ...context, match: series, matches: [series] }),
     );
   const view = await render(<MatchDetailsScreen />);
+  await fireEvent.press(screen.getByText(i18n.t('navigation.games')));
   expect(screen.getByText('Enter results')).toBeOnTheScreen();
   expect(screen.queryByText('Finish match')).toBeNull();
   await fireEvent.press(screen.getByText('Enter results'));
@@ -524,10 +526,20 @@ it('navigates match administration and requires confirmation before deleting a m
   const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.mocked(fetch).mockResolvedValue({ ok: true, status: 204 } as Response);
   await render(<MatchDetailsScreen />);
+  jest.mocked(useGameResource).mockReturnValue({
+    ...resource(),
+    data: {
+      workflow: { submissions: [], disputes: [] },
+      can_manage: true,
+      participant_id: null,
+    },
+  });
+  await fireEvent.press(screen.getByText(i18n.t('navigation.follow')));
   await fireEvent.press(screen.getByText(i18n.t('matchWorkflow.title')));
   expect(router.push).toHaveBeenLastCalledWith(
     expect.objectContaining({ pathname: expect.stringMatching(/\/workflow$/) }),
   );
+  await fireEvent.press(screen.getByText(i18n.t('navigation.score')));
   await fireEvent.press(
     screen.getByText(new RegExp(i18n.t('matches.next') + ' ·')),
   );
@@ -593,9 +605,17 @@ it('resets filters when returning to the bracket and exposes scheduling and grou
   await fireEvent.press(
     screen.getByRole('radio', { name: i18n.t('steps.group', { index: 1 }) }),
   );
-  expect(useMatchContext).toHaveBeenLastCalledWith(stepId, undefined);
+  expect(useMatchContext).toHaveBeenLastCalledWith(
+    stepId,
+    undefined,
+    undefined,
+  );
   await fireEvent.press(screen.getByText(i18n.t('matches.bracket')));
-  expect(useMatchContext).toHaveBeenLastCalledWith(undefined, undefined);
+  expect(useMatchContext).toHaveBeenLastCalledWith(
+    undefined,
+    undefined,
+    undefined,
+  );
   expect(
     screen.getByLabelText('Interactive tournament bracket'),
   ).toBeOnTheScreen();
@@ -710,6 +730,7 @@ it('displays the winner and map of a completed game and starts the next game of 
     json: async () => ({ ...completed, number: 2, status: 'ongoing' }),
   } as Response);
   await render(<MatchDetailsScreen />);
+  await fireEvent.press(screen.getByText(i18n.t('navigation.games')));
   expect(screen.getByText('Map · Ice Arena')).toBeOnTheScreen();
   expect(
     screen.getByText(i18n.t('matchGames.wonBy', { name: 'Falcons' })),
@@ -729,4 +750,99 @@ it('displays the winner and map of a completed game and starts the next game of 
     expect.stringContaining('/games'),
     expect.objectContaining({ method: 'POST' }),
   );
+});
+
+it('keeps a dated score through an outage and rejects an open confirmation until the user acts again after recovery', async () => {
+  auth('admin');
+  const updated = '2025-11-26T14:20:00Z';
+  jest.mocked(useMatchContext).mockReturnValue(
+    resource({
+      ...context,
+      match: { ...groupMatch, updated_at: updated, status: 'scheduled' },
+    }),
+  );
+  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<MatchDetailsScreen />);
+  await fireEvent.press(screen.getByText('Start match'));
+  const confirm = dialog.mock.calls[0][2]?.[1].onPress;
+  const path =
+    '/tournaments/' + tournamentId + '/steps/' + stepId + '/matches/' + matchId;
+  jest
+    .mocked(fetch)
+    .mockRejectedValueOnce(new TypeError('Network request failed'));
+  await act(async () => {
+    await expect(apiRequest(path)).rejects.toThrow();
+  });
+  expect(
+    screen.getByText(
+      i18n.t('navigation.updated', {
+        date: new Date(updated).toLocaleString('en'),
+      }),
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('3 pts')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Start match' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Enter results' })).toBeDisabled();
+  await act(async () => {
+    confirm?.();
+  });
+  await expect(apiRequest(path, { method: 'PUT' })).rejects.toThrow(
+    'require a connection',
+  );
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  expect(reload).toHaveBeenCalledWith(true);
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({}),
+  } as Response);
+  await act(async () => {
+    await apiRequest(path);
+  });
+  expect(screen.queryByText(i18n.t('navigation.cachedScore'))).toBeNull();
+  expect(screen.getByRole('button', { name: 'Start match' })).toBeEnabled();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await fireEvent.press(screen.getByText('Start match'));
+  await act(async () => {
+    dialog.mock.calls[1][2]?.[1].onPress?.();
+  });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+});
+
+it('orders cached pool fixtures by group and opens the prediction controls without navigating away', async () => {
+  auth('admin');
+  const first = { ...groupMatch, id: stepId, group_id: 'group-one' };
+  const second = { ...groupMatch, id: matchId, group_id: 'group-two' };
+  const visible = [second, first];
+  jest.mocked(useMatchContext).mockReturnValue(
+    resource(
+      {
+        ...context,
+        step: { ...context.step, format: 'pool' },
+        groups: [
+          { group_id: 'group-two', index: 2, participants: [] },
+          { group_id: 'group-one', index: 1, participants: [] },
+        ],
+        matches: visible,
+        visible,
+      },
+      'errors.network',
+    ),
+  );
+  await render(matchesScreen());
+  const sections = screen.getAllByText(/Group [12] · Round 1/);
+  expect(sections[0]).toHaveTextContent('Group 1 · Round 1');
+  expect(sections.at(-1)).toHaveTextContent('Group 2 · Round 1');
+  await fireEvent.press(
+    screen.getAllByRole('button', { name: 'Match predictions' })[0],
+  );
+  expect(
+    screen.getByRole('button', {
+      name: i18n.t('predictions.hideMatchPrediction'),
+    }),
+  ).toBeOnTheScreen();
+  expect(router.push).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText(i18n.t('common.retry')));
+  expect(reload).toHaveBeenCalledWith(true);
 });

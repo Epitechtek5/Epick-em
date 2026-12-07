@@ -1,4 +1,5 @@
 import { render, waitFor } from '@testing-library/react-native';
+import { isRunningInExpoGo } from 'expo';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
@@ -14,6 +15,10 @@ import { useAuth } from '../src/features/auth/session';
 import { usePreferences } from '../src/features/preferences/provider';
 import * as settingsApi from '../src/features/preferences/api';
 
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  isRunningInExpoGo: jest.fn(),
+}));
 jest.mock('expo-device', () => ({ isDevice: true }));
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -47,6 +52,13 @@ const user = {
   username: 'alice',
   role: 'user' as const,
 };
+it('keeps Android Expo Go usable when remote push listeners are unavailable', async () => {
+  jest.mocked(isRunningInExpoGo).mockReturnValueOnce(true);
+  await render(<PushNotificationsProvider />);
+  expect(Notifications.addPushTokenListener).not.toHaveBeenCalled();
+  expect(settingsApi.registerPushToken).not.toHaveBeenCalled();
+});
+
 const enabled = {
   tournaments: { email: true, push: true },
 };

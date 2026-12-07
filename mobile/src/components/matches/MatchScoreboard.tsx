@@ -20,9 +20,15 @@ export function MatchScoreboard({
 }) {
   const { t, i18n } = useTranslation();
   const source = useTournamentSource();
-  const number = matchNumber(data.matches, match.id);
+  const number =
+    match.context?.numbers[match.id] ?? matchNumber(data.matches, match.id);
   const group = data.groups.find((item) => item.group_id === match.group_id);
   const metadata = [
+    match.context?.tournament_name,
+    t('steps.position', { position: data.step.position }),
+    data.step.match_type === 'duel' &&
+      (match.best_of ?? 1) > 1 &&
+      t('navigation.series', { count: match.best_of }),
     group && t('steps.group', { index: group.index }),
     match.round && t('matches.roundNumber', { round: match.round }),
     match.bracket && t('matches.region.' + match.bracket),
@@ -32,28 +38,39 @@ export function MatchScoreboard({
   );
 
   return (
-    <View className="gap-4 rounded-xl border border-border bg-card p-4">
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Text className="text-lg font-semibold">
-          {number ? t('matches.number', { number }) : t('matches.detail')}
+    <View className="overflow-hidden rounded-2xl border border-border bg-card">
+      <View className="gap-2 bg-violet-950 p-4">
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <Text className="font-semibold text-violet-100">
+            {number ? t('matches.number', { number }) : t('matches.detail')}
+          </Text>
+          <StatusBadge
+            status={match.status}
+            label={t('matches.status.' + match.status)}
+          />
+        </View>
+
+        <Text
+          accessibilityRole="header"
+          className="text-2xl font-bold text-white"
+        >
+          {match.participants
+            .map(
+              (p) =>
+                data.names[p.participant_id] || t('steps.unknownParticipant'),
+            )
+            .join(data.step.match_type === 'duel' ? '  ·  ' : ', ') ||
+            t('matches.awaiting')}
         </Text>
-        <StatusBadge
-          status={match.status}
-          label={t('matches.status.' + match.status)}
-        />
+        <Text className="text-sm text-violet-100">{metadata.join(' · ')}</Text>
+
+        {match.scheduled_at ? (
+          <Text className="text-sm text-violet-100">
+            {formatTournamentDate(match.scheduled_at, i18n.language)}
+          </Text>
+        ) : null}
       </View>
-
-      {metadata.length > 0 ? (
-        <Text variant="muted">{metadata.join(' · ')}</Text>
-      ) : null}
-
-      {match.scheduled_at ? (
-        <Text variant="muted">
-          {formatTournamentDate(match.scheduled_at, i18n.language)}
-        </Text>
-      ) : null}
-
-      <View className="overflow-hidden rounded-lg border border-border">
+      <View>
         {participants.map((participant, index) => {
           const hasResult =
             participant.rank !== null ||
@@ -88,18 +105,22 @@ export function MatchScoreboard({
                 className="shrink-0 text-right font-semibold"
                 variant={hasResult ? 'default' : 'muted'}
               >
-                {source
-                  ? 'score' in participant.stats &&
-                    typeof participant.stats.score === 'number'
-                    ? participant.stats.score
-                    : '—'
-                  : hasResult
-                    ? t('steps.points', { points: participant.points })
-                    : t(
-                        (match.games?.length ?? 0) > 0
-                          ? 'matchGames.aggregatePending'
-                          : 'matches.noResults',
-                      )}
+                {data.step.match_type === 'duel' &&
+                (match.best_of ?? 1) > 1 &&
+                participant.games_won != null
+                  ? t('navigation.seriesWins', { count: participant.games_won })
+                  : source
+                    ? 'score' in participant.stats &&
+                      typeof participant.stats.score === 'number'
+                      ? participant.stats.score
+                      : '—'
+                    : hasResult
+                      ? t('steps.points', { points: participant.points })
+                      : t(
+                          (match.games?.length ?? 0) > 0
+                            ? 'matchGames.aggregatePending'
+                            : 'matches.noResults',
+                        )}
               </Text>
             </View>
           );

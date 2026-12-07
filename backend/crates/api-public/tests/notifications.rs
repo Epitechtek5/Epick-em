@@ -155,6 +155,41 @@ async fn invitation_events_are_delivered_by_the_notification_engine() {
 }
 
 #[actix_web::test]
+async fn mobile_tour_is_account_scoped_monotonic_and_terminal() {
+    let (app, e) = env().await;
+    let path = "/me/mobile-tour/v1";
+    for (account, updates, expected) in [
+        (&e.alice, vec![2, 1, 3, 5, 4], vec![2, 2, 3, 5, 5]),
+        (&e.bob, vec![4, 2], vec![4, 4]),
+    ] {
+        let (status, fresh) = send(&app, TestRequest::get(), path, account, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(fresh["step"], 0);
+        for (next, stored) in updates.into_iter().zip(expected) {
+            let (status, response) = send(
+                &app,
+                TestRequest::patch(),
+                path,
+                account,
+                Some(json!({"step": next})),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(response["step"], stored);
+        }
+        let (status, _) = send(
+            &app,
+            TestRequest::patch(),
+            path,
+            account,
+            Some(json!({"step": 6})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+}
+
+#[actix_web::test]
 async fn settings_default_then_update_partially() {
     let (app, e) = env().await;
     let (status, settings) = send(&app, TestRequest::get(), "/me/settings", &e.alice, None).await;

@@ -147,6 +147,8 @@ pub trait SyncStore: Send + Sync {
 
     async fn find(&self, id: Uuid) -> Result<Option<SourceRecord>, StoreError>;
 
+    async fn tournament_providers(&self, ids: &[Uuid]) -> Result<Vec<(Uuid, String)>, StoreError>;
+
     async fn find_by_tournament(
         &self,
         tournament_id: Uuid,

@@ -16,6 +16,8 @@ information en texte.
 
 ![Tableau d'élimination : vue graphique et bascule vers la liste par tour](../captures/tableau-elimination-light.png)
 
+Sur mobile, ouvrez **Tournois → un tournoi → Tableau**. Pour une phase à élimination en duel, touchez un match dans l’arbre ou choisissez **Afficher la liste des matchs**. Si plusieurs étapes sont compatibles, choisissez celle à consulter au-dessus de l’arbre. Une poule, un tournoi suisse ou une mêlée se consulte dans **Matchs** et **Classement**.
+
 ## Avec un compte
 
 Tous les tournois visibles, vos préférences et vos notifications. Un tournoi importé affiche sa source
@@ -24,7 +26,7 @@ affichées, signalées comme anciennes.
 
 ## Pronostics et Pick'em
 
-Sur le web ou sur mobile, ouvrez un match pour le pronostiquer. Depuis la fiche du tournoi, ouvrez le Pick’em pour répondre aux questions et consultez le classement pour retrouver vos points.
+Sur mobile, **Pronos → À jouer** ouvre les matchs encore disponibles. Vous pouvez également ouvrir un match depuis **Accueil** ou **Matchs**. Sur le web, ouvrez la fiche du match pour le pronostiquer. Depuis la fiche du tournoi, ouvrez le Pick’em pour répondre aux questions et consultez le classement pour retrouver vos points.
 
 | | Règle |
 |---|---|

@@ -10,6 +10,7 @@ import type { WorkflowView } from '@/features/matches/workflow-types';
 import {
   alice,
   bob,
+  player,
   match,
   context,
   config,
@@ -190,6 +191,57 @@ it('keeps game drafts separate and rejects invalid percentages before sending', 
         attributes: {},
         results: [
           { participant_id: alice, rank: 1, stats: {} },
+          { participant_id: bob, rank: 2, stats: {} },
+        ],
+      },
+    ],
+  });
+});
+
+it('preserves a team report across games and submits only the retained game with its MVP and player scores', async () => {
+  jest.mocked(useGameResource).mockReturnValue(
+    resource({
+      ...config,
+      rosters: { [alice]: [{ id: player, name: 'Kai' }], [bob]: null },
+    }),
+  );
+  const submit = jest.fn();
+  await render(
+    <MatchReportEditor
+      context={context}
+      match={match}
+      busy={false}
+      label="Send report"
+      onSubmit={submit}
+    />,
+  );
+  await fireEvent.press(screen.getByText('Send report'));
+  expect(screen.getByText(i18n.t('matchWorkflow.invalid'))).toBeOnTheScreen();
+  expect(submit).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Alice · Placement'), '1');
+  await fireEvent.changeText(screen.getByLabelText('Bob · Placement'), '2');
+  await fireEvent.changeText(screen.getByLabelText('Kai · Eliminations'), '7');
+  await fireEvent.press(screen.getByLabelText(/^Map:/));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Ascent' }));
+  await fireEvent.press(screen.getByLabelText(/^MVP:/));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Kai' }));
+  await fireEvent.press(screen.getByText('Add a game'));
+  await fireEvent.changeText(screen.getByLabelText('Kai · Eliminations'), '99');
+  await fireEvent.press(screen.getByRole('button', { name: 'Game 1' }));
+  expect(screen.getByLabelText('Kai · Eliminations')).toHaveDisplayValue('7');
+  await fireEvent.press(screen.getByText('Remove last game'));
+  expect(screen.queryByRole('button', { name: 'Game 2' })).toBeNull();
+  await fireEvent.press(screen.getByText('Send report'));
+  expect(submit).toHaveBeenCalledWith({
+    games: [
+      {
+        attributes: { map: 'ascent', mvp: player },
+        results: [
+          {
+            participant_id: alice,
+            rank: 1,
+            stats: { total: {}, players: { [player]: { kills: 7 } } },
+          },
           { participant_id: bob, rank: 2, stats: {} },
         ],
       },

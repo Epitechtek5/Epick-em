@@ -88,7 +88,12 @@ export function MatchReportEditor({
       const report: Report = {
         games: games.map((g) => ({
           attributes: {
-            ...numericStats(g.attributes, attributes),
+            ...numericStats(
+              Object.fromEntries(
+                attributes.map(({ key }) => [key, g.attributes[key] ?? '']),
+              ),
+              attributes,
+            ),
             ...Object.fromEntries(
               stats
                 .filter((s) => s.type === 'mvp')

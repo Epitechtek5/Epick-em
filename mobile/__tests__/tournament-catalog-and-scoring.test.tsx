@@ -54,12 +54,7 @@ it('paginates the catalog, filters registrations, and restores the unfiltered fi
     ]);
   await render(<TournamentsScreen />);
   expect(await screen.findByText('Cup 0')).toBeTruthy();
-  // The catalog applies its initial debounced search before paging.
-  await waitFor(() =>
-    expect(jest.mocked(api.listTournaments).mock.calls.length).toBeGreaterThan(
-      1,
-    ),
-  );
+  expect(api.listTournaments).toHaveBeenCalledTimes(1);
   await press('Next');
   expect(await screen.findByText('Cup 20')).toBeTruthy();
   await press('Previous');
@@ -82,17 +77,22 @@ it('paginates the catalog, filters registrations, and restores the unfiltered fi
   );
   await press('Team');
   expect(await screen.findByText('No tournaments found.')).toBeTruthy();
-  await press('My tournaments');
+  await press(i18n.t('common.confirm'));
+  await fireEvent.press(screen.getByRole('tab', { name: 'My tournaments' }));
   await waitFor(() => expect(api.listParticipants).toHaveBeenCalled());
+  await fireEvent.press(screen.getByLabelText('Show tournament filters'));
   await press('Reset all filters');
+  await press(i18n.t('common.confirm'));
   await enter('Search tournaments', 'Cup 20');
   expect(await screen.findByText('Cup 20')).toBeTruthy();
   expect(screen.queryByText('Cup 0')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Show tournament filters'));
   await press('Reset all filters');
+  await press(i18n.t('common.confirm'));
   expect(await screen.findByText('Cup 0')).toBeTruthy();
   for (const [label, path] of [
-    ['predictions.history', 'predictions'],
-    ['predictions.globalLeaderboard', 'leaderboard'],
+    ['games.title', '(tabs)/games'],
+    ['teams.title', '(tabs)/teams'],
     ['tournaments.create', 'tournaments/create'],
     ['tournaments.transfer', 'tournaments/transfer'],
     ['external.import', 'tournaments/external-import'],
@@ -196,18 +196,21 @@ it('keeps individual ranks when a user lookup fails and displays the aggregate t
   }
 });
 
-it('retries a denied catalog and retains tournaments when optional source and game details are offline', async () => {
-  jest.mocked(api.listTournaments).mockResolvedValue([tournament]);
-  jest.mocked(getGame).mockRejectedValue(new Error('missing game'));
-  mockSource
+it('retries a denied catalog and renders game and source attribution from one page', async () => {
+  jest
+    .mocked(api.listTournaments)
     .mockRejectedValueOnce(new ApiError(403, 'private'))
-    .mockRejectedValue(new Error('offline'));
-  try {
-    await render(<TournamentsScreen />);
-    await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
-    expect(await screen.findByText(tournament.name)).toBeOnTheScreen();
-    expect(mockSource).toHaveBeenLastCalledWith(tournament.id, false);
-  } finally {
-    mockSource.mockResolvedValue(null);
-  }
+    .mockResolvedValue([
+      { ...tournament, source_provider: 'Example', game_name: 'Chess' },
+      { ...tournament, id: 'community', name: 'Community Cup' },
+    ]);
+  await render(<TournamentsScreen />);
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  expect(await screen.findByText(tournament.name)).toBeOnTheScreen();
+  expect(screen.getByText('Chess')).toBeOnTheScreen();
+  expect(screen.getByText('Example')).toBeOnTheScreen();
+  expect(screen.getByText('Community Cup')).toBeOnTheScreen();
+  expect(screen.getByText(tournament.game_id)).toBeOnTheScreen();
+  expect(getGame).not.toHaveBeenCalled();
+  expect(mockSource).not.toHaveBeenCalled();
 });

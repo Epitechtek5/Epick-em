@@ -17,13 +17,13 @@ export function TabIcon({
   const { dark } = useTheme();
   const palette = dark ? colors.dark : colors.light;
   return (
-    <View className={`rounded-md px-2 py-1 ${focused ? 'bg-primary' : ''}`}>
+    <View
+      className={`h-[25px] w-[39px] items-center justify-center rounded-[10px] ${focused ? 'bg-accent' : ''}`}
+    >
       <HugeiconsIcon
         icon={icon}
         size={Math.min(size, 20)}
-        color={
-          focused ? palette['primary-foreground'] : palette['muted-foreground']
-        }
+        color={focused ? palette['primary-text'] : palette['muted-foreground']}
         accessible={false}
         testID={testID}
       />

@@ -6,7 +6,7 @@ import type {
   CorrectionPreview,
   CorrectionRequest,
 } from './workflow-types';
-import { authenticatedRequest } from '@/lib/api';
+import { authenticatedRequest, peekSessionQuery } from '@/lib/api';
 import { authenticatedHeaders } from '@/features/users/api';
 import { teamId } from '@/features/teams/validation';
 import type {
@@ -21,8 +21,28 @@ import type {
   MatchOutcome,
 } from './types';
 
+function matchCollection(tournamentId: string, stepId: string) {
+  return `/tournaments/${encodeURIComponent(tournamentId)}/steps/${encodeURIComponent(stepId)}/matches`;
+}
+function detailPath(id: string, context: boolean) {
+  return (
+    '/' + encodeURIComponent(id) + (context ? '?include_context=true' : '')
+  );
+}
+export function cachedMatchDetail(
+  token: string,
+  tournamentId: string,
+  stepId: string,
+  id: string,
+) {
+  return peekSessionQuery<Match>(
+    token,
+    matchCollection(tournamentId, stepId) + detailPath(id, true),
+  );
+}
+
 export function matchApi(token: string, tournamentId: string, stepId: string) {
-  const base = `/tournaments/${teamId(tournamentId)}/steps/${teamId(stepId)}/matches`;
+  const base = matchCollection(teamId(tournamentId), teamId(stepId));
   function request<T>(path: string, method = 'GET', body?: unknown) {
     return authenticatedRequest<T>(base + path, {
       method,
@@ -64,7 +84,8 @@ export function matchApi(token: string, tournamentId: string, stepId: string) {
       const filter = query.toString();
       return request<Match[]>(filter ? '?' + filter : '');
     },
-    get: (id: string) => request<Match>(item(id)),
+    get: (id: string, context = false) =>
+      request<Match>(detailPath(teamId(id), context)),
     create: (input: MatchInput) => request<Match>('', 'POST', input),
     update: (id: string, input: MatchChanges) =>
       request<Match>(item(id), 'PATCH', input),

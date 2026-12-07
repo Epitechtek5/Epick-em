@@ -1,6 +1,17 @@
+import { SessionRecovery } from '@/components/session-recovery';
 import { useTranslation } from '@/i18n';
-import { Stack, Redirect } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import {
+  Stack,
+  Redirect,
+  usePathname,
+  useGlobalSearchParams,
+} from 'expo-router';
+import { useEffect, useRef } from 'react';
+import {
+  competitionTarget,
+  useInvitationReturn,
+} from '@/features/invitations/navigation';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/features/auth/session';
@@ -8,9 +19,33 @@ export default function AuthenticatedLayout() {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
   const palette = colorScheme === 'dark' ? colors.dark : colors.light;
-  const { user, initializing } = useAuth();
+  const { user, initializing, restoreError } = useAuth();
+  const pathname = usePathname();
+  const { section } = useGlobalSearchParams<{ section?: string }>();
+  const { remember, clear, target } = useInvitationReturn();
+  const authenticatedOnMount = useRef(Boolean(user));
+  useEffect(() => {
+    if (initializing) return;
+    if (user) {
+      authenticatedOnMount.current = true;
+      if (
+        target &&
+        typeof target === 'object' &&
+        target.pathname.startsWith('/(authenticated)/tournaments/') &&
+        competitionTarget(pathname)
+      )
+        clear();
+    } else if (!authenticatedOnMount.current && competitionTarget(pathname)) {
+      remember(
+        section
+          ? pathname + '?section=' + encodeURIComponent(section)
+          : pathname,
+      );
+    }
+  }, [initializing, user, pathname, section, remember, clear, target]);
   if (initializing)
     return <ActivityIndicator accessibilityLabel={t('common.restoring')} />;
+  if (restoreError) return <SessionRecovery />;
   if (!user) return <Redirect href="/login" />;
   return (
     <Stack
@@ -129,7 +164,10 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/index"
-        options={{ title: t('matches.detail') }}
+        options={{
+          title: t('matches.detail'),
+          animation: Platform.OS === 'android' ? 'none' : 'default',
+        }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/edit"

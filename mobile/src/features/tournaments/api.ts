@@ -1,4 +1,4 @@
-import { apiRequest, authenticatedRequest } from '@/lib/api';
+import { publicTournamentRequest, authenticatedRequest } from '@/lib/api';
 import { authenticatedHeaders } from '@/features/users/api';
 import { teamId } from '@/features/teams/validation';
 import { MAX_IMPORT_BYTES } from '@/features/games/validation';
@@ -16,6 +16,7 @@ import type {
   TournamentParticipant,
   TournamentStatus,
   TournamentRoles,
+  TournamentAccess,
   TournamentRole,
   TournamentInvitation,
   PublicTournament,
@@ -32,6 +33,7 @@ export function listTournaments(
   token: string,
   query: {
     game_id?: string;
+    mine?: boolean;
     status?: TournamentStatus;
     limit?: number;
     offset?: number;
@@ -41,6 +43,7 @@ export function listTournaments(
     limit: String(Math.min(100, Math.max(1, Math.trunc(query.limit ?? 20)))),
     offset: String(Math.max(0, Math.trunc(query.offset ?? 0))),
   });
+  if (query.mine) params.set('mine', 'true');
   if (query.game_id) params.set('game_id', teamId(query.game_id));
   if (query.status) params.set('status', query.status);
   return authenticatedRequest<Tournament[]>(`/tournaments?${params}`, {
@@ -149,11 +152,13 @@ export function listParticipants(
   id: string,
   limit = 20,
   offset = 0,
+  includeMembership = false,
 ) {
   const params = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
   });
+  if (includeMembership) params.set('include_team_membership', 'true');
   return authenticatedRequest<TournamentParticipant[]>(
     `${tournamentPath(id)}/participants?${params}`,
     {
@@ -269,6 +274,16 @@ export function createTournamentFromTemplate(
   );
 }
 
+export function getTournamentAccess(token: string, id: string, verify = false) {
+  return authenticatedRequest<TournamentAccess>(
+    `${tournamentPath(id)}/access`,
+    {
+      headers: authenticatedHeaders(token),
+      ...(verify ? { cache: 'no-store' as const } : {}),
+    },
+  );
+}
+
 export function listTournamentRoles(token: string, id: string) {
   return authenticatedRequest<TournamentRoles>(`${tournamentPath(id)}/roles`, {
     headers: authenticatedHeaders(token),
@@ -340,41 +355,43 @@ export function uninviteFromTournament(
 }
 
 export function listPublicTournaments(limit = 20, offset = 0) {
-  return apiRequest<PublicTournament[]>(
+  return publicTournamentRequest<PublicTournament[]>(
     `/public/tournaments?limit=${limit}&offset=${offset}`,
   );
 }
 
 export function getPublicTournament(id: string) {
-  return apiRequest<PublicTournament>(`/public/tournaments/${teamId(id)}`);
+  return publicTournamentRequest<PublicTournament>(
+    `/public/tournaments/${teamId(id)}`,
+  );
 }
 
 export function listPublicParticipants(id: string, limit = 100, offset = 0) {
-  return apiRequest<PublicTournamentParticipant[]>(
+  return publicTournamentRequest<PublicTournamentParticipant[]>(
     `/public/tournaments/${teamId(id)}/participants?limit=${limit}&offset=${offset}`,
   );
 }
 
 export function getPublicPlayerRanking(id: string) {
-  return apiRequest<
+  return publicTournamentRequest<
     { rank: number; participant_id: string; username: string; points: number }[]
   >(`/public/tournaments/${teamId(id)}/ranking`);
 }
 
 export function getPublicTeamRanking(id: string) {
-  return apiRequest<TeamRank[]>(
+  return publicTournamentRequest<TeamRank[]>(
     `/public/tournaments/${teamId(id)}/team-ranking`,
   );
 }
 
 export function listPublicSteps(id: string) {
-  return apiRequest<TournamentStep[]>(
+  return publicTournamentRequest<TournamentStep[]>(
     `/public/tournaments/${teamId(id)}/steps`,
   );
 }
 
 export function listPublicMatches(id: string, stepId: string) {
-  return apiRequest<Match[]>(
+  return publicTournamentRequest<Match[]>(
     `/public/tournaments/${teamId(id)}/steps/${teamId(stepId)}/matches`,
   );
 }

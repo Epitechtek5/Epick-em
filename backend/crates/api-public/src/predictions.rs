@@ -199,11 +199,19 @@ async fn locked(
 }
 
 pub(crate) fn is_locked(found: &Match, tournament: &Tournament, now: &str) -> bool {
+    match_is_locked(found, tournament.status, now)
+}
+
+pub(crate) fn match_is_locked(
+    found: &Match,
+    status: crate::store::TournamentStatus,
+    now: &str,
+) -> bool {
     use crate::store::TournamentStatus::{Cancelled, Finished};
     found.status != MatchStatus::Scheduled
         || found.started_at.is_some()
         || found.scheduled_at.as_deref().is_some_and(|at| at <= now)
-        || matches!(tournament.status, Finished | Cancelled)
+        || matches!(status, Finished | Cancelled)
 }
 
 fn validate(
@@ -510,6 +518,7 @@ async fn my_predictions(
 
     let mut tournaments = HashMap::new();
     let mut names = HashMap::new();
+    let mut stage_numbers = HashMap::new();
     let mut history = Vec::with_capacity(predictions.len());
     for prediction in predictions {
         let tournament = match tournaments.entry(prediction.tournament_id) {
@@ -544,14 +553,31 @@ async fn my_predictions(
                 chosen_names.insert(*id, name.clone());
             }
         }
+        let mut match_number = None;
+        if let Some(fixture) = &found {
+            let numbers = match stage_numbers.entry(fixture.step_id) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    let fixtures = state
+                        .store
+                        .list_matches(fixture.step_id, None, None)
+                        .await
+                        .map_err(write_error)?;
+                    entry.insert(
+                        crate::matches::numbered_matches(&fixtures).collect::<HashMap<_, _>>(),
+                    )
+                }
+            };
+            match_number = numbers
+                .get(&fixture.id)
+                .and_then(|n| i32::try_from(*n).ok());
+        }
         history.push(PredictionHistory {
             context: Some(PredictionContext {
                 tournament_name: tournament.name.clone(),
                 locked,
                 step_id: found.as_ref().map(|found| found.step_id),
-                match_number: found
-                    .as_ref()
-                    .and_then(|found| found.number.or(found.round)),
+                match_number,
                 scheduled_at: found.and_then(|found| found.scheduled_at),
                 names: chosen_names,
             }),
@@ -561,7 +587,10 @@ async fn my_predictions(
     Ok(HttpResponse::Ok().json(history))
 }
 
-async fn participant_name(state: &AppState, id: Uuid) -> Result<Option<String>, ApiError> {
+pub(crate) async fn participant_name(
+    state: &AppState,
+    id: Uuid,
+) -> Result<Option<String>, ApiError> {
     let Some(participant) = state
         .store
         .find_participant(id)

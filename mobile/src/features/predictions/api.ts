@@ -1,5 +1,5 @@
 import { authenticatedHeaders } from '@/features/users/api';
-import { ApiError, authenticatedRequest } from '@/lib/api';
+import { ApiError, authenticatedRequest, peekSessionQuery } from '@/lib/api';
 
 export type Outcome = 'pending' | 'correct' | 'partial' | 'incorrect' | 'void';
 
@@ -79,6 +79,19 @@ export interface LeaderboardRow {
   resolved: number;
 }
 
+const matchPath = (tournamentId: string, matchId: string) =>
+  `/tournaments/${tournamentId}/matches/${matchId}/prediction`;
+
+export function peekMyMatchPrediction(
+  token: string | null,
+  tournamentId: string,
+  matchId: string,
+) {
+  return token
+    ? peekSessionQuery<MatchPrediction>(token, matchPath(tournamentId, matchId))
+    : undefined;
+}
+
 export function predictionsApi(token: string) {
   function request<T>(path: string, method = 'GET', body?: unknown) {
     return authenticatedRequest<T>(path, {
@@ -87,9 +100,6 @@ export function predictionsApi(token: string) {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   }
-
-  const matchPath = (tournamentId: string, matchId: string) =>
-    `/tournaments/${tournamentId}/matches/${matchId}/prediction`;
 
   return {
     async mine(tournamentId: string, matchId: string) {

@@ -24,7 +24,7 @@ export function Icon({
     <HugeiconsIcon
       icon={icon}
       size={size}
-      color={palette[tone]}
+      color={palette[tone === 'primary' ? 'primary-text' : tone]}
       accessible={false}
     />
   );

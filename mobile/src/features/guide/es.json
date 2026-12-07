@@ -1,0 +1,82 @@
+{
+  "help": "Centro de ayuda",
+  "search": "Buscar en la guía",
+  "empty": "No hay artículos. Prueba otra palabra.",
+  "back": "Volver",
+  "tour": "Visita guiada",
+  "replay": "Repetir la visita",
+  "resume": "Continuar la visita",
+  "next": "Siguiente",
+  "previous": "Anterior",
+  "skip": "Omitir",
+  "finish": "Finalizar",
+  "example": "Ejemplo",
+  "demo": "Partido de demostración",
+  "demoText": "Lynx · Atlas · Próximamente",
+  "demoBody": "Aquí aparecen el marcador y el estado. Este partido sirve para practicar la navegación.",
+  "steps": [
+    [
+      "Abrir Partidos",
+      "Consulta los encuentros en la agenda. Toca la pestaña Partidos al pie de la pantalla."
+    ],
+    [
+      "Tocar un partido",
+      "Abre esta tarjeta para consultar el estado, los rivales y el marcador."
+    ],
+    [
+      "Encontrar la ayuda",
+      "La interrogación abre la guía incluso sin conexión. Puedes repetir la visita desde allí."
+    ]
+  ],
+  "articles": {
+    "find-match": {
+      "title": "Encontrar un partido",
+      "body": "Toca la tarjeta del partido en Inicio. En Partidos, elige una fecha o activa Mis partidos para ver los encuentros en los que participas."
+    },
+    "bracket": {
+      "title": "Seguir el cuadro de un torneo",
+      "body": "Abre Torneos, elige la competición y entra en Cuadro. Sigue las ramas entre rondas y toca un partido para ver sus detalles. La lista muestra los mismos partidos."
+    },
+    "predictions": {
+      "title": "Hacer un pronóstico",
+      "body": "Abre un partido disponible en Pronósticos. Elige el ganador u ordena los participantes según el formato y guarda antes del cierre. Consulta tu selección en Historial."
+    },
+    "standings": {
+      "title": "Leer la clasificación",
+      "body": "Abre Clasificación en un torneo para ver las posiciones de los participantes. La clasificación de pronósticos ordena a los jugadores por puntos."
+    },
+    "report": {
+      "title": "Declarar y confirmar un resultado",
+      "body": "Abre un partido en el que participes. Cuando se habilite la declaración, introduce el marcador de las mangas y envíalo. La otra parte puede revisarlo y confirmarlo."
+    },
+    "dispute": {
+      "title": "Impugnar un resultado",
+      "body": "Abre el resultado propuesto en la ficha del partido. Si tienes permiso, selecciona la impugnación, indica el motivo y envíala. Consulta la decisión en esa misma ficha."
+    },
+    "invitations": {
+      "title": "Aceptar una invitación",
+      "body": "Abre el sobre o Invitaciones en Perfil. Comprueba el torneo, el equipo y el rol antes de aceptar o rechazar. Los enlaces de invitación vuelven aquí después del inicio de sesión."
+    },
+    "teams": {
+      "title": "Inscribirse y gestionar equipos",
+      "body": "Consulta las fechas y los requisitos en el resumen del torneo. Selecciona el equipo al inscribirte. Abre tus equipos desde Perfil para ver sus miembros."
+    },
+    "officials": {
+      "title": "Arbitrar y administrar",
+      "body": "Abre la ficha del partido o la gestión del torneo correspondiente. Las acciones dependen de tu rol. Los resultados de torneos importados son de solo lectura."
+    }
+  },
+  "profile": "Perfil",
+  "account": "Cuenta y ajustes",
+  "teams": "Mis equipos",
+  "inbox": "Invitaciones",
+  "admin": "Administración de usuarios",
+  "picks": "Pronósticos",
+  "open": "Disponibles",
+  "history": "Historial",
+  "leaderboard": "Clasificación de pronósticos",
+  "noOpen": "No hay partidos abiertos a pronósticos.",
+  "more": "Ver más",
+  "restoreTitle": "Sin conexión",
+  "restoreBody": "No se ha podido verificar tu cuenta. Inténtalo de nuevo cuando tengas conexión o abre la guía sin conexión."
+}

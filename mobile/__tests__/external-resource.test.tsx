@@ -75,3 +75,29 @@ it('never reuses another resource cache', async () => {
   await waitFor(() => expect(result.current.loading).toBe(false));
   expect(result.current.data).toBeNull();
 });
+
+it('hides the old role snapshot while rechecking the same route after a demotion', async () => {
+  const auth = jest.mocked(useAuth)();
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ ...auth, user: { ...auth.user!, role: 'admin' } });
+  let finish!: (value: string) => void;
+  const load = jest
+    .fn<Promise<string>, [string]>()
+    .mockResolvedValueOnce('organizer')
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+  const hook = await renderHook(() => useGameResource(load), { wrapper });
+  await waitFor(() => expect(hook.result.current.data).toBe('organizer'));
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ ...auth, user: { ...auth.user!, role: 'user' } });
+  await hook.rerender(undefined);
+  expect(hook.result.current.data).toBeNull();
+  await act(async () => finish('viewer'));
+  expect(hook.result.current.data).toBe('viewer');
+});

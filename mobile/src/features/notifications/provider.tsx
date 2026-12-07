@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -108,6 +109,7 @@ export function PushNotificationsProvider() {
 
   useEffect(() => {
     if (!accountId || !accountReady) return;
+    if (Platform.OS === 'android' && isRunningInExpoGo()) return;
     if (!pushEnabled) {
       void revokeCurrentPushToken().catch(() => undefined);
       return;
