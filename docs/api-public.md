@@ -253,7 +253,11 @@ La logique de génération, d'appariement et de départage est centralisée côt
 
 ### Agenda des matchs
 
-`GET /agenda` renvoie les matchs des tournois accessibles au compte, y compris les tournois importés. Chaque entrée contient les identifiants nécessaires pour ouvrir le match, le nom du tournoi et du jeu, le format et la position de l’étape, les participants et leurs résultats. Les équipes utilisent leur nom de tournoi.
+`GET /agenda` renvoie les matchs des tournois accessibles au compte, y compris les tournois importés. Chaque entrée contient les identifiants nécessaires pour ouvrir le match, le nom du tournoi et du jeu, le format et la position de l’étape, les participants et leurs résultats.
+
+Le nom d’une équipe est toujours celui de son inscription. La source de `participants[].image_url` dépend de la vue. L’accueil et l’agenda transversal (sans `tournament_id`) utilisent le logo actuel de l’annuaire pour toute équipe encore liée à une équipe globale. Retirer le logo de l’annuaire l’efface donc de ces cartes. Dans l’agenda d’un tournoi (`tournament_id` renseigné), l’image est celle enregistrée dans sa copie, y compris si son propriétaire l’a personnalisée ou retirée. Une équipe créée dans le tournoi ou dont l’équipe globale a été supprimée utilise son logo local dans les deux vues. Un joueur solo utilise son avatar public. Un participant de source externe sans image renvoie `null`.
+
+Chaque match expose `predictable`, calculé avec la même règle que le filtre, et `current_game_number`, numéro de la manche effectivement en cours. Ce numéro vaut `null` entre deux manches et pour les sources dépourvues de détail par manche.
 
 Les filtres `game_id`, `tournament_id` et `status` se combinent. `mine=true` conserve les matchs disputés par le joueur ou par son équipe inscrite. `predictable=true` conserve les matchs dont au moins deux participants sont connus et dont le pronostic reste ouvert selon l’horloge du serveur.
 

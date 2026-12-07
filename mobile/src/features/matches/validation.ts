@@ -2,7 +2,7 @@ import { normalizeDate } from '@/features/tournaments/validation';
 import type { Stat } from '@/features/stats/types';
 import type { StepGroupRanking, TournamentStep } from '@/features/steps/types';
 import type { MatchInput, Match, FlatStats, TeamStats } from './types';
-export function elimination(step: TournamentStep) {
+export function elimination(step: Pick<TournamentStep, 'format'>) {
   return step.format === 'single_elim' || step.format === 'double_elim';
 }
 export function playable(step: TournamentStep, count: number) {

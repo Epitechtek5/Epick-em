@@ -78,6 +78,30 @@ it('selects the current elimination stage and lets the user open earlier stages'
   );
   expect(await screen.findByText('bracket stage-a')).toBeOnTheScreen();
 });
+it.each([
+  { requested: stage.id, expected: stage.id },
+  { requested: 'unavailable-stage', expected: active.id },
+])(
+  'shows the linked stage or falls back to the current bracket ($requested)',
+  async ({ requested, expected }) => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({
+      tournamentId: tournament.id,
+      section: 'tree',
+      stepId: requested,
+    });
+    jest.mocked(useGameResource).mockReturnValue(resource([stage, active]));
+    await render(<TournamentDetailsScreen />);
+    expect(screen.getByText('bracket ' + expected)).toBeOnTheScreen();
+    const alternate = expected === stage.id ? active : stage;
+    await fireEvent.press(
+      screen.getByText(
+        i18n.t('steps.position', { position: alternate.position }),
+      ),
+    );
+    expect(screen.getByText('bracket ' + alternate.id)).toBeOnTheScreen();
+  },
+);
+
 it('offers a retry when bracket data cannot be loaded', async () => {
   const state = resource(null, 'errors.network');
   jest.mocked(useGameResource).mockReturnValue(state);

@@ -9,9 +9,15 @@ import { listSteps } from '@/features/steps/api';
 import { useTranslation } from '@/i18n';
 import MatchesScreen from '@/screens/matches/MatchesScreen';
 
-export function TournamentBracket({ tournamentId }: { tournamentId: string }) {
+export function TournamentBracket({
+  tournamentId,
+  initialStepId,
+}: {
+  tournamentId: string;
+  initialStepId?: string;
+}) {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(initialStepId ?? '');
   const load = useCallback(
     async (token: string) => {
       const steps = await listSteps(token, tournamentId);

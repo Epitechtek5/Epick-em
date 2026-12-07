@@ -23,6 +23,7 @@ pub struct AgendaFilter {
 pub struct AgendaParticipant {
     pub participant_id: Uuid,
     pub name: String,
+    pub image_url: Option<String>,
     pub team_id: Option<Uuid>,
     pub points: f64,
     pub games_won: Option<i32>,
@@ -45,6 +46,8 @@ pub struct AgendaMatch {
     pub round: Option<i32>,
     pub number: Option<i32>,
     pub best_of: i32,
+    pub current_game_number: Option<i32>,
+    pub predictable: bool,
     pub scheduled_at: Option<String>,
     pub started_at: Option<String>,
     pub participants: Vec<AgendaParticipant>,
@@ -104,6 +107,7 @@ impl<'a> AgendaWindow<'a> {
                     p.id,
                     Entrant {
                         name: p.display_name.as_ref()?.clone(),
+                        image_url: None,
                         team_id: None,
                         mine: false,
                     },
@@ -120,6 +124,7 @@ impl<'a> AgendaWindow<'a> {
                 members: &model.match_participants,
                 entrants: &names,
                 locked: &HashSet::new(),
+                active_games: &HashMap::new(),
             },
             model.matches.iter(),
             now,
@@ -164,12 +169,10 @@ impl<'a> AgendaWindow<'a> {
                 continue;
             }
             let mut rows = members.remove(&m.id).unwrap_or_default();
-            if (f.mine && !rows.iter().any(|(_, p)| p.mine))
-                || (f.predictable
-                    && (rows.len() < 2
-                        || competition.locked.contains(&m.id)
-                        || crate::predictions::match_is_locked(m, competition.status, now)))
-            {
+            let predictable = rows.len() >= 2
+                && !competition.locked.contains(&m.id)
+                && !crate::predictions::match_is_locked(m, competition.status, now);
+            if (f.mine && !rows.iter().any(|(_, p)| p.mine)) || (f.predictable && !predictable) {
                 continue;
             }
             rows.sort_by_key(|(p, _)| (p.slot.is_none(), p.slot, p.participant_id));
@@ -187,6 +190,12 @@ impl<'a> AgendaWindow<'a> {
                 round: m.round,
                 number: m.number,
                 best_of: m.best_of,
+                current_game_number: if m.status == MatchStatus::Ongoing {
+                    competition.active_games.get(&m.id).copied()
+                } else {
+                    None
+                },
+                predictable,
                 scheduled_at: m.scheduled_at.clone(),
                 started_at: m.started_at.clone(),
                 participants: rows
@@ -194,6 +203,7 @@ impl<'a> AgendaWindow<'a> {
                     .map(|(p, entrant)| AgendaParticipant {
                         participant_id: p.participant_id,
                         name: entrant.name.clone(),
+                        image_url: entrant.image_url.clone(),
                         team_id: entrant.team_id,
                         points: p.points,
                         games_won: p.games_won,
@@ -215,10 +225,12 @@ pub(super) struct Competition<'a> {
     pub members: &'a [MatchParticipant],
     pub entrants: &'a HashMap<Uuid, Entrant>,
     pub locked: &'a HashSet<Uuid>,
+    pub active_games: &'a HashMap<Uuid, i32>,
 }
 
 pub(super) struct Entrant {
     pub name: String,
+    pub image_url: Option<String>,
     pub team_id: Option<Uuid>,
     pub mine: bool,
 }

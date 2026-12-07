@@ -7,7 +7,7 @@ use actix_web::{
 use api_public::{AppState, app, auth::Claims, config::AuthConfig, store::*};
 use common::{SECRET, call, request};
 use infra::{CachedDb, MemoryCache};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use uuid::Uuid;
 
@@ -39,10 +39,34 @@ async fn user(store: &dyn AuthStore, prefix: &str) -> UserRecord {
         .unwrap()
 }
 
+fn participant_on_page(page: &Value, id: Uuid) -> &Value {
+    page["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|m| m["participants"].as_array().unwrap())
+        .find(|p| p["participant_id"] == json!(id))
+        .unwrap()
+}
+
 async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
     let member = user(&*store, "player").await;
     let owner = user(&*store, "owner").await;
     let spectator = user(&*store, "viewer").await;
+    let avatar = "https://images.example.test/player.png";
+    let logo = "https://images.example.test/tournament-team.png";
+    let directory_logo = "https://images.example.test/global-team.png";
+    let local_logo = "https://images.example.test/local-team.png";
+    store
+        .update_user(
+            owner.id,
+            UserUpdate {
+                picture_url: Some(Some(avatar.into())),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
     let game = store
         .create_game(GameInput {
             name: format!("Game {}", Uuid::new_v4()),
@@ -71,20 +95,47 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
         is_template: false,
     };
     let private = store.create_tournament(tournament.clone()).await.unwrap();
+    let global_team = store
+        .create_team(TeamInput {
+            game_id: game.id,
+            name: "Original team".into(),
+            tag: None,
+            picture_url: Some(directory_logo.into()),
+            owner_id: member.id,
+        })
+        .await
+        .unwrap();
     let team = store
         .create_tournament_team(TournamentTeamInput {
             tournament_id: private.id,
-            team_id: None,
+            team_id: Some(global_team.id),
             name: "Blue team".into(),
             tag: None,
-            picture_url: None,
+            picture_url: Some(logo.into()),
             owner_id: member.id,
             members: vec![(member.id, TeamRole::Owner)],
         })
         .await
         .unwrap();
+    let captain = user(&*store, "captain").await;
+    let local = store
+        .create_tournament_team(TournamentTeamInput {
+            tournament_id: private.id,
+            team_id: None,
+            name: "Local team".into(),
+            tag: None,
+            picture_url: Some(local_logo.into()),
+            owner_id: captain.id,
+            members: vec![(captain.id, TeamRole::Owner)],
+        })
+        .await
+        .unwrap();
     let mut ids = Vec::new();
-    for (user_id, team_id) in [(None, Some(team.id)), (Some(owner.id), None)] {
+    for (user_id, team_id) in [
+        (None, Some(team.id)),
+        (Some(owner.id), None),
+        (None, Some(local.id)),
+    ] {
         ids.push(
             store
                 .add_participant(ParticipantInput {
@@ -104,7 +155,7 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
         format: StepFormat::Pool,
         match_type: MatchType::Duel,
         group_count: 1,
-        group_size: 2,
+        group_size: 3,
         matches_per_group: 1,
         advance_per_group: 1,
         tiebreak: json!([]),
@@ -130,10 +181,10 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
     let date = "2090-01-01T10:00:00.000000Z";
     let mut fixtures = Vec::new();
     for (at, players) in [
-        (Some(date), ids.clone()),
-        (Some(date), ids.clone()),
+        (Some(date), vec![ids[0], ids[1]]),
+        (Some(date), vec![ids[0], ids[1]]),
         (None, vec![]),
-        (Some("2001-01-01T10:00:00.000000Z"), ids.clone()),
+        (Some("2001-01-01T10:00:00.000000Z"), vec![ids[0], ids[2]]),
     ] {
         fixtures.push(
             store
@@ -250,13 +301,16 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
     assert_eq!(items[1]["game_name"], game.name);
     assert_eq!(items[1]["match_type"], "duel");
     assert_eq!(items[1]["best_of"], 3);
-    let blue = items[1]["participants"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["name"] == "Blue team")
-        .unwrap();
+    let blue = participant_on_page(&all, ids[0]);
+    assert_eq!(blue["name"], "Blue team");
     assert_eq!(blue["team_id"], json!(team.id));
+    assert_eq!(blue["image_url"], directory_logo);
+    assert_eq!(participant_on_page(&all, ids[1])["image_url"], avatar);
+    assert_eq!(participant_on_page(&all, ids[2])["image_url"], local_logo);
+    assert_eq!(items[0]["predictable"], false); // Past schedule.
+    assert_eq!(items[1]["predictable"], true);
+    assert_eq!(items[3]["predictable"], false); // Empty match.
+    assert!(items[1]["current_game_number"].is_null());
     assert_eq!(blue["points"], 0.0);
     assert!(all["next_cursor"].is_null());
     let first = get!(&member, "&limit=2");
@@ -304,6 +358,80 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
     assert_eq!(
         get!(&member, format!("&tournament_id={}", Uuid::new_v4()))["items"],
         json!([])
+    );
+
+    let scope = format!("&tournament_id={}", private.id);
+    let next_logo = "https://images.example.test/current.png";
+    for (path, picture, directory, registered) in [
+        (
+            format!("/teams/{}", global_team.id),
+            next_logo,
+            Some(next_logo),
+            Some(logo),
+        ),
+        (
+            format!("/tournament-teams/{}", team.id),
+            "",
+            Some(next_logo),
+            None,
+        ),
+        (
+            format!("/tournament-teams/{}", team.id),
+            logo,
+            Some(next_logo),
+            Some(logo),
+        ),
+        (format!("/teams/{}", global_team.id), "", None, Some(logo)),
+    ] {
+        let (status, body) = call(
+            &service,
+            request(TestRequest::patch(), &path, Some(&token(&member)))
+                .set_json(json!({ "picture_url": picture })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        for (page, expected) in [
+            (get!(&member, ""), directory),
+            (get!(&member, &scope), registered),
+        ] {
+            let linked = participant_on_page(&page, ids[0]);
+            assert_eq!(linked["image_url"], json!(expected));
+            assert_eq!(linked["team_id"], json!(team.id));
+            assert_eq!(linked["name"], "Blue team");
+            assert_eq!(participant_on_page(&page, ids[1])["image_url"], avatar);
+            assert_eq!(participant_on_page(&page, ids[2])["image_url"], local_logo);
+        }
+    }
+    assert!(store.delete_team(global_team.id).await.unwrap());
+    for page in [get!(&member, ""), get!(&member, &scope)] {
+        assert_eq!(participant_on_page(&page, ids[0])["image_url"], logo);
+        assert_eq!(participant_on_page(&page, ids[2])["image_url"], local_logo);
+    }
+
+    let first_game = store
+        .create_match_game(fixtures[0].id, json!({}))
+        .await
+        .unwrap()
+        .unwrap();
+    let live = get!(&member, "&status=ongoing");
+    assert_eq!(live["items"][0]["id"], json!(fixtures[0].id));
+    assert_eq!(live["items"][0]["current_game_number"], 1);
+    assert_eq!(live["items"][0]["predictable"], false);
+    store
+        .finish_game(GameFinish {
+            game_id: first_game.id,
+            scores: vec![],
+        })
+        .await
+        .unwrap();
+    assert!(get!(&member, "&status=ongoing")["items"][0]["current_game_number"].is_null());
+    store
+        .create_match_game(fixtures[0].id, json!({}))
+        .await
+        .unwrap();
+    assert_eq!(
+        get!(&member, "&status=ongoing")["items"][0]["current_game_number"],
+        2
     );
 
     // External teams have stable feed IDs and display names but no local owner or roster.
@@ -372,7 +500,15 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
     store.project_external(external.id, feed).await.unwrap();
     let imported = get!(&member, "&status=finished")["items"][0].clone();
     assert_eq!(imported["match_type"], "ffa");
+    assert_eq!(imported["predictable"], false);
+    assert!(imported["current_game_number"].is_null());
+    assert!(imported["participants"][0]["image_url"].is_null());
     assert_eq!(imported["tournament_name"], "Feed cup");
+    let scoped_import = get!(
+        &member,
+        format!("&tournament_id={}&status=finished", external.id)
+    );
+    assert_eq!(scoped_import["items"], json!([imported]));
     assert_eq!(imported["participants"].as_array().unwrap().len(), 3);
     assert_eq!(imported["participants"][0]["points"], 4.5);
     assert_eq!(imported["participants"][0]["result"], "win");

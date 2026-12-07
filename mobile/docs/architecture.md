@@ -24,6 +24,8 @@ Reference: [Expo Router installation](https://docs.expo.dev/router/installation/
 
 `GET /agenda` returns cursor-paginated fixtures visible to the signed-in account. The same match route serves the agenda, tournament brackets and predictions. The tournament Bracket segment selects an elimination stage and reuses the existing graph and list. Fresh, identical GETs reuse the account’s in-memory response. Concurrent requests share one in-flight request. Successful writes and relevant socket events invalidate affected reads. Pull-to-refresh requests fresh data for the current agenda. Signing out clears session data. The [mobile testing guide](testing.md) describes the TTLs and the request-count check.
 
+Home reads the account’s live and upcoming fixtures in two agenda requests. The tournament card uses the featured fixture’s stage format and match type to open its elimination bracket or the tournament standings. It makes no additional request on Home. Participant images, series scores, the active game number and prediction availability travel with each fixture. Home and the calendar share the same participant emblem and fall back to a stable icon when a photo is missing or fails to load. The prediction shortcut can reuse a previously read personal prediction without loading individual match details.
+
 The home visit records versioned progress at `/me/mobile-tour/v1`. SecureStore retains an unsynchronized acknowledgement for the same account. Searchable help articles ship with the application in English, French and Spanish and are available before login.
 
 ## Appearance, language and tab icons

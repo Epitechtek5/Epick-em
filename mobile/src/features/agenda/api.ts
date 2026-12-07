@@ -18,6 +18,7 @@ export interface AgendaFilters {
 export interface AgendaParticipant {
   participant_id: string;
   name: string;
+  image_url?: string | null;
   team_id: string | null;
   games_won: number | null;
   points: number;
@@ -41,6 +42,8 @@ export interface AgendaMatch {
   number: number | null;
   round: number | null;
   best_of: number;
+  current_game_number?: number | null;
+  predictable?: boolean;
   participants: AgendaParticipant[];
 }
 

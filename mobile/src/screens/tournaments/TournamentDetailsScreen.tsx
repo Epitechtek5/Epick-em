@@ -53,9 +53,10 @@ type Section = (typeof sections)[number];
 
 export default function TournamentDetailsScreen() {
   const { t } = useTranslation();
-  const { tournamentId, section } = useLocalSearchParams<{
+  const { tournamentId, section, stepId } = useLocalSearchParams<{
     tournamentId: string;
     section?: string;
+    stepId?: string;
   }>();
   const source = useTournamentSource();
   const [selected, setSelected] = useState<Section>(
@@ -82,7 +83,9 @@ export default function TournamentDetailsScreen() {
         ) : (
           <AgendaScreen tournamentId={tournamentId} />
         ))}
-      {selected === 'tree' && <TournamentBracket tournamentId={tournamentId} />}
+      {selected === 'tree' && (
+        <TournamentBracket tournamentId={tournamentId} initialStepId={stepId} />
+      )}
       {selected === 'ranking' && <TournamentRankingScreen />}
     </View>
   );

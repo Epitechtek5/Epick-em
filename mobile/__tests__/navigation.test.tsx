@@ -99,6 +99,16 @@ it('redirects a protected deep link to login', async () => {
   await renderRouter(routes, { initialUrl: '/profile' });
   expect(await screen.findByText('Login content')).toBeOnTheScreen();
 });
+it('returns from the calendar to Home through the branded header', async () => {
+  session('user');
+  await renderRouter(routes, { initialUrl: '/matches' });
+  expect(await screen.findByText('Agenda content')).toBeOnTheScreen();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Epick’em · Home' }),
+  );
+  expect(await screen.findByText('Home content')).toBeOnTheScreen();
+});
+
 it('waits for restoration before rendering protected navigation', async () => {
   session(null, true);
   await renderRouter(routes, { initialUrl: '/profile' });
@@ -144,7 +154,7 @@ it.each([DefaultTheme, DarkTheme])(
     });
     expect(
       screen.getAllByTestId('profile-tab-icon').map((icon) => icon.props.color),
-    ).toContain(colors[theme.dark ? 'dark' : 'light']['primary-foreground']);
+    ).toContain(colors[theme.dark ? 'dark' : 'light']['primary-text']);
   },
 );
 it.each(['user', 'watcher'] as const)(

@@ -1,47 +1,37 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
-import ArrowLeft01Icon from '@hugeicons/core-free-icons/ArrowLeft01Icon';
-import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import { AgendaDateFilter } from '@/components/agenda/AgendaDateFilter';
 import {
   AgendaFilters,
   type AgendaSelection,
 } from '@/components/agenda/AgendaFilters';
 import {
   AgendaMatchCard,
+  CompetitionHeading,
   openAgendaMatch,
 } from '@/components/agenda/AgendaMatchCard';
-import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
-import { TournamentDateField } from '@/components/tournaments/date-field';
 import { Button } from '@/components/ui/button';
 import { ScreenState } from '@/components/ui/feedback';
-import { Icon } from '@/components/ui/icon';
-import { SegmentBar } from '@/components/ui/navigation';
 import { Text } from '@/components/ui/text';
 import { useAgendaUpdates } from '@/features/agenda/live';
-import { listAgenda } from '@/features/agenda/api';
+import { listAgenda, type AgendaFilters as Query } from '@/features/agenda/api';
+import { localDay, agendaRows } from '@/features/agenda/sections';
 import { useGameResource } from '@/features/games/use-game-resource';
 import { TourAnchor, TourExample } from '@/features/guide/Tour';
 import { useTranslation } from '@/i18n';
 
-export function localDay(value: Date, offset = 0) {
-  return new Date(
-    value.getFullYear(),
-    value.getMonth(),
-    value.getDate() + offset,
-  );
-}
-type Query = NonNullable<Parameters<typeof listAgenda>[1]>;
+export { localDay } from '@/features/agenda/sections';
 
 function AgendaResults({
   query,
   header,
-  tour,
+  fixed,
 }: {
   query: Query;
   header: ReactElement;
-  tour: boolean;
+  fixed: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors[cursors.length - 1];
   const load = useCallback(
@@ -54,6 +44,18 @@ function AgendaResults({
     '/agenda',
   );
   useAgendaUpdates(data?.items ?? [], reload, query.tournament_id);
+  const rows = useMemo(
+    () =>
+      agendaRows(data?.items ?? [], new Date(), i18n.language, {
+        now: t('navigation.calendarView.now'),
+        today: t('navigation.today'),
+        upcoming: t('navigation.calendarView.upcoming'),
+        tonight: t('navigation.calendarView.tonight'),
+        results: t('navigation.calendarView.results'),
+        cancelled: t('navigation.calendarView.cancelled'),
+      }),
+    [data, i18n.language, t],
+  );
   const empty = (
     <ScreenState
       loading={loading}
@@ -67,11 +69,11 @@ function AgendaResults({
   return (
     <FlatList
       className="flex-1 bg-background"
-      contentContainerClassName="gap-3 px-5 py-4"
-      data={data?.items ?? []}
-      keyExtractor={(m) => m.id}
+      contentContainerClassName="px-4 pb-6 pt-3"
+      data={rows}
+      keyExtractor={(row) => row.key}
       ListHeaderComponent={header}
-      initialNumToRender={6}
+      initialNumToRender={12}
       windowSize={5}
       refreshControl={
         <RefreshControl
@@ -81,20 +83,53 @@ function AgendaResults({
         />
       }
       ListEmptyComponent={
-        tour && !loading && !error ? <TourExample>{empty}</TourExample> : empty
-      }
-      renderItem={({ item, index }) =>
-        tour && index === 0 ? (
-          <TourAnchor name="fixture" onActivate={() => openAgendaMatch(item)}>
-            <AgendaMatchCard match={item} />
-          </TourAnchor>
+        !fixed && !loading && !error ? (
+          <TourExample>{empty}</TourExample>
         ) : (
-          <AgendaMatchCard match={item} />
+          empty
         )
       }
+      renderItem={({ item, index }) => {
+        if (item.kind === 'section')
+          return (
+            <View className="mt-3 min-h-[42px] justify-center">
+              <Text
+                accessibilityRole="header"
+                className="text-xl font-bold tracking-tight"
+              >
+                {item.label}
+              </Text>
+            </View>
+          );
+        if (item.kind === 'competition')
+          return (
+            <View
+              className={rows[index - 1]?.kind === 'match' ? 'mt-2' : undefined}
+            >
+              <CompetitionHeading match={item.match} fixed={fixed} />
+            </View>
+          );
+        const card = (
+          <AgendaMatchCard
+            match={item.match}
+            grouped={item.last ? 'last' : 'middle'}
+            showDate={!query.from && item.match.status !== 'scheduled'}
+          />
+        );
+        return !fixed && item.first ? (
+          <TourAnchor
+            name="fixture"
+            onActivate={() => openAgendaMatch(item.match)}
+          >
+            {card}
+          </TourAnchor>
+        ) : (
+          card
+        );
+      }}
       ListFooterComponent={
         cursor || data?.next_cursor ? (
-          <View className="flex-row gap-2">
+          <View className="mt-3 flex-row gap-2">
             {cursor && (
               <Button
                 variant="outline"
@@ -120,12 +155,19 @@ function AgendaResults({
   );
 }
 
+const quickStates = [
+  { status: undefined, label: 'matches.all' },
+  { status: 'ongoing', label: 'navigation.calendarView.live' },
+  { status: 'scheduled', label: 'navigation.calendarView.upcoming' },
+  { status: 'finished', label: 'navigation.calendarView.finished' },
+] as const;
+
 export default function AgendaScreen({
   tournamentId,
 }: {
   tournamentId?: string;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [day, setDay] = useState(() => localDay(new Date()));
   const [everyDate, setEveryDate] = useState(Boolean(tournamentId));
   const [mine, setMine] = useState(false);
@@ -141,129 +183,71 @@ export default function AgendaScreen({
     }),
     [day, everyDate, mine, tournamentId, filters],
   );
-  function choose(next: Date) {
-    setDay(next);
-    setEveryDate(false);
-  }
   const header = (
-    <View className="gap-3">
+    <View>
       {!tournamentId && (
-        <Text accessibilityRole="header" variant="h3">
-          {t('navigation.agenda')}
-        </Text>
-      )}
-      <SegmentBar
-        selected={mine ? 'mine' : 'all'}
-        options={['all', 'mine'].map((key) => ({
-          key,
-          label: t('navigation.' + key),
-        }))}
-        onSelect={(key) => setMine(key === 'mine')}
-      />
-      <View className="rounded-2xl border border-border bg-card px-2 py-2">
-        <View className="flex-row items-center justify-between">
-          <Button
-            size="icon"
-            variant="ghost"
-            accessibilityLabel={t('navigation.prevDay')}
-            onPress={() => choose(localDay(day, -1))}
+        <View className="mb-3 gap-1">
+          <Text className="text-[11px] font-bold uppercase tracking-[1.4px] text-primary">
+            {t('navigation.calendarView.eyebrow')}
+          </Text>
+          <Text
+            accessibilityRole="header"
+            className="text-[32px] font-extrabold leading-[36px] tracking-[-1.6px]"
           >
-            <Icon icon={ArrowLeft01Icon} />
-          </Button>
-          <TournamentDateField
-            label={t('tournaments.chooseDate')}
-            value={day.toISOString()}
-            mode="date"
-            onChange={(value) => {
-              if (value) choose(localDay(new Date(value)));
-            }}
-            renderTrigger={(open) => (
-              <Button
-                variant="ghost"
-                accessibilityLabel={t('tournaments.chooseDate')}
-                onPress={open}
-              >
-                <Icon icon={Calendar03Icon} size={16} tone="primary" />
-                <Text className="font-semibold">
-                  {day.toLocaleDateString(i18n.language, {
-                    month: 'long',
-                    year: 'numeric',
-                  })}
-                </Text>
-              </Button>
-            )}
-          />
-          <Button
-            size="icon"
-            variant="ghost"
-            accessibilityLabel={t('navigation.nextDay')}
-            onPress={() => choose(localDay(day, 1))}
-          >
-            <Icon icon={ArrowRight01Icon} />
-          </Button>
+            {t('navigation.matches')}
+          </Text>
         </View>
-        <View className="flex-row">
-          {[-2, -1, 0, 1, 2].map((n) => {
-            const date = localDay(day, n);
-            const selected = n === 0 && !everyDate;
-            return (
-              <Pressable
-                key={n}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={date.toLocaleDateString(i18n.language, {
-                  dateStyle: 'full',
-                })}
-                onPress={() => choose(date)}
+      )}
+      <AgendaDateFilter
+        day={day}
+        everyDate={everyDate}
+        choose={(date) => {
+          setDay(date);
+          setEveryDate(false);
+        }}
+        chooseAll={() => setEveryDate(true)}
+        scope={
+          <AgendaFilters
+            value={filters}
+            onChange={setFilters}
+            fixedTournament={Boolean(tournamentId)}
+            mine={mine}
+            onScopeChange={setMine}
+          />
+        }
+      />
+      <View
+        className="mt-0.5 flex-row flex-wrap items-center gap-1"
+        accessibilityRole="tablist"
+      >
+        {quickStates.map(({ status, label }) => {
+          const selected = filters.status === status;
+          return (
+            <Pressable
+              key={label}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() =>
+                setFilters((prev) =>
+                  prev.status === status ? prev : { ...prev, status },
+                )
+              }
+              className="min-h-11 items-center justify-center px-2"
+            >
+              <Text
                 className={
-                  'min-h-14 flex-1 items-center justify-center rounded-xl ' +
-                  (selected ? 'bg-primary' : '')
+                  'text-[13px] font-semibold ' +
+                  (selected ? 'text-primary' : 'text-muted-foreground')
                 }
               >
-                <Text
-                  className={
-                    'text-xs ' +
-                    (selected
-                      ? 'text-primary-foreground'
-                      : 'text-muted-foreground')
-                  }
-                >
-                  {date.toLocaleDateString(i18n.language, { weekday: 'short' })}
-                </Text>
-                <Text
-                  className={
-                    'text-lg font-bold ' +
-                    (selected ? 'text-primary-foreground' : 'text-foreground')
-                  }
-                >
-                  {date.getDate()}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-      <View className="flex-row flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          onPress={() => choose(localDay(new Date()))}
-        >
-          <Text>{t('navigation.today')}</Text>
-        </Button>
-        <Button
-          size="sm"
-          variant={everyDate ? 'secondary' : 'ghost'}
-          accessibilityState={{ selected: everyDate }}
-          onPress={() => setEveryDate(true)}
-        >
-          <Text>{t('navigation.everyDate')}</Text>
-        </Button>
-        <AgendaFilters
-          value={filters}
-          onChange={setFilters}
-          fixedTournament={Boolean(tournamentId)}
-        />
+                {t(label)}
+              </Text>
+              {selected && (
+                <View className="absolute bottom-px left-2 right-2 h-[3px] rounded-full bg-[var(--primary-text)]" />
+              )}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -272,7 +256,7 @@ export default function AgendaScreen({
       key={JSON.stringify(query)}
       query={query}
       header={header}
-      tour={!tournamentId}
+      fixed={Boolean(tournamentId)}
     />
   );
 }

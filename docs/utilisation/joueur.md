@@ -17,8 +17,8 @@ En cas de coupure pendant la consultation d’un match, la fiche conserve son sc
 
 | Onglet | Parcours |
 | --- | --- |
-| **Accueil** | Touchez la carte de votre match en cours ou à venir pour ouvrir sa fiche. L’enveloppe ouvre les invitations et les réponses. |
-| **Matchs** | Choisissez **Mes matchs** ou **Tous les matchs**. Touchez un jour, ou le mois pour ouvrir le calendrier. **Toutes les dates** inclut les rencontres sans horaire. Les filtres combinent jeu, tournoi et état. |
+| **Accueil** | **Ouvrir le match** affiche la fiche de la rencontre en direct ou à venir. Le nom du tournoi ouvre son tableau de bord. La carte **Ton tournoi** ouvre directement le tableau de l’étape pour un duel à élimination, ou le classement pour les autres formats. Le prochain rendez-vous et le raccourci de pronostic ouvrent la rencontre correspondante. L’enveloppe regroupe les invitations et les réponses. |
+| **Matchs** | Touchez **Aujourd’hui** pour changer de jour ou choisir **Toutes les dates**, qui inclut aussi les rencontres sans horaire. **Tous les matchs** permet de choisir **Mes matchs** et de filtrer par jeu ou tournoi. **En direct**, **À venir** et **Terminés** filtrent par état. Touchez les adversaires pour ouvrir le match ou le nom du tournoi pour ouvrir la compétition. |
 | **Tournois** | Retrouvez vos tournois, les annuaires des jeux et des équipes. Dans un tournoi, **Aperçu** donne accès aux inscriptions, aux étapes et au Pick’em. **Matchs**, **Tableau** et **Classement** ouvrent les autres vues. |
 | **Pronos** | **À jouer** ouvre les rencontres dont les pronostics sont encore ouverts. **Historique** retrouve le choix enregistré et ses points. |
 | **Profil** | **Mes équipes**, **Invitations** et **Mon compte et mes réglages** donnent accès à votre équipe, à la sécurité du compte, à la langue, au thème et aux notifications. |
@@ -29,7 +29,9 @@ En revenant dans un onglet, l’application réutilise les lectures récentes de
 
 Tout compte peut créer une équipe pour un jeu. Le propriétaire **invite** (personne précise ou lien) ;
 l'invité accepte ou refuse dans *Invitations*. Rôles : membre ou remplaçant. Pour un tournoi, l'équipe
-est copiée : la modifier ensuite ne change pas celle du tournoi.
+est copiée. L’accueil et l’agenda général affichent le logo actuel de l’équipe de l’annuaire.
+Dans l’agenda filtré sur un tournoi, la rencontre affiche le logo de l’équipe inscrite à ce tournoi.
+Son propriétaire peut le personnaliser depuis la fiche de l’équipe du tournoi.
 
 ## S'inscrire à un tournoi
 

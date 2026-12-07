@@ -491,6 +491,31 @@ it('bounds freshness and refreshes the changed tournament and aggregate views af
   }
 });
 
+it('keeps agenda reads warm on team lookups and rejected logo edits', async () => {
+  await authenticate();
+  const agenda = '/agenda?mine=true&status=ongoing';
+  const team = '/teams/' + id;
+  const get = jest
+    .mocked(fetch)
+    .mockClear()
+    .mockResolvedValueOnce(response(200, ['original']))
+    .mockResolvedValueOnce(
+      response(200, { picture_url: 'https://images.test/a.png' }),
+    )
+    .mockResolvedValueOnce(response(422));
+  await client.request(agenda);
+  await client.request(team);
+  await expect(client.request(agenda)).resolves.toEqual(['original']);
+  await expect(
+    client.request(team, {
+      method: 'PATCH',
+      body: JSON.stringify({ picture_url: 'invalid' }),
+    }),
+  ).rejects.toMatchObject({ status: 422 });
+  await expect(client.request(agenda)).resolves.toEqual(['original']);
+  expect(get).toHaveBeenCalledTimes(3);
+});
+
 it('never returns a pre-mutation answer from a slow request that outlives the write', async () => {
   await authenticate();
   let resolve!: (value: Response) => void;

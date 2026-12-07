@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { useCallback, useState, type ComponentProps } from 'react';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ArrowDown01Icon from '@hugeicons/core-free-icons/ArrowDown01Icon';
 import FilterIcon from '@hugeicons/core-free-icons/FilterIcon';
 import { Button } from '@/components/ui/button';
 import { ScreenState } from '@/components/ui/feedback';
@@ -94,38 +95,70 @@ function DirectoryPage({
   );
 }
 
+export function AgendaFilterButton({
+  icon,
+  label,
+  expanded,
+  onPress,
+}: {
+  icon: ComponentProps<typeof Icon>['icon'];
+  label: string;
+  expanded: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+      className="min-h-11 max-w-full flex-row items-center gap-1 rounded-[10px] bg-secondary pl-2.5 pr-1.5 active:bg-accent"
+    >
+      <Icon icon={icon} size={15} tone="primary" />
+      <Text numberOfLines={1} className="shrink text-[13px] font-medium">
+        {label}
+      </Text>
+      <Icon icon={ArrowDown01Icon} size={13} />
+    </Pressable>
+  );
+}
+
 export function AgendaFilters({
   value,
   onChange,
   fixedTournament,
+  mine,
+  onScopeChange,
 }: {
   value: AgendaSelection;
   onChange: (selection: AgendaSelection) => void;
   fixedTournament?: boolean;
+  mine: boolean;
+  onScopeChange: (mine: boolean) => void;
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [directory, setDirectory] = useState<Directory>();
+  const count = [
+    value.status === 'cancelled',
+    value.game,
+    value.tournament,
+  ].filter(Boolean).length;
+  const scope = t(mine ? 'navigation.mine' : 'navigation.all');
   return (
     <>
-      <Button
-        variant="outline"
+      <AgendaFilterButton
+        label={count ? scope + ' · ' + count : scope}
+        icon={FilterIcon}
+        expanded={open}
         onPress={() => {
           setDraft(value);
           setDirectory(undefined);
           setOpen(true);
         }}
-      >
-        <Icon icon={FilterIcon} size={16} />
-        <Text>
-          {t('navigation.filters', {
-            count: [value.status, value.game, value.tournament].filter(Boolean)
-              .length,
-          })}
-        </Text>
-      </Button>
+      />
       <Modal
         visible={open}
         transparent
@@ -145,6 +178,23 @@ export function AgendaFilters({
               contentContainerClassName="gap-3"
               keyboardShouldPersistTaps="handled"
             >
+              <View className="gap-1">
+                {[false, true].map((personal) => (
+                  <Button
+                    key={String(personal)}
+                    variant={personal === mine ? 'secondary' : 'ghost'}
+                    accessibilityState={{ selected: personal === mine }}
+                    onPress={() => {
+                      onScopeChange(personal);
+                      setOpen(false);
+                    }}
+                  >
+                    <Text>
+                      {t(personal ? 'navigation.mine' : 'navigation.all')}
+                    </Text>
+                  </Button>
+                ))}
+              </View>
               <Text className="font-semibold">{t('matches.statusLabel')}</Text>
               <SegmentBar
                 selected={draft.status ?? ''}

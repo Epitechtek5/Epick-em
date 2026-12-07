@@ -8,9 +8,9 @@ impl MemoryStore {
         user: &UserRecord,
         f: &AgendaFilter,
     ) -> Vec<AgendaMatch> {
-        let tournaments: Vec<_> = {
+        let (tournaments, active_games, directory_logos) = {
             let state = self.state();
-            state
+            let tournaments: Vec<_> = state
                 .tournaments
                 .iter()
                 .filter(|t| {
@@ -18,7 +18,24 @@ impl MemoryStore {
                         && f.game_id.is_none_or(|id| id == t.game_id)
                 })
                 .cloned()
-                .collect()
+                .collect();
+            let mut active_games = std::collections::HashMap::<_, i32>::new();
+            for game in &state.match_games {
+                if game.status == MatchStatus::Ongoing {
+                    let number = active_games.entry(game.match_id).or_insert(game.number);
+                    *number = (*number).max(game.number);
+                }
+            }
+            let directory_logos = if f.tournament_id.is_none() {
+                state
+                    .teams
+                    .iter()
+                    .map(|t| (t.id, t.picture_url.clone()))
+                    .collect()
+            } else {
+                HashMap::new()
+            };
+            (tournaments, active_games, directory_logos)
         };
         let now = now_rfc3339();
         let mut window = AgendaWindow::new(f);
@@ -69,23 +86,30 @@ impl MemoryStore {
                 .iter()
                 .filter(|p| p.tournament_id == id)
                 .map(|p| {
-                    let name = state
+                    let (name, image_url) = state
                         .users
                         .iter()
                         .find(|u| Some(u.id) == p.user_id)
-                        .map(|u| u.username.clone())
+                        .map(|u| (u.username.clone(), u.picture_url.clone()))
                         .or_else(|| {
                             state
                                 .tournament_teams
                                 .iter()
                                 .find(|t| Some(t.id) == p.tournament_team_id)
-                                .map(|t| t.name.clone())
+                                .map(|t| {
+                                    let logo = t
+                                        .team_id
+                                        .and_then(|id| directory_logos.get(&id))
+                                        .unwrap_or(&t.picture_url);
+                                    (t.name.clone(), logo.clone())
+                                })
                         })
-                        .unwrap_or_else(|| p.id.to_string());
+                        .unwrap_or_else(|| (p.id.to_string(), None));
                     (
                         p.id,
                         Entrant {
                             name,
+                            image_url,
                             team_id: p.tournament_team_id,
                             mine: p.user_id == Some(user.id)
                                 || (p.user_id.is_none() && is_team_member(p.tournament_team_id)),
@@ -107,6 +131,7 @@ impl MemoryStore {
                     members: &state.match_participants,
                     entrants: &entrants,
                     locked: &state.prediction_locks,
+                    active_games: &active_games,
                 },
                 matches,
                 &now,
