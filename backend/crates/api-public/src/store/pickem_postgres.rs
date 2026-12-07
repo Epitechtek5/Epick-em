@@ -206,14 +206,14 @@ impl PickemStore for PgStore {
             .map(|score| serde_json::to_string(&score))
             .transpose()
             .map_err(|err| StoreError::Other(format!("Invalid predicted score: {err}")))?;
-        let row = sqlx::query_as::<_, PredictionRow>(&format!(
+        let row = sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO prediction (user_id, tournament_id, match_id, winner_id, ranking, score) \
              VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) \
              ON CONFLICT (user_id, match_id) DO UPDATE SET winner_id = EXCLUDED.winner_id, \
              ranking = EXCLUDED.ranking, score = EXCLUDED.score, outcome = 'pending', points = 0, updated_at = now() \
              RETURNING {}",
             prediction_columns()
-        ))
+        )))
         .bind(input.user_id)
         .bind(input.tournament_id)
         .bind(input.match_id)
@@ -230,10 +230,10 @@ impl PickemStore for PgStore {
         user_id: Uuid,
         match_id: Uuid,
     ) -> Result<Option<Prediction>, StoreError> {
-        sqlx::query_as::<_, PredictionRow>(&format!(
+        sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM prediction WHERE user_id = $1 AND match_id = $2",
             prediction_columns()
-        ))
+        )))
         .bind(user_id)
         .bind(match_id)
         .fetch_optional(&self.pool)
@@ -252,10 +252,10 @@ impl PickemStore for PgStore {
     }
 
     async fn list_match_predictions(&self, match_id: Uuid) -> Result<Vec<Prediction>, StoreError> {
-        sqlx::query_as::<_, PredictionRow>(&format!(
+        sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM prediction WHERE match_id = $1 ORDER BY created_at, id",
             prediction_columns()
-        ))
+        )))
         .bind(match_id)
         .fetch_all(&self.pool)
         .await?
@@ -269,11 +269,11 @@ impl PickemStore for PgStore {
         user_id: Uuid,
         tournament_id: Option<Uuid>,
     ) -> Result<Vec<Prediction>, StoreError> {
-        sqlx::query_as::<_, PredictionRow>(&format!(
+        sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM prediction WHERE user_id = $1 \
              AND ($2::uuid IS NULL OR tournament_id = $2) ORDER BY created_at DESC, id",
             prediction_columns()
-        ))
+        )))
         .bind(user_id)
         .bind(tournament_id)
         .fetch_all(&self.pool)
@@ -287,10 +287,10 @@ impl PickemStore for PgStore {
         &self,
         tournament_id: Uuid,
     ) -> Result<Vec<Prediction>, StoreError> {
-        sqlx::query_as::<_, PredictionRow>(&format!(
+        sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM prediction WHERE tournament_id = $1 ORDER BY created_at, id",
             prediction_columns()
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -300,11 +300,11 @@ impl PickemStore for PgStore {
     }
 
     async fn create_question(&self, input: QuestionInput) -> Result<Question, StoreError> {
-        let row = sqlx::query_as::<_, QuestionRow>(&format!(
+        let row = sqlx::query_as::<_, QuestionRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO pickem_question (tournament_id, kind, params, points, locks_at, opens_at) \
              VALUES ($1, $2, $3::jsonb, $4, $5::timestamptz, $6::timestamptz) RETURNING {}",
             question_columns()
-        ))
+        )))
         .bind(input.tournament_id)
         .bind(input.kind.as_str())
         .bind(input.params.to_string())
@@ -317,10 +317,10 @@ impl PickemStore for PgStore {
     }
 
     async fn find_question(&self, id: Uuid) -> Result<Option<Question>, StoreError> {
-        sqlx::query_as::<_, QuestionRow>(&format!(
+        sqlx::query_as::<_, QuestionRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM pickem_question WHERE id = $1",
             question_columns()
-        ))
+        )))
         .bind(id)
         .fetch_optional(&self.pool)
         .await?
@@ -329,11 +329,11 @@ impl PickemStore for PgStore {
     }
 
     async fn list_questions(&self, tournament_id: Uuid) -> Result<Vec<Question>, StoreError> {
-        sqlx::query_as::<_, QuestionRow>(&format!(
+        sqlx::query_as::<_, QuestionRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM pickem_question WHERE tournament_id = $1 \
              ORDER BY locks_at, created_at, id",
             question_columns()
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -347,11 +347,11 @@ impl PickemStore for PgStore {
         id: Uuid,
         update: QuestionUpdate,
     ) -> Result<Option<Question>, StoreError> {
-        sqlx::query_as::<_, QuestionRow>(&format!(
+        sqlx::query_as::<_, QuestionRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE pickem_question SET points = coalesce($2, points), \
              locks_at = coalesce($3::timestamptz, locks_at) WHERE id = $1 RETURNING {}",
             question_columns()
-        ))
+        )))
         .bind(id)
         .bind(update.points)
         .bind(update.locks_at)
@@ -390,13 +390,13 @@ impl PickemStore for PgStore {
     }
 
     async fn upsert_answer(&self, input: AnswerInput) -> Result<Answer, StoreError> {
-        let row = sqlx::query_as::<_, AnswerRow>(&format!(
+        let row = sqlx::query_as::<_, AnswerRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO pickem_answer (question_id, tournament_id, user_id, answer) \
              VALUES ($1, $2, $3, $4::jsonb) \
              ON CONFLICT (question_id, user_id) DO UPDATE SET answer = EXCLUDED.answer, \
              outcome = 'pending', points = 0, updated_at = now() RETURNING {}",
             answer_columns()
-        ))
+        )))
         .bind(input.question_id)
         .bind(input.tournament_id)
         .bind(input.user_id)
@@ -411,11 +411,11 @@ impl PickemStore for PgStore {
         user_id: Uuid,
         tournament_id: Uuid,
     ) -> Result<Vec<Answer>, StoreError> {
-        sqlx::query_as::<_, AnswerRow>(&format!(
+        sqlx::query_as::<_, AnswerRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM pickem_answer WHERE user_id = $1 AND tournament_id = $2 \
              ORDER BY created_at, id",
             answer_columns()
-        ))
+        )))
         .bind(user_id)
         .bind(tournament_id)
         .fetch_all(&self.pool)
@@ -429,10 +429,10 @@ impl PickemStore for PgStore {
         &self,
         tournament_id: Uuid,
     ) -> Result<Vec<Answer>, StoreError> {
-        sqlx::query_as::<_, AnswerRow>(&format!(
+        sqlx::query_as::<_, AnswerRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM pickem_answer WHERE tournament_id = $1 ORDER BY created_at, id",
             answer_columns()
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -458,11 +458,11 @@ impl PickemStore for PgStore {
         &self,
         tournament_id: Uuid,
     ) -> Result<Vec<PredictionConfig>, StoreError> {
-        sqlx::query_as::<_, ConfigRow>(&format!(
+        sqlx::query_as::<_, ConfigRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM prediction_config WHERE tournament_id = $1 \
              ORDER BY step_id IS NOT NULL, step_id",
             config_columns()
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -484,18 +484,18 @@ impl PickemStore for PgStore {
         .bind(input.step_id)
         .execute(&mut *tx)
         .await?;
-        let row = sqlx::query_as::<_, ConfigRow>(&format!(
+        let row = sqlx::query_as::<_, ConfigRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO prediction_config (tournament_id, step_id, mode, winner_points, \
              exact_score_bonus, round_weights, locks_at) \
              VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz) RETURNING {}",
             config_columns()
-        ))
+        )))
         .bind(input.tournament_id)
         .bind(input.step_id)
         .bind(input.mode.as_str())
         .bind(input.winner_points)
         .bind(input.exact_score_bonus)
-        .bind(serde_json::to_string(&input.round_weights).unwrap_or_else(|_| "[]".into()))
+        .bind(serde_json::json!(input.round_weights).to_string())
         .bind(input.locks_at)
         .fetch_one(&mut *tx)
         .await?;
@@ -534,16 +534,16 @@ impl PickemStore for PgStore {
         .await?;
         let mut created = Vec::new();
         for v in voided {
-            let row = sqlx::query_as::<_, CancellationRow>(&format!(
+            let row = sqlx::query_as::<_, CancellationRow>(sqlx::AssertSqlSafe(format!(
                 "INSERT INTO pickem_cancellation (question_id, tournament_id, reason, user_ids) \
                  VALUES ($1, $2, $3, $4::jsonb) ON CONFLICT (question_id) DO NOTHING \
                  RETURNING {}",
                 cancellation_columns()
-            ))
+            )))
             .bind(v.question_id)
             .bind(v.tournament_id)
             .bind(v.reason.as_str())
-            .bind(serde_json::to_string(&v.user_ids).unwrap_or_else(|_| "[]".into()))
+            .bind(serde_json::json!(v.user_ids).to_string())
             .fetch_optional(&mut *tx)
             .await?;
             if let Some(row) = row {
@@ -558,10 +558,10 @@ impl PickemStore for PgStore {
         &self,
         tournament_id: Uuid,
     ) -> Result<Vec<Cancellation>, StoreError> {
-        sqlx::query_as::<_, CancellationRow>(&format!(
+        sqlx::query_as::<_, CancellationRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM pickem_cancellation WHERE tournament_id = $1 ORDER BY created_at",
             cancellation_columns()
-        ))
+        )))
         .bind(tournament_id)
         .fetch_all(&self.pool)
         .await?
@@ -649,13 +649,13 @@ pub(super) async fn save_resolution_in(
         let (ids, outcomes, points) = columns(rows);
         // Seules les lignes dont l'issue change sont réécrites : une résolution rejouée ne
         // touche rien.
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE {table} AS t SET outcome = u.outcome, points = u.points, \
                  updated_at = now() \
                  FROM unnest($1::uuid[], $2::text[], $3::float8[]) AS u(id, outcome, points) \
                  WHERE t.id = u.id AND t.tournament_id = $4 \
                  AND (t.outcome <> u.outcome OR t.points <> u.points)"
-        ))
+        )))
         .bind(&ids)
         .bind(&outcomes)
         .bind(&points)

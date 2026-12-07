@@ -23,7 +23,7 @@ fn token(user: &UserRecord) -> String {
             auth_time: 0,
             exp: 4_102_444_800,
         },
-        &jsonwebtoken::EncodingKey::from_secret(SECRET.as_bytes()),
+        &jsonwebtoken::EncodingKey::from_secret(SECRET.as_bytes()).unwrap(),
     )
     .unwrap()
 }

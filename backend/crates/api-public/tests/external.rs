@@ -850,9 +850,9 @@ async fn import_sync_and_delete_on_postgres() {
     // Redis : la base n'en contient rien.
     check_projection(&app, &s, &source).await;
     for table in ["tournament_participant", "step"] {
-        let rows: i64 = sqlx::query_scalar(&format!(
+        let rows: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT count(*) FROM {table} WHERE tournament_id = $1::uuid"
-        ))
+        )))
         .bind(&tournament)
         .fetch_one(&pool)
         .await
@@ -1290,7 +1290,8 @@ async fn check_predictions_in_db(
     );
     assert_eq!(
         count("SELECT count(*) FROM pickem_answer WHERE tournament_id = $1::uuid").await,
-        1
+        5,
+        "winner (player), ranking and total (player and admin)"
     );
     assert_eq!(
         count(

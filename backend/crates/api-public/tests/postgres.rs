@@ -2402,9 +2402,9 @@ async fn match_tables_enforce_their_constraints() {
     let in_game = |points: &'static str| {
         let pool = pool.clone();
         async move {
-            sqlx::query(&format!(
+            sqlx::query(sqlx::AssertSqlSafe(format!(
                 "INSERT INTO match_game_participant (game_id, participant_id) VALUES ($1, $2); {points}"
-            ))
+            )))
             .bind(game_id_row)
             .bind(participant.id)
             .execute(&pool)
@@ -6148,4 +6148,46 @@ async fn prediction_config_and_cancellations_are_scoped_unique_and_idempotent() 
         .unwrap();
     assert_eq!(again.len(), 1);
     assert_eq!(again[0].question_id, first.id);
+
+    // Predictions with an exact score are listed per match and per spectator, and the
+    // tournament is queued for resolution.
+    let fan = user(&store, "fan").await;
+    let match_id = Uuid::new_v4();
+    let saved = pickem
+        .upsert_prediction(api_public::store::PredictionInput {
+            user_id: fan,
+            tournament_id: tournament.id,
+            match_id,
+            winner_id: Some(Uuid::new_v4()),
+            ranking: None,
+            score: Some(api_public::store::DuelScore {
+                winner_games: 2,
+                loser_games: 1,
+            }),
+        })
+        .await
+        .unwrap();
+    assert_eq!(saved.score.unwrap().loser_games, 1);
+    assert_eq!(
+        pickem.list_match_predictions(match_id).await.unwrap(),
+        vec![saved.clone()]
+    );
+    assert_eq!(
+        pickem
+            .list_user_predictions(fan, Some(tournament.id))
+            .await
+            .unwrap(),
+        vec![saved.clone()]
+    );
+    assert_eq!(
+        pickem.list_user_predictions(fan, None).await.unwrap(),
+        vec![saved]
+    );
+    assert!(
+        pickem
+            .tournaments_to_resolve(10_000)
+            .await
+            .unwrap()
+            .contains(&tournament.id)
+    );
 }

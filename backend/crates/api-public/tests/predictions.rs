@@ -1280,3 +1280,114 @@ async fn prediction_modes_points_and_round_weights_are_configurable() {
         (json!("correct"), json!(20.0))
     );
 }
+
+#[actix_web::test]
+async fn a_pending_step_takes_its_own_setting_until_it_starts() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let a = arena(&app, store).await;
+    let tid = &a.tournament;
+    // A draft tournament whose second step has not started can still be configured.
+    let (_, current) = get(&app, &format!("/tournaments/{tid}"), &a.admin).await;
+    let (status, draft) = post(
+        &app,
+        "/tournaments",
+        &a.admin,
+        json!({
+            "game_id": current["game_id"], "name": "Draft", "start_date": "2098-11-14T18:00:00Z",
+            "end_date": "2098-11-15T18:00:00Z", "participant_type": "solo", "max_participants": 4,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{draft}");
+    let draft = id(&draft);
+    let mut created = Vec::new();
+    for (position, size) in [(1, 4), (2, 2)] {
+        let (status, step) = post(
+            &app,
+            &format!("/tournaments/{draft}/steps"),
+            &a.admin,
+            json!({
+                "position": position, "format": "pool", "match_type": "ffa", "group_count": 1,
+                "group_size": size, "matches_per_group": 1, "advance_per_group": 1,
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{step}");
+        created.push(step);
+    }
+    let next = &created[1];
+    let next = id(next);
+    let path = format!("/tournaments/{draft}/steps/{next}/prediction-config");
+    for locks_at in ["tomorrow", "2000-01-01T00:00:00Z"] {
+        let (status, error) = put(
+            &app,
+            &path,
+            &a.admin,
+            json!({ "mode": "bracket", "locks_at": locks_at }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+        assert!(error["errors"]["locks_at"].is_string(), "{error}");
+    }
+    let (status, saved) = put(
+        &app,
+        &path,
+        &a.admin,
+        json!({ "mode": "bracket", "locks_at": FUTURE, "round_weights": [1, 2] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["step_id"], next.as_str());
+    assert_eq!(saved["phase_locks_at"], "2099-01-01T00:00:00.000000Z");
+    let (_, shown) = get(
+        &app,
+        &format!("/tournaments/{draft}/prediction-config"),
+        &a.admin,
+    )
+    .await;
+    let row = shown
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["step_id"] == next.as_str())
+        .unwrap();
+    assert_eq!(
+        (row["configured"].clone(), row["mode"].clone()),
+        (json!(true), json!("bracket"))
+    );
+    // Unknown step, then removal back to the tournament default.
+    let (status, _) = put(
+        &app,
+        &format!(
+            "/tournaments/{tid}/steps/{}/prediction-config",
+            Uuid::new_v4()
+        ),
+        &a.admin,
+        json!({ "mode": "match" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(delete(&app, &path, &a.fans[0]).await, StatusCode::FORBIDDEN);
+    assert_eq!(delete(&app, &path, &a.admin).await, StatusCode::NO_CONTENT);
+    assert_eq!(delete(&app, &path, &a.admin).await, StatusCode::NOT_FOUND);
+
+    // Once the tournament is over, nothing changes any more.
+    post(
+        &app,
+        &format!("/tournaments/{tid}/status"),
+        &a.admin,
+        json!({ "status": "finished" }),
+    )
+    .await;
+    let (status, _) = put(
+        &app,
+        &format!("/tournaments/{tid}/prediction-config"),
+        &a.admin,
+        json!({ "mode": "match" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let started = format!("/tournaments/{tid}/steps/{}/prediction-config", a.step);
+    assert_eq!(delete(&app, &started, &a.admin).await, StatusCode::CONFLICT);
+}

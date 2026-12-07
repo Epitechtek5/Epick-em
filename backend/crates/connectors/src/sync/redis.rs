@@ -192,9 +192,9 @@ impl RedisSyncStore {
         Ok(self
             .db
             .read(&self.links_key(), LINK_TTL, |pool| async move {
-                Ok(sqlx::query_as::<_, LinkRow>(&format!(
+                Ok(sqlx::query_as::<_, LinkRow>(sqlx::AssertSqlSafe(format!(
                     "SELECT {LINK_COLUMNS} FROM external_sources ORDER BY created_at, id"
-                ))
+                )))
                 .fetch_all(&pool)
                 .await?
                 .into_iter()
@@ -208,9 +208,9 @@ impl RedisSyncStore {
         Ok(self
             .db
             .read_optional(&self.key("link", id), LINK_TTL, |pool| async move {
-                Ok(sqlx::query_as::<_, LinkRow>(&format!(
+                Ok(sqlx::query_as::<_, LinkRow>(sqlx::AssertSqlSafe(format!(
                     "SELECT {LINK_COLUMNS} FROM external_sources WHERE id = $1"
-                ))
+                )))
                 .bind(id)
                 .fetch_optional(&pool)
                 .await?
@@ -320,12 +320,12 @@ impl SyncStore for RedisSyncStore {
         now: i64,
     ) -> Result<(SourceRecord, bool), StoreError> {
         let reference = &source.reference;
-        let inserted = sqlx::query_as::<_, LinkRow>(&format!(
+        let inserted = sqlx::query_as::<_, LinkRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO external_sources \
                (provider, external_id, reference, event_ids, tournament_id) \
              VALUES ($1, $2, $3, $4, $5) \
              ON CONFLICT (provider, external_id) DO NOTHING RETURNING {LINK_COLUMNS}"
-        ))
+        )))
         .bind(&reference.provider)
         .bind(&reference.external_id)
         .bind(Json(reference))
@@ -353,9 +353,9 @@ impl SyncStore for RedisSyncStore {
                 .map_err(redis_error)?;
             return Ok((record(link, state), true));
         }
-        let existing = sqlx::query_as::<_, LinkRow>(&format!(
+        let existing = sqlx::query_as::<_, LinkRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {LINK_COLUMNS} FROM external_sources WHERE provider = $1 AND external_id = $2"
-        ))
+        )))
         .bind(&reference.provider)
         .bind(&reference.external_id)
         .fetch_one(self.db.pool())

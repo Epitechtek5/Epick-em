@@ -886,4 +886,402 @@ mod tests {
             None
         );
     }
+
+    use crate::store::{MatchGameParticipant, StepRules, TournamentSettings};
+    use serde_json::json;
+
+    fn tournament(status: TournamentStatus) -> Tournament {
+        use crate::store::{ParticipantType, TeamScoringMode};
+        Tournament {
+            id: Uuid::nil(),
+            game_id: Uuid::nil(),
+            name: "T".into(),
+            description: None,
+            start_date: String::new(),
+            end_date: String::new(),
+            registration_open_at: None,
+            registration_close_at: None,
+            participant_type: ParticipantType::Solo,
+            max_participants: 8,
+            team_scoring_mode: TeamScoringMode::None,
+            team_scoring_n: None,
+            settings: TournamentSettings::solo(),
+            status,
+            owner_id: None,
+            is_template: false,
+            check_in_settled_at: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn step(status: StepStatus) -> Step {
+        Step {
+            id: Uuid::new_v4(),
+            tournament_id: Uuid::nil(),
+            position: 1,
+            format: crate::store::StepFormat::Pool,
+            match_type: crate::store::MatchType::Ffa,
+            group_count: 1,
+            group_size: 4,
+            matches_per_group: 1,
+            advance_per_group: 1,
+            tiebreak: json!([]),
+            rules: StepRules::default(),
+            status,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn facts_of(status: TournamentStatus, steps: Vec<Step>) -> TournamentFacts {
+        TournamentFacts {
+            tournament: tournament(status),
+            steps,
+            step_participants: HashMap::new(),
+            points: HashMap::new(),
+            matches: Vec::new(),
+            games: Vec::new(),
+        }
+    }
+
+    fn question(kind: QuestionKind, params: Value) -> Question {
+        Question {
+            id: Uuid::new_v4(),
+            tournament_id: Uuid::nil(),
+            kind,
+            params,
+            points: 10,
+            opens_at: String::new(),
+            locks_at: String::new(),
+            created_at: String::new(),
+        }
+    }
+
+    fn answer(value: Value) -> Answer {
+        Answer {
+            id: Uuid::new_v4(),
+            question_id: Uuid::nil(),
+            tournament_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            answer: value,
+            outcome: PickOutcome::Pending,
+            points: 0.0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn game(status: MatchStatus, attributes: Value) -> MatchGame {
+        MatchGame {
+            id: Uuid::new_v4(),
+            match_id: Uuid::new_v4(),
+            number: 1,
+            status,
+            attributes,
+            started_at: None,
+            ended_at: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+            participants: vec![MatchGameParticipant {
+                participant_id: Uuid::new_v4(),
+                stats: json!({}),
+                points: 0.0,
+                rank: None,
+                result: None,
+            }],
+        }
+    }
+
+    const ALL: [QuestionKind; 7] = [
+        QuestionKind::TournamentWinner,
+        QuestionKind::TopScorer,
+        QuestionKind::StepQualifiers,
+        QuestionKind::MostPicked,
+        QuestionKind::Total,
+        QuestionKind::Ranking,
+        QuestionKind::YesNo,
+    ];
+
+    fn unavailable_reason() -> Resolution {
+        Resolution::Void(CancellationReason::DataUnavailable)
+    }
+
+    fn removed() -> Resolution {
+        Resolution::Void(CancellationReason::SubjectRemoved)
+    }
+
+    #[test]
+    fn a_cancelled_tournament_cancels_every_family() {
+        let facts = facts_of(TournamentStatus::Cancelled, Vec::new());
+        for kind in ALL {
+            assert_eq!(
+                resolve_question(&question(kind, json!({})), &facts),
+                Resolution::Void(CancellationReason::TournamentCancelled),
+                "{kind:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn missing_data_waits_while_the_tournament_is_played() {
+        let open = step(StepStatus::Ongoing);
+        let facts = facts_of(TournamentStatus::Ongoing, vec![open.clone()]);
+        for (kind, params) in [
+            (QuestionKind::TournamentWinner, json!({})),
+            (QuestionKind::TopScorer, json!({})),
+            (QuestionKind::StepQualifiers, json!({ "step_id": open.id })),
+            (QuestionKind::MostPicked, json!({ "stat": "character" })),
+            (QuestionKind::Total, json!({ "metric": "matches" })),
+            (QuestionKind::Ranking, json!({ "size": 2 })),
+            (QuestionKind::YesNo, json!({ "predicate": "decider_game" })),
+        ] {
+            let q = question(kind, params);
+            assert_eq!(
+                resolve_question(&q, &facts),
+                Resolution::Pending,
+                "{kind:?}"
+            );
+            assert_eq!(question_answers(&q, &facts).0, None);
+        }
+    }
+
+    #[test]
+    fn a_finished_tournament_without_the_fact_or_the_subject_is_void() {
+        let unfinished = step(StepStatus::Ongoing);
+        let facts = facts_of(TournamentStatus::Finished, vec![unfinished.clone()]);
+        for (kind, params, expected) in [
+            (
+                QuestionKind::TournamentWinner,
+                json!({}),
+                unavailable_reason(),
+            ),
+            (QuestionKind::TopScorer, json!({}), unavailable_reason()),
+            (
+                QuestionKind::TopScorer,
+                json!({ "stat": "kills" }),
+                unavailable_reason(),
+            ),
+            (
+                QuestionKind::StepQualifiers,
+                json!({ "step_id": unfinished.id }),
+                unavailable_reason(),
+            ),
+            (
+                QuestionKind::StepQualifiers,
+                json!({ "step_id": Uuid::new_v4() }),
+                removed(),
+            ),
+            (QuestionKind::StepQualifiers, json!({}), removed()),
+            (QuestionKind::MostPicked, json!({}), removed()),
+            (
+                QuestionKind::MostPicked,
+                json!({ "stat": "character" }),
+                unavailable_reason(),
+            ),
+            (QuestionKind::Total, json!({}), removed()),
+            (
+                QuestionKind::Total,
+                json!({ "metric": "elsewhere" }),
+                removed(),
+            ),
+            (
+                QuestionKind::Total,
+                json!({ "metric": "games" }),
+                unavailable_reason(),
+            ),
+            (QuestionKind::Total, json!({ "metric": "stat" }), removed()),
+            (
+                QuestionKind::Total,
+                json!({ "metric": "stat", "stat": "kills" }),
+                unavailable_reason(),
+            ),
+            (QuestionKind::Ranking, json!({ "size": 1 }), removed()),
+            (
+                QuestionKind::Ranking,
+                json!({ "size": 2 }),
+                unavailable_reason(),
+            ),
+            (QuestionKind::YesNo, json!({}), removed()),
+            (
+                QuestionKind::YesNo,
+                json!({ "predicate": "decider_game" }),
+                unavailable_reason(),
+            ),
+            (
+                QuestionKind::YesNo,
+                json!({ "predicate": "stat_threshold", "stat": "kills" }),
+                removed(),
+            ),
+            (
+                QuestionKind::YesNo,
+                json!({ "predicate": "stat_threshold", "stat": "kills", "at_least": 1 }),
+                unavailable_reason(),
+            ),
+        ] {
+            let q = question(kind, params.clone());
+            assert_eq!(resolve_question(&q, &facts), expected, "{kind:?} {params}");
+        }
+        // Without any step, a ranking has no subject left.
+        let empty = facts_of(TournamentStatus::Finished, Vec::new());
+        assert_eq!(
+            resolve_question(
+                &question(QuestionKind::Ranking, json!({ "size": 2 })),
+                &empty
+            ),
+            removed()
+        );
+        assert_eq!(
+            question_answers(&question(QuestionKind::TournamentWinner, json!({})), &empty).0,
+            Some(Vec::new())
+        );
+    }
+
+    #[test]
+    fn games_matches_and_ties_are_counted_from_the_recorded_data() {
+        let last = step(StepStatus::Finished);
+        let mut facts = facts_of(TournamentStatus::Finished, vec![last.clone()]);
+        facts.games = vec![
+            game(MatchStatus::Finished, json!({ "map": "bind" })),
+            game(MatchStatus::Cancelled, json!({ "map": "ascent" })),
+        ];
+        assert_eq!(
+            resolve_question(
+                &question(QuestionKind::Total, json!({ "metric": "games" })),
+                &facts
+            ),
+            Resolution::Known(Truth::Number(1.0))
+        );
+        // A match played without game records still counts its participants' selections.
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        let mut first = participant(a, 1, MatchResult::Win);
+        first.stats = json!({ "character": "jett" });
+        let mut second = participant(b, 2, MatchResult::Loss);
+        second.stats = json!({ "total": { "character": "jett" } });
+        facts
+            .matches
+            .push((a_match(MatchStatus::Finished), vec![first, second]));
+        assert_eq!(
+            resolve_question(
+                &question(QuestionKind::MostPicked, json!({ "stat": "character" })),
+                &facts
+            ),
+            Resolution::Known(Truth::Choices(vec!["jett".into()]))
+        );
+        // Two participants tied on the first place: the asked order is undefined.
+        facts.step_participants.insert(
+            last.id,
+            vec![
+                (a, Some(1), StepParticipantStatus::In),
+                (b, Some(1), StepParticipantStatus::In),
+            ],
+        );
+        assert_eq!(
+            resolve_question(
+                &question(QuestionKind::Ranking, json!({ "size": 2 })),
+                &facts
+            ),
+            unavailable_reason()
+        );
+    }
+
+    #[test]
+    fn malformed_or_mismatched_answers_score_nothing() {
+        let id = Uuid::new_v4();
+        let facts = facts_of(TournamentStatus::Finished, Vec::new());
+        let known = |truth| Resolution::Known(truth);
+        for (kind, truth, bad) in [
+            (
+                QuestionKind::TournamentWinner,
+                Truth::Participants(vec![id]),
+                json!({ "participant_id": 1 }),
+            ),
+            (
+                QuestionKind::StepQualifiers,
+                Truth::Participants(vec![id]),
+                json!({ "participant_id": id }),
+            ),
+            (
+                QuestionKind::MostPicked,
+                Truth::Choices(vec!["jett".into()]),
+                json!({ "choice": 3 }),
+            ),
+            (
+                QuestionKind::Total,
+                Truth::Number(0.0),
+                json!({ "value": true }),
+            ),
+            (
+                QuestionKind::Ranking,
+                Truth::Order(vec![id]),
+                json!({ "participant_ids": "x" }),
+            ),
+            (
+                QuestionKind::YesNo,
+                Truth::Boolean(true),
+                json!({ "value": 1 }),
+            ),
+            (
+                QuestionKind::YesNo,
+                Truth::Number(1.0),
+                json!({ "value": true }),
+            ),
+        ] {
+            let score = score_resolved(
+                &answer(bad),
+                &question(kind, json!({})),
+                &known(truth),
+                &facts,
+            );
+            assert_eq!(score, Score::VOID, "{kind:?}");
+        }
+        let pending = score_answer(
+            &answer(json!({ "value": 3 })),
+            &question(QuestionKind::Total, json!({ "metric": "matches" })),
+            &facts_of(TournamentStatus::Ongoing, Vec::new()),
+        );
+        assert_eq!(pending, Score::PENDING);
+    }
+
+    #[test]
+    fn a_prediction_without_choice_or_with_many_participants() {
+        let prediction = Prediction {
+            id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            tournament_id: Uuid::nil(),
+            match_id: Uuid::nil(),
+            winner_id: None,
+            ranking: None,
+            score: None,
+            outcome: PickOutcome::Pending,
+            points: 0.0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        let scoring = MatchScoring::default();
+        assert_eq!(
+            score_prediction(&prediction, &MatchState::Pending, &[], &scoring, None),
+            Score::VOID
+        );
+        // A duel prediction on a three-way match has no exact score to compare.
+        let (a, b, c) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let three = [
+            participant(a, 1, MatchResult::Win),
+            participant(b, 2, MatchResult::Loss),
+            participant(c, 3, MatchResult::Loss),
+        ];
+        let winner = Prediction {
+            winner_id: Some(a),
+            score: Some(crate::store::DuelScore {
+                winner_games: 2,
+                loser_games: 0,
+            }),
+            ..prediction
+        };
+        let state = match_state(Some(&a_match(MatchStatus::Finished)), &three);
+        assert_eq!(
+            score_prediction(&winner, &state, &three, &scoring, Some(1)).points,
+            10.0
+        );
+    }
 }
