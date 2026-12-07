@@ -11,6 +11,7 @@ import type {
   TournamentParticipant,
 } from '@/features/tournaments/types'
 import { BOB, CAROL, GAME_A, jsonResponse, ME, renderApp, routeFetch, signInAs, TT_MINE, USERS, userResponse, noInvitations } from '@/test/render'
+import { ELIM_ONGOING, POOL_GROUPS, POOLS_ONGOING, elimBracket } from '@/test/matches'
 import { P_BOB, P_ME, SOLO } from '@/test/tournaments'
 
 // Issue #147 : configuration étendue, inscriptions (approbation, liste d'attente, champs
@@ -417,6 +418,59 @@ describe('Pages publiques', () => {
     expect(within(participants).getByText('bob')).toBeInTheDocument()
     expect((await screen.findAllByText('bob')).length).toBeGreaterThan(1)
     expect(screen.queryByRole('button', { name: 'S’inscrire' })).not.toBeInTheDocument()
+  })
+
+  it('pagine le catalogue puis revient à la première page en changeant de statut', async () => {
+    const firstPage = Array.from({ length: 13 }, (_, index) => ({
+      ...PUBLIC, id: `${PUBLIC.id.slice(0, -2)}${String(index).padStart(2, '0')}`, name: `Coupe ${index + 1}`,
+    }))
+    routeFetch((path) => {
+      const url = new URL(path, 'https://example.test')
+      if (url.pathname !== '/public/tournaments') return jsonResponse(404)
+      if (url.searchParams.get('status') === 'finished') return jsonResponse(200, [])
+      return jsonResponse(200, url.searchParams.get('offset') === '12' ? firstPage.slice(12) : firstPage)
+    })
+    const user = userEvent.setup()
+    renderApp('/public/tournaments')
+    expect(await screen.findAllByRole('link', { name: /^Coupe / })).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Page suivante' }))
+    expect(await screen.findByRole('link', { name: 'Coupe 13' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Page suivante' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Page précédente' }))
+    expect(await screen.findByRole('link', { name: 'Coupe 1' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Page suivante' }))
+    await screen.findByRole('link', { name: 'Coupe 13' })
+    await user.click(screen.getByRole('button', { name: 'Terminé' }))
+    expect(await screen.findByText('Aucun tournoi public pour le moment.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Page précédente' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tous les statuts' }))
+    expect(await screen.findByRole('link', { name: 'Coupe 1' })).toBeVisible()
+  })
+
+  it('affiche le tableau en cours et permet de consulter les poules précédentes sans connexion', async () => {
+    const base = `/public/tournaments/${PUBLIC.id}`
+    routeFetch((path, init) => {
+      expect(init.headers.Authorization).toBeUndefined()
+      if (path === base) return jsonResponse(200, PUBLIC)
+      if (path === `${base}/steps`) return jsonResponse(200, [ELIM_ONGOING, { ...POOLS_ONGOING, status: 'finished' }])
+      if (path === `${base}/steps/${ELIM_ONGOING.id}/matches`) return jsonResponse(200, elimBracket())
+      if (path === `${base}/steps/${POOLS_ONGOING.id}/ranking`) return jsonResponse(200, POOL_GROUPS)
+      if (path.startsWith(`${base}/participants?`)) return jsonResponse(200, PEOPLE)
+      if (path.startsWith(`${base}/`)) return jsonResponse(200, [])
+      return jsonResponse(404)
+    })
+    const user = userEvent.setup()
+    renderApp(base)
+    const chooser = await screen.findByRole('combobox', { name: 'Étape affichée' })
+    expect(chooser).toHaveValue(ELIM_ONGOING.id)
+    const bracket = await screen.findByRole('region', { name: /Tableau d’élimination/ })
+    expect(within(bracket).getAllByRole('link', { name: /bob/ })[0]).toHaveAttribute('href', base)
+
+    await user.selectOptions(chooser, POOLS_ONGOING.id)
+    expect(await screen.findByRole('heading', { name: 'Groupe 1' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Groupe 2' })).toBeVisible()
+    expect(screen.getByText('Aucun match n’a encore été créé pour cette étape.')).toBeVisible()
+    expect(screen.queryByRole('region', { name: /Tableau d’élimination/ })).not.toBeInTheDocument()
   })
 
   it('un tournoi sur invitation (404) ne révèle rien', async () => {

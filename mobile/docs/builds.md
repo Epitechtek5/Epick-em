@@ -22,6 +22,8 @@ On Windows, both commands copy the app and installed dependencies into a tempora
 
 The script generates Android configuration and runs Gradle `assembleRelease`, producing a self-contained APK with bundled JavaScript. Expo's generated release configuration uses its development/debug signing key by default. This is suitable for a demonstration, not store distribution. A newly generated debug key can differ between runs: uninstall an older demo if Android rejects an update for mismatched signatures. No private production key is stored in the repository or Docker image.
 
+On Windows, Expo prebuild writes a 3 GiB Gradle heap limit, a 1.5 GiB Metaspace limit and a four-worker limit from `plugins/with-android-build-resources.js`. These settings survive clean prebuilds and leave room for Kotlin when it compiles inside the Gradle JVM. Gradle user-home properties take precedence over project properties, so check for older `org.gradle.jvmargs` or `org.gradle.workers.max` overrides there if the same error recurs.
+
 An emulator or physical device must be visible to `adb devices`; a device needs USB debugging enabled. For interactive source development, use `npx expo run:android` with the SDK configured, then Metro. `npm run android` compiles and launches the native development app. Emulators do not need to run in Docker.
 
 ## iOS simulator

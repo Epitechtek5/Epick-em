@@ -319,3 +319,131 @@ it('retains the verified address while showing a resend action for its replaceme
     params: { email: 'pending@example.com' },
   });
 });
+
+describe('account management failure and recovery', () => {
+  function asAdmin(id = user.id) {
+    jest
+      .mocked(useAuth)
+      .mockReturnValue({ ...auth, user: { ...user, id, role: 'admin' } });
+  }
+
+  it.each([true, false])(
+    'confirms deletion and selects the correct session destination (self: %s)',
+    async (self) => {
+      asAdmin(self ? user.id : 'admin-id');
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      try {
+        jest.mocked(accounts.deleteUser).mockResolvedValue(undefined);
+        await render(<AdminUserScreen />);
+        await fireEvent.press(
+          await screen.findByLabelText('Delete user alice'),
+        );
+        expect(accounts.deleteUser).not.toHaveBeenCalled();
+        await act(async () =>
+          alert.mock.calls[0][2]
+            ?.find((button) => button.style === 'destructive')
+            ?.onPress?.(),
+        );
+        expect(accounts.deleteUser).toHaveBeenCalledWith(auth.token, user.id);
+        expect(auth.clearSession).toHaveBeenCalledTimes(self ? 1 : 0);
+        expect(router.replace).toHaveBeenCalledWith(
+          self ? '/login' : '/(authenticated)/(tabs)/users',
+        );
+      } finally {
+        alert.mockRestore();
+      }
+    },
+  );
+
+  it('can retry loading a user and open the administration screen', async () => {
+    asAdmin();
+    jest.mocked(accounts.getUser).mockRejectedValueOnce(new Error('offline'));
+    await render(<UserDetailsScreen />);
+    await fireEvent.press(await screen.findByText('Retry'));
+    await fireEvent.press(await screen.findByLabelText('Manage alice'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(authenticated)/admin/[id]',
+      params: { id: user.id },
+    });
+  });
+
+  it('keeps the administrative form after a failed save and allows a retry', async () => {
+    asAdmin('admin-id');
+    jest.mocked(accounts.getUser).mockRejectedValueOnce(new Error('offline'));
+    jest
+      .mocked(accounts.updateUser)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ...user, username: 'renamed' });
+    await render(<AdminUserScreen />);
+    await fireEvent.press(await screen.findByText('Retry'));
+    await fireEvent.changeText(
+      await screen.findByLabelText('Username'),
+      'renamed',
+    );
+    await fireEvent.press(screen.getByLabelText('Save changes'));
+    await waitFor(() => expect(accounts.updateUser).toHaveBeenCalledTimes(1));
+    expect(router.replace).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Save changes'));
+    expect(await screen.findByText('renamed')).toBeOnTheScreen();
+    expect(accounts.updateUser).toHaveBeenCalledTimes(2);
+  });
+
+  it('restores directory results after a failed first load', async () => {
+    jest
+      .mocked(accounts.listUsers)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([user]);
+    await render(<UsersScreen />);
+    await fireEvent.press(await screen.findByText('Retry'));
+    expect(
+      await screen.findByLabelText('View profile for alice'),
+    ).toBeOnTheScreen();
+  });
+});
+
+it('keeps the session and lets the user retry a failed account deletion', async () => {
+  jest.mocked(accounts.deleteMe).mockRejectedValueOnce(new Error('offline'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await render(
+      <PreferencesProvider>
+        <ProfileScreen />
+      </PreferencesProvider>,
+    );
+    await fireEvent.press(await screen.findByLabelText('Delete my account'));
+    await act(async () =>
+      alert.mock.lastCall?.[2]
+        ?.find((button) => button.style === 'destructive')
+        ?.onPress?.(),
+    );
+    expect(
+      await screen.findByText(
+        'Unable to contact the server. Please try again.',
+      ),
+    ).toBeOnTheScreen();
+    expect(auth.clearSession).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Delete my account'));
+    expect(alert).toHaveBeenCalledTimes(2);
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+it('reloads retained user rows when a refresh fails', async () => {
+  jest
+    .mocked(accounts.listUsers)
+    .mockResolvedValueOnce([user])
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([{ ...user, username: 'renamed' }]);
+  await render(<UsersScreen />);
+  await screen.findByLabelText('View profile for alice');
+  await act(async () => {
+    await screen.getByLabelText('Refresh users').props.onRefresh();
+  });
+  expect(screen.getByLabelText('View profile for alice')).toBeOnTheScreen();
+  await fireEvent.press(await screen.findByText('Retry'));
+  expect(
+    await screen.findByLabelText('View profile for renamed'),
+  ).toBeOnTheScreen();
+});

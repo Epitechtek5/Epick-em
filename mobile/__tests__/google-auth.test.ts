@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from 'expo';
+import { isRunningInExpoGo, requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -21,6 +21,7 @@ jest.mock('expo-constants', () => ({
 }));
 jest.mock('expo', () => ({
   ...jest.requireActual('expo'),
+  isRunningInExpoGo: jest.fn(),
   requireOptionalNativeModule: jest.fn(),
 }));
 jest.mock('expo-web-browser', () => ({
@@ -62,6 +63,7 @@ beforeEach(async () => {
   jest.resetAllMocks();
   jest.mocked(requireOptionalNativeModule).mockReturnValue(null);
   Constants.expoConfig!.extra!.buildProfile = 'production';
+  Constants.expoConfig!.extra!.googleRedirectUri = redirect;
   delete process.env.EXPO_PUBLIC_API_URL;
   jest.mocked(SecureStore.getItemAsync).mockImplementation(async () => saved);
   jest
@@ -96,6 +98,51 @@ it('opens the system auth browser with server PKCE and retains no application to
   });
   expect(saved).toBeNull();
 });
+it.each([
+  'https://other.example/auth/google/callback',
+  `${redirect}/other`,
+  `${redirect}?unexpected=1`,
+])(
+  'rejects mismatched redirects before opening the browser: %s',
+  async (url) => {
+    authorize(url);
+    await expect(startGoogle()).rejects.toMatchObject({
+      code: 'oauth_configuration',
+    });
+    expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
+    expect(saved).toBeNull();
+  },
+);
+it('rejects Google sign-in when the build has no HTTPS application link', async () => {
+  delete Constants.expoConfig!.extra!.googleRedirectUri;
+  authorize();
+  await expect(startGoogle()).rejects.toMatchObject({
+    code: 'oauth_configuration',
+  });
+  expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
+});
+it('rejects Google sign-in in Expo Go even when the project declares a link', async () => {
+  jest.mocked(isRunningInExpoGo).mockReturnValue(true);
+  authorize();
+  await expect(startGoogle()).rejects.toMatchObject({
+    code: 'oauth_configuration',
+  });
+  expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
+});
+it('allows Android to deliver the application link after the browser reports dismissal', async () => {
+  Platform.OS = 'android';
+  authorize();
+  jest.mocked(WebBrowser.openAuthSessionAsync).mockResolvedValue({
+    type: 'dismiss',
+  } as WebBrowser.WebBrowserAuthSessionResult);
+
+  await expect(startGoogle()).resolves.toBeNull();
+  await expect(
+    consumeGoogle(`${redirect}?state=expected&code=code`, null),
+  ).resolves.toEqual({ state: 'expected', code: 'code', linking: false });
+  expect(saved).toBeNull();
+});
+
 it('opens Chrome with the loopback redirect and completes the Android app return once', async () => {
   Platform.OS = 'android';
   Constants.expoConfig!.extra!.buildProfile = 'demo-emulator';
@@ -126,6 +173,7 @@ it('opens Chrome with the loopback redirect and completes the Android app return
 it('returns from a supported Android Auth Tab with the callback URL', async () => {
   Platform.OS = 'android';
   Constants.expoConfig!.extra!.buildProfile = 'demo-emulator';
+  delete Constants.expoConfig!.extra!.googleRedirectUri;
   const authorizationUrl = authorize(localRedirect);
   const callbackUrl = `${localAppLink}?state=expected&code=code`;
   const openAsync = jest.fn().mockResolvedValue({

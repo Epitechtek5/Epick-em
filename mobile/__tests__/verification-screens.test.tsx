@@ -8,6 +8,7 @@ import {
   verifyEmail,
   resendVerification,
 } from '../src/features/auth/verification';
+import i18n from '@/i18n';
 import { ApiError } from '../src/lib/api';
 
 jest.mock('expo-router', () => ({
@@ -91,4 +92,31 @@ it('enrolls a historical account without forwarding its password to navigation',
     pathname: '/verification-pending',
     params: { email: 'legacy@example.com', cooldown: '1' },
   });
+});
+
+it('validates new email addresses before enrollment and reports denial and address conflicts', async () => {
+  jest
+    .mocked(enrollEmail)
+    .mockRejectedValueOnce(new ApiError(401, 'denied'))
+    .mockRejectedValueOnce(new ApiError(409, 'unavailable', 'email_taken'));
+  await render(<Enroll />);
+  await fireEvent.changeText(screen.getByLabelText('Username'), 'legacy');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'password123');
+  await fireEvent.press(
+    screen.getByRole('button', { name: i18n.t('verification.enroll') }),
+  );
+  expect(await screen.findByText(i18n.t('validation.email'))).toBeOnTheScreen();
+  expect(enrollEmail).not.toHaveBeenCalled();
+  await fireEvent.changeText(
+    screen.getByLabelText('Email address'),
+    'legacy@example.com',
+  );
+  for (const key of ['verification.denied', 'errors.emailConflict']) {
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('verification.enroll') }),
+    );
+    expect(await screen.findByText(i18n.t(key))).toBeOnTheScreen();
+  }
+  await fireEvent.press(screen.getByText(i18n.t('register.login')));
+  expect(router.replace).toHaveBeenCalledWith('/login');
 });

@@ -5,7 +5,8 @@ import { expect, it, vi } from 'vitest'
 
 const publicDir = resolve(import.meta.dirname, '../../public')
 const page = readFileSync(resolve(publicDir, 'google-oauth-callback.html'), 'utf8')
-const script = readFileSync(resolve(publicDir, 'google-oauth-callback.js'), 'utf8')
+const scriptPath = resolve(publicDir, 'google-oauth-callback.js')
+const script = readFileSync(scriptPath, 'utf8')
 const callbackUrl = 'http://localhost:3000/auth/google/callback'
 const intentSuffix = '#Intent;scheme=epickem;package=com.epickem.mobile;end'
 
@@ -27,7 +28,7 @@ function renderCallback(url, userAgent = 'Chrome on Android', storage = new Map(
     },
     URL,
     URLSearchParams,
-  })
+  }, { filename: scriptPath })
   return { link: document.getElementById('open-app'), replaceState, navigate }
 }
 

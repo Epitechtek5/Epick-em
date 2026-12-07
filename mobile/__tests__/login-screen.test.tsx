@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import LoginScreen from '../src/screens/auth/LoginScreen';
 import { useAuth } from '../src/features/auth/session';
+import SecondFactorScreen from '@/screens/auth/SecondFactorScreen';
+import i18n from '@/i18n';
 import { ApiError } from '../src/lib/api';
 jest.mock('../src/features/auth/session', () => ({ useAuth: jest.fn() }));
 jest.mock('expo-router', () => ({
@@ -88,4 +90,43 @@ it('opens pending verification after the backend validates credentials', async (
     pathname: '/verification-pending',
     params: { email: 'alice@example.com' },
   });
+});
+
+it('clears failed second factor codes, retries, and cancels an expired challenge', async () => {
+  const challenge = jest
+    .fn()
+    .mockRejectedValueOnce(new ApiError(401, 'denied', 'invalid_second_factor'))
+    .mockResolvedValueOnce(undefined);
+  const clearSession = jest.fn().mockResolvedValue(undefined);
+  const session = {
+    ...useAuth(),
+    secondFactorRequired: true,
+    verifySecondFactor: challenge,
+    clearSession,
+  };
+  jest.mocked(useAuth).mockReturnValue(session);
+  const view = await render(<SecondFactorScreen />);
+  const field = () => screen.getByLabelText(i18n.t('security.code'));
+  await fireEvent.changeText(field(), '012345');
+  await fireEvent.press(screen.getByText(i18n.t('security.verify')));
+  expect(
+    await screen.findByText(i18n.t('security.errors.invalid_second_factor')),
+  ).toBeOnTheScreen();
+  expect(field()).toHaveDisplayValue('');
+  await fireEvent.changeText(field(), '123456');
+  await fireEvent.press(screen.getByText(i18n.t('security.verify')));
+  expect(challenge).toHaveBeenLastCalledWith('123456');
+  expect(
+    screen.queryByText(i18n.t('security.errors.invalid_second_factor')),
+  ).toBeNull();
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ ...session, secondFactorRequired: false });
+  await view.rerender(<SecondFactorScreen />);
+  expect(
+    screen.getByText(i18n.t('security.errors.challenge_expired')),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText(i18n.t('common.cancel')));
+  expect(clearSession).toHaveBeenCalled();
+  expect(router.replace).toHaveBeenCalledWith('/login');
 });

@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from 'expo';
+import { isRunningInExpoGo, requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -84,7 +84,8 @@ export async function startGoogle(accountId: string | null = null) {
     ['localhost', '127.0.0.1', '[::1]'].includes(callback.hostname) &&
     allowsLocalGoogleCallback();
   if (
-    (!local && callback.protocol !== 'https:') ||
+    isRunningInExpoGo() ||
+    (!local && redirect !== Constants.expoConfig?.extra?.googleRedirectUri) ||
     callback.pathname !== CALLBACK_PATH ||
     callback.username ||
     callback.password ||
@@ -93,7 +94,7 @@ export async function startGoogle(accountId: string | null = null) {
   ) {
     throw new ApiError(
       400,
-      'HTTPS application links required',
+      'Google redirect does not match the native application link',
       'oauth_configuration',
     );
   }
@@ -133,6 +134,8 @@ export async function startGoogle(accountId: string | null = null) {
     );
     if (current !== generation) return null;
     if (response.type === 'success') return response.url;
+    // Android can report a foreground event before delivering the App Link.
+    if (Platform.OS === 'android' && response.type === 'dismiss') return null;
     await cancelGoogle();
     return null;
   } catch (error) {

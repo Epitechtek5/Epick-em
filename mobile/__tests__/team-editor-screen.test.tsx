@@ -5,10 +5,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../src/features/auth/session';
 import * as gamesApi from '../src/features/games/api';
-import { CreateTeamScreen } from '../src/screens/teams/TeamEditorScreen';
+import {
+  CreateTeamScreen,
+  EditTeamScreen,
+  EditTournamentTeamScreen,
+  CreateTournamentTeamScreen,
+} from '../src/screens/teams/TeamEditorScreen';
 import * as teamsApi from '../src/features/teams/api';
 import { ApiError } from '../src/lib/api';
 import i18n from '../src/i18n';
@@ -22,7 +27,7 @@ jest.mock('../src/features/games/api');
 jest.mock('../src/features/teams/api');
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn() },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: jest.fn(() => ({})),
   useFocusEffect: (callback: () => void) => {
     const { useEffect } = jest.requireActual<typeof import('react')>('react');
     useEffect(callback, [callback]);
@@ -190,4 +195,64 @@ it('renders the searchable game picker in French', async () => {
   );
   expect(await screen.findByLabelText('Rechercher un jeu')).toBeOnTheScreen();
   expect(screen.getByText('Nom de l’équipe')).toBeOnTheScreen();
+});
+
+it.each([false, true])(
+  'edits only changed fields of the owned team, tournament scoped: %s',
+  async (tournament) => {
+    jest
+      .mocked(useLocalSearchParams)
+      .mockReturnValue({ id: teamId, tournamentId: 'cup' });
+    const owned = {
+      ...team,
+      owner_id: session.user.id,
+      tournament_id: 'cup',
+      team_id: null,
+    };
+    jest.mocked(teamsApi.getTeam).mockResolvedValue(owned);
+    jest.mocked(teamsApi.getTournamentTeam).mockResolvedValue(owned);
+    const save = tournament
+      ? teamsApi.updateTournamentTeam
+      : teamsApi.updateTeam;
+    await render(
+      tournament ? <EditTournamentTeamScreen /> : <EditTeamScreen />,
+    );
+    await screen.findByDisplayValue(team.name);
+    await fireEvent.press(screen.getByText('Save changes'));
+    expect(await screen.findByText(i18n.t('form.noChanges'))).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Team name'), 'Updated');
+    await fireEvent.press(screen.getByText('Save changes'));
+    expect(save).toHaveBeenCalledWith(session.token, team.id, {
+      name: 'Updated',
+    });
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: tournament
+        ? '/(authenticated)/tournament-teams/[id]'
+        : '/(authenticated)/teams/[id]',
+      params: { id: team.id },
+    });
+  },
+);
+it('prevents a non-owner from editing and creates a tournament-local team without a game picker', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: teamId });
+  jest.mocked(teamsApi.getTeam).mockResolvedValue(team);
+  const view = await render(<EditTeamScreen />);
+  expect(
+    await screen.findByText(i18n.t('teams.errors.ownerOnly')),
+  ).toBeOnTheScreen();
+  jest.mocked(useLocalSearchParams).mockReturnValue({ tournamentId: 'cup' });
+  jest
+    .mocked(teamsApi.createTournamentTeam)
+    .mockResolvedValue({ ...team, team_id: null, tournament_id: 'cup' });
+  await view.rerender(<CreateTournamentTeamScreen />);
+  await fireEvent.changeText(
+    screen.getByLabelText('Team name'),
+    'Tournament squad',
+  );
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect(teamsApi.createTournamentTeam).toHaveBeenCalledWith(
+    session.token,
+    'cup',
+    { name: 'Tournament squad', tag: undefined, picture_url: undefined },
+  );
 });

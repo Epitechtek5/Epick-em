@@ -11,6 +11,7 @@ npm ci            # installe les dépendances (lockfile)
 npm run dev       # serveur de dev sur http://localhost:5173
 npm run lint      # oxlint
 npm test          # vitest (une seule exécution)
+npm run test:coverage  # couverture des lignes, seuil global de 90 %, rapports dans coverage/
 npm run build     # typecheck + build de production dans dist/
 ```
 
