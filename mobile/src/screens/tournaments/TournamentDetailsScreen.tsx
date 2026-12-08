@@ -1,6 +1,7 @@
 import AgendaScreen from '@/screens/agenda/AgendaScreen';
 import TournamentRankingScreen from './TournamentRankingScreen';
 import ExternalCompetitionScreen from './ExternalCompetitionScreen';
+import { TournamentBracketPreview } from '@/components/predictions/TournamentBracketPreview';
 import { TournamentBracket } from '@/components/tournaments/TournamentBracket';
 import { SegmentBar, MenuRow } from '@/components/ui/navigation';
 import HierarchySquare01Icon from '@hugeicons/core-free-icons/HierarchySquare01Icon';
@@ -367,6 +368,11 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
           <Text variant="muted">{tournament.description}</Text>
         ) : null}
       </View>
+
+      <TournamentBracketPreview
+        tournamentId={tournamentId}
+        participants={data.participants}
+      />
 
       <MenuRow
         icon={HierarchySquare01Icon}

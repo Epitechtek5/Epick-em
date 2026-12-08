@@ -8,6 +8,7 @@
 
 pub mod agenda;
 pub mod auth;
+mod bracket_predictions;
 pub mod config;
 pub mod error;
 pub mod events;

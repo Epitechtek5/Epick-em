@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0026-bracket-predictions
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE prediction ADD COLUMN bracket_step_id uuid;
+              ALTER TABLE prediction DROP CONSTRAINT prediction_user_match_key;
+              ALTER TABLE prediction ADD CONSTRAINT prediction_user_match_scope_key
+                UNIQUE NULLS NOT DISTINCT (user_id, match_id, bracket_step_id);
+              CREATE INDEX prediction_bracket_scope_idx ON prediction (user_id, bracket_step_id)
+                WHERE bracket_step_id IS NOT NULL;
+              COMMENT ON COLUMN prediction.bracket_step_id IS
+                'Full-phase pick scope; null for an individual match prediction. Imported steps have no foreign key.';
+      rollback:
+        - sql:
+            sql: |
+              ALTER TABLE prediction DISABLE TRIGGER guard_prediction;
+              DELETE FROM prediction WHERE bracket_step_id IS NOT NULL;
+              ALTER TABLE prediction ENABLE TRIGGER guard_prediction;
+              ALTER TABLE prediction DROP CONSTRAINT prediction_user_match_scope_key;
+              DROP INDEX prediction_bracket_scope_idx;
+              ALTER TABLE prediction DROP COLUMN bracket_step_id;
+              ALTER TABLE prediction ADD CONSTRAINT prediction_user_match_key UNIQUE (user_id, match_id);

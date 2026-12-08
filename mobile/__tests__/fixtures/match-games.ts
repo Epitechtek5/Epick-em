@@ -103,6 +103,7 @@ export const context: MatchContext = {
   },
   groups: [],
   participants: [],
+  identities: {},
   names: { [alice]: 'Alice', [bob]: 'Bob' },
   matches: [match],
   visible: [match],

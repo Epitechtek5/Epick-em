@@ -44,7 +44,7 @@ export function ParticipantEmblem({
   size = 'compact',
 }: {
   participant: ParticipantIdentity;
-  size?: 'compact' | 'hero';
+  size?: 'compact' | 'choice' | 'hero';
 }) {
   const [failedUri, setFailedUri] = useState<string>();
   const emblem = emblemFor(participant.team_id ?? participant.participant_id);
@@ -99,6 +99,13 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     borderBottomLeftRadius: 19,
     borderBottomRightRadius: 19,
+  },
+  choice: {
+    width: 31,
+    height: 32,
+    borderRadius: 9,
+    borderBottomLeftRadius: 11,
+    borderBottomRightRadius: 11,
   },
   compact: {
     width: 23,

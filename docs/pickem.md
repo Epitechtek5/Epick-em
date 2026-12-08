@@ -11,8 +11,9 @@ leur attribue des points, additionnés dans les classements. Routes et règles :
 | Notation pure (issues, points, égalités, barème `MatchScoring`) | `domain::pickem` |
 | Tables `prediction`, `pickem_question`, `pickem_answer`, `pickem_resolution` | `db/changelog/0019-predictions-pickem.yaml` |
 | Tables `prediction_config`, `pickem_cancellation` | `db/changelog/0025-prediction-config-and-cancellations.yaml` |
+| Portée de tableau `prediction.bracket_step_id` | `db/changelog/0026-bracket-predictions.yaml` |
 | Persistance | `api-public/src/store/pickem*.rs` (trait `PickemStore`, en mémoire et PostgreSQL) |
-| Routes | `api-public/src/predictions.rs`, `api-public/src/pickem.rs`, `api-public/src/prediction_config.rs` |
+| Routes | `api-public/src/predictions.rs`, `api-public/src/bracket_predictions.rs`, `api-public/src/pickem.rs`, `api-public/src/prediction_config.rs` |
 | Résolution | `api-public/src/resolution.rs`, lancée par api-internal (`RESOLVE_INTERVAL_SECS`) |
 
 Les pronostics sont des données d'Epick'em : ils sont en base même pour un tournoi importé,
@@ -63,7 +64,10 @@ sont donc pas proposées).
 
 `GET /tournaments/{id}/pickem/templates` n'offre que ce qui est résoluble : `param_options` énumère les valeurs permises
 (statistiques du jeu, mesures, événements) et `reason` dit pourquoi un modèle manque. Pour un tournoi importé, la raison
-tient compte des capacités observées chez la source (`Capabilities`).
+tient compte des capacités observées chez la source (`Capabilities`). Les spectateurs lisent
+`options`, `stat_label` et `supported` sur chaque question de `GET /tournaments/{id}/pickem`.
+Ce contrat permet d’afficher les libellés de jeu et de masquer l’édition des questions que
+les données actuelles ne permettent plus de résoudre.
 
 ### Pronostics de match : mode, points et rondes
 
@@ -75,10 +79,34 @@ points sont ceux d'avant). Les points d'un duel et le bonus sont multipliés par
 - `match` : le pronostic ferme avec son match (statut, début, heure prévue, tournoi terminé).
 - `bracket` : toute l'étape ferme à `locks_at` (sinon le premier `scheduled_at` de l'étape) ou dès qu'elle a commencé,
   vérifié à l'écriture avec l'horloge du serveur (`predictions::phase_locked`) ; le verrou du match s'applique toujours.
-- `combined` : verrou du match seul pour l'instant ; l'échéance de phase servira aux pronostics de tableau complet (#238).
+- `combined` garde l’échéance de chaque match pour les pronostics individuels. Le tableau complet possède son échéance de phase, définie par `locks_at` ou le premier match prévu, et se ferme aussi au premier match compétitif.
+
 
 Le réglage d'une étape ne change plus une fois l'étape commencée, ni celui du tournoi une fois le tournoi terminé. Le
 déclencheur PostgreSQL `guard_prediction` ne vérifie que le verrou du match ; l'échéance de phase l'est dans l'API.
+
+### Tableaux complets
+
+L’API expose les phases proposées sur `GET /tournaments/{id}/bracket-predictions`. Le détail
+et l’écriture utilisent `GET` et `PUT /tournaments/{id}/steps/{step_id}/bracket-prediction`.
+Le client envoie `{"picks":[{"match_id":"…","winner_id":"…"}]}` avec un choix pour chaque
+match compétitif. Les exemptions se propagent automatiquement. Les liens du tableau
+déterminent quels participants peuvent être pronostiqués aux tours suivants. L’écriture
+valide et enregistre la phase en une seule opération.
+
+Le détail distingue les inscrits d’entrée (`{participant_id}`), un gagnant ou un perdant
+issu d’un match précédent (`{match_id, result}`), et un emplacement vide (`null`). Un match
+conditionnel de grande finale peut devenir sans objet selon le résultat de la série. Les
+choix de tableau utilisent `bracket_step_id`, ce qui permet à un pronostic individuel et
+un choix de tableau de coexister en mode `combined`. La résolution et les classements
+prennent en compte les deux portées.
+
+Dans une phase d’élimination, le tableau peut être pronostiqué après préparation des
+appariements et avant son échéance ou le démarrage du premier match compétitif. Le statut
+administratif d’une phase peut être `ongoing` dès que l’organisateur a créé ses matchs.
+Le serveur vérifie que le graphe est complet et que les choix sont cohérents. Après une
+correction, le client relit `outcome` et `awarded_points` pour chaque choix. Une phase
+importée ne propose le tableau que si l’instantané contient les données nécessaires.
 
 ### Annulation durable
 

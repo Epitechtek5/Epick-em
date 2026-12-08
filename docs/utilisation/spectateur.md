@@ -26,16 +26,32 @@ affichées, signalées comme anciennes.
 
 ## Pronostics et Pick'em
 
-Sur mobile, **Pronos → À jouer** ouvre les matchs encore disponibles. Vous pouvez également ouvrir un match depuis **Accueil** ou **Matchs**. Sur le web, ouvrez la fiche du match pour le pronostiquer. Depuis la fiche du tournoi, ouvrez le Pick’em pour répondre aux questions et consultez le classement pour retrouver vos points.
+Sur mobile, ouvrez **Pronos → À jouer**. Vous pouvez aussi ouvrir un match depuis **Accueil**
+ou **Matchs**. La carte affiche le barème et l’échéance. Pour un duel, choisissez le vainqueur.
+Si le tournoi le permet, ajoutez le score exact de la série dans l’ordre vainqueur–adversaire,
+par exemple **2–1** en BO3. En mêlée, choisissez les participants dans l’ordre prévu.
 
-| | Règle |
-|---|---|
-| Pronostic de match | le vainqueur d'un duel (10 points, plus 5 pour un score exact en BO3 ou BO5) ou le classement d'une mêlée (5 par rang exact, 2 à un rang près) |
-| Pick'em | vainqueur du tournoi (30 par défaut), meilleur marqueur ou qualifiés d'une étape (20 par défaut) |
-| Fermeture | à l'heure du serveur : début prévu ou réel du match, ou échéance de la question |
-| Visibilité | les choix des autres n'apparaissent qu'après la fermeture |
-| Résultat | points recalculés après un résultat ou une correction, avec rattrapage périodique (30 s par défaut). Un match annulé rapporte zéro point |
-| Classements | par tournoi et général |
+Depuis **Tournois → fiche du tournoi**, ouvrez le **Pronostic du tableau** quand une phase
+d’élimination le propose. Choisissez un vainqueur pour chaque match, tour par tour. Les choix
+du tour suivant dépendent de ceux des tours précédents. Si vous modifiez un vainqueur,
+complétez à nouveau les choix devenus invalides. Le bouton **Enregistrer le tableau** est
+disponible quand tous les matchs nécessaires sont renseignés. Rouvrez le tableau pour voir
+vos choix, le détail par tour et les points attribués. Les photos et logos disponibles
+accompagnent les noms. En l’absence d’image, un emblème identifie le participant.
+
+Dans le **Pick’em**, chaque carte indique la portée de la question, les points et l’échéance.
+Répondez selon le format demandé :
+
+- choisir un participant pour le vainqueur ou le meilleur marqueur, ou plusieurs qualifiés
+- choisir une option du jeu, par exemple une carte
+- saisir un nombre entier positif ou nul
+- attribuer une place à chaque participant du classement, sans doublon
+- sélectionner **Oui** ou **Non**
+
+Une compétition importée propose les questions que sa source permet de résoudre. Après
+l’échéance d’un match, d’une phase ou d’une question, le serveur conserve votre dernier
+choix enregistré. Le détail affiche les résultats, les points recalculés après une correction
+et le motif des questions annulées. Les classements sont accessibles par tournoi et au général.
 
 ## Temps réel
 

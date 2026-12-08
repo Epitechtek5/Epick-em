@@ -50,6 +50,19 @@ export default function MatchDetailsScreen() {
 
   const match = data.match;
   const { id } = match;
+  const showPredictionHero =
+    section === 'score' &&
+    !readOnly &&
+    match.status === 'scheduled' &&
+    data.step.match_type === 'duel' &&
+    match.participants.length === 2 &&
+    match.participants.every(
+      (entry) =>
+        entry.points === 0 &&
+        entry.rank === null &&
+        entry.result === null &&
+        !entry.games_won,
+    );
   const params = { tournamentId, stepId, matchId: id };
   const api = matchApi(token, tournamentId, stepId);
   const canManage = canReferee && data.step.status === 'ongoing';
@@ -108,6 +121,34 @@ export default function MatchDetailsScreen() {
     ]);
   }
 
+  const navigation = (
+    <View className="flex-row items-center gap-2">
+      <View className="flex-1">
+        <SegmentBar
+          selected={section}
+          onSelect={setSection}
+          options={(source
+            ? (['score'] as const)
+            : (['score', 'games', 'follow'] as const)
+          ).map((key) => ({ key, label: t('navigation.' + key) }))}
+        />
+      </View>
+      <TourAnchor name="help">
+        <Button
+          accessibilityLabel={t('navigation.help')}
+          className="h-12 w-12"
+          size="icon"
+          variant="ghost"
+          onPress={() =>
+            router.push({ pathname: '/help', params: { article: 'report' } })
+          }
+        >
+          <Icon icon={HelpCircleIcon} tone="primary" />
+        </Button>
+      </TourAnchor>
+    </View>
+  );
+
   return (
     <MatchPage>
       {readOnly && (
@@ -132,32 +173,10 @@ export default function MatchDetailsScreen() {
       {action.error ? <FormMessage>{t(action.error)}</FormMessage> : null}
       {notice ? <FormMessage success>{t(notice)}</FormMessage> : null}
 
-      <View className="flex-row items-center gap-2">
-        <View className="flex-1">
-          <SegmentBar
-            selected={section}
-            onSelect={setSection}
-            options={(source
-              ? (['score'] as const)
-              : (['score', 'games', 'follow'] as const)
-            ).map((key) => ({ key, label: t('navigation.' + key) }))}
-          />
-        </View>
-        <TourAnchor name="help">
-          <Button
-            accessibilityLabel={t('navigation.help')}
-            className="h-12 w-12"
-            size="icon"
-            variant="ghost"
-            onPress={() =>
-              router.push({ pathname: '/help', params: { article: 'report' } })
-            }
-          >
-            <Icon icon={HelpCircleIcon} tone="primary" />
-          </Button>
-        </TourAnchor>
-      </View>
-      <MatchScoreboard match={match} data={data} />
+      {!showPredictionHero ? navigation : null}
+      {!showPredictionHero ? (
+        <MatchScoreboard match={match} data={data} />
+      ) : null}
       {match.status === 'ongoing' &&
         !readOnly &&
         (state.live ? (
@@ -190,16 +209,17 @@ export default function MatchDetailsScreen() {
       )}
       {section === 'score' && (
         <>
-          <View className="rounded-lg border border-border bg-card p-4">
-            <MatchPredictionPanel
-              key={match.id}
-              tournamentId={tournamentId}
-              match={match}
-              type={data.step.match_type}
-              names={data.names}
-              readOnly={readOnly}
-            />
-          </View>
+          <MatchPredictionPanel
+            key={match.id}
+            tournamentId={tournamentId}
+            match={match}
+            type={data.step.match_type}
+            names={data.names}
+            identities={data.identities}
+            heroStep={showPredictionHero ? data.step : undefined}
+            readOnly={readOnly}
+          />
+          {showPredictionHero ? navigation : null}
           {elimination(data.step) && data.step.match_type === 'duel' && (
             <MenuRow
               icon={HierarchySquare01Icon}
