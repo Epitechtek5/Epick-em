@@ -49,7 +49,7 @@ message publié par une instance (ou par api-internal) atteint donc tous les cli
 | `tournament:<id>` | `predictions.updated` | un spectateur a changé un pronostic (`data.match_id`) ou une fenêtre de pronostic ou de réponse s'est verrouillée |
 | `tournament:<id>` | `pickem.resolved` | une issue ou un score de pronostic ou de réponse a changé, y compris une réponse résolue à zéro point |
 | `tournament:<id>` | `pickem.question_cancelled` | une question de Pick'em vient d'être annulée : `tournament_id`, `question_id`, `reason`. Envoyé une seule fois par annulation. |
-| `tournament:<id>`, `leaderboard` | `leaderboard.updated` | une résolution a changé des données du classement ; les classements de saison et de groupe en dérivent et se relisent aussi |
+| `tournament:<id>`, `leaderboard` | `leaderboard.updated` | une résolution a changé des données du classement ; les classements de saison et de groupe en dérivent et se relisent aussi, comme l'instantané `GET /tournaments/{id}/dashboard` |
 | `tournament:<id>` | `award.granted`, `award.revoked` | une récompense de spectateur est attribuée (ou rétablie) ou retirée par une correction : `tournament_id`, `user_id`, `kind`, `level`. Une seule fois par changement. |
 
 Les messages ne portent que des identifiants : le client relit l'API (les droits restent ceux

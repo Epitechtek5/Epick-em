@@ -730,6 +730,16 @@ pub(crate) async fn leaderboard(
         .unwrap_or(DEFAULT_PAGE_SIZE)
         .clamp(1, MAX_PAGE_SIZE);
     let offset = page.offset.unwrap_or(0).max(0);
+    Ok(HttpResponse::Ok().json(leaderboard_rows(state, filter, limit, offset).await?))
+}
+
+/// Lignes d'un classement des spectateurs, avec les noms.
+pub(crate) async fn leaderboard_rows(
+    state: &AppState,
+    filter: LeaderboardFilter,
+    limit: i64,
+    offset: i64,
+) -> Result<Vec<LeaderboardRow>, ApiError> {
     let entries = state
         .store
         .pickem()
@@ -737,7 +747,7 @@ pub(crate) async fn leaderboard(
         .await
         .map_err(write_error)?;
     let names = usernames(state, entries.iter().map(|e| e.user_id)).await?;
-    let rows: Vec<LeaderboardRow> = entries
+    Ok(entries
         .into_iter()
         .map(|entry: LeaderboardEntry| LeaderboardRow {
             rank: entry.rank,
@@ -747,8 +757,7 @@ pub(crate) async fn leaderboard(
             correct: entry.correct,
             resolved: entry.resolved,
         })
-        .collect();
-    Ok(HttpResponse::Ok().json(rows))
+        .collect())
 }
 
 /// Noms des comptes donnés (profils en cache) ; un compte supprimé n'a pas de nom.
