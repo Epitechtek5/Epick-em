@@ -16,7 +16,7 @@ use super::{MemoryStore, StoreError, now_rfc3339};
 #[derive(Default)]
 pub(super) struct State {
     pub(super) predictions: Vec<Prediction>,
-    questions: Vec<Question>,
+    pub(super) questions: Vec<Question>,
     pub(super) answers: Vec<Answer>,
     /// Tournoi → (ordre de résolution, réglé).
     resolutions: HashMap<Uuid, (u64, bool)>,
@@ -291,7 +291,7 @@ impl PickemStore for MemoryStore {
         answers: Vec<Resolved>,
         settled: bool,
         revision: Option<String>,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<LedgerEntry>, StoreError> {
         self.save_resolution_now(tournament_id, predictions, answers, settled, revision)
     }
 
@@ -488,7 +488,7 @@ impl super::MemoryStore {
         answers: Vec<Resolved>,
         settled: bool,
         revision: Option<String>,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<LedgerEntry>, StoreError> {
         let mut state = self.pickem.state();
         let now = now_rfc3339();
         let mut changes = Vec::new();
@@ -534,9 +534,10 @@ impl super::MemoryStore {
                 a.updated_at = now.clone();
             }
         }
+        let mut written = Vec::with_capacity(changes.len());
         for (source, source_id, user_id, subject_id, old_outcome, old_points, new) in changes {
             let id = state.ledger.last().map_or(1, |e| e.id + 1);
-            state.ledger.push(LedgerEntry {
+            written.push(LedgerEntry {
                 id,
                 user_id,
                 tournament_id,
@@ -551,10 +552,11 @@ impl super::MemoryStore {
                 revision: revision.clone(),
                 created_at: now.clone(),
             });
+            state.ledger.extend(written.last().cloned());
         }
         state.resolution_clock += 1;
         let clock = state.resolution_clock;
         state.resolutions.insert(tournament_id, (clock, settled));
-        Ok(())
+        Ok(written)
     }
 }

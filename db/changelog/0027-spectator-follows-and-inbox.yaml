@@ -1,0 +1,37 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0027-spectator-follows-and-inbox
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE spectator_follow (
+                user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                tournament_id uuid NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+                match_id uuid REFERENCES match (id) ON DELETE CASCADE,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                CONSTRAINT spectator_follow_unique UNIQUE NULLS NOT DISTINCT (user_id, tournament_id, match_id)
+              );
+              CREATE INDEX spectator_follow_tournament_idx ON spectator_follow (tournament_id);
+              COMMENT ON TABLE spectator_follow IS 'Tournoi (match_id nul) ou match suivi par un spectateur : résultats et rappels';
+
+              CREATE TABLE notification_inbox (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                kind varchar(64) NOT NULL,
+                category varchar(32) NOT NULL,
+                key varchar(300) NOT NULL,
+                payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+                path varchar(500),
+                created_at timestamptz NOT NULL DEFAULT now(),
+                read_at timestamptz,
+                CONSTRAINT notification_inbox_key_unique UNIQUE (user_id, key)
+              );
+              CREATE INDEX notification_inbox_user_idx ON notification_inbox (user_id, created_at DESC, id);
+              CREATE INDEX notification_inbox_unread_idx ON notification_inbox (user_id, category) WHERE read_at IS NULL;
+              COMMENT ON TABLE notification_inbox IS 'Activité de spectateur d''un compte (une ligne par fait et par compte) et son état lu / non lu';
+      rollback:
+        - sql:
+            sql: |
+              DROP TABLE notification_inbox;
+              DROP TABLE spectator_follow;

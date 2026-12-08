@@ -4,6 +4,9 @@
 //! [`MemoryStore`] sert aux tests sans base.
 
 mod agenda;
+mod alerts;
+mod alerts_memory;
+mod alerts_postgres;
 mod competition;
 mod games;
 mod imported;
@@ -28,6 +31,7 @@ mod teams;
 mod tournaments;
 
 pub use self::agenda::{AgendaFilter, AgendaMatch, AgendaParticipant};
+pub use self::alerts::{AlertStore, DueMatch, DueQuestion, Follow, InboxItem, NewInboxItem};
 pub use self::competition::*;
 pub use self::games::{Game, GameInput, GameUpdate};
 pub(crate) use self::imported::local_id as imported_id;
@@ -76,11 +80,12 @@ pub use self::steps::{
     StepFormat, StepGroup, StepInput, StepOutcome, StepParticipant, StepParticipantStatus,
     StepRules, StepScoring, StepStart, StepStatus,
 };
+pub(crate) use self::teams::now_rfc3339;
+pub use self::teams::unix_to_rfc3339;
 pub use self::teams::{
     MemberImport, Team, TeamImport, TeamInput, TeamMember, TeamRole, TeamUpdate, TournamentTeam,
     TournamentTeamInput, TournamentTeamMember,
 };
-pub(crate) use self::teams::{now_rfc3339, unix_to_rfc3339};
 pub use self::tournaments::{
     CheckInSettlement, FieldType, NamedParticipant, ParticipantChange, ParticipantImport,
     ParticipantInput, ParticipantStatus, ParticipantType, RegistrationField, RegistrationPolicy,
@@ -999,7 +1004,8 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         &self,
         tournament_id: Uuid,
     ) -> Result<CompetitionSnapshot, StoreError>;
-    /// Publish a local competition resolution only if its source snapshot is still current.
+    /// Publish a local competition resolution only if its source snapshot is still current;
+    /// returns the score history rows it wrote.
     async fn commit_competition_resolution(
         &self,
         tournament_id: Uuid,
@@ -1007,7 +1013,7 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError>;
+    ) -> Result<Vec<LedgerEntry>, StoreError>;
     async fn commit_competition_correction(
         &self,
         correction: CompetitionCorrection,
@@ -1095,6 +1101,9 @@ pub trait AuthStore: SecurityStore + Send + Sync {
 
     /// Saisons, groupes d'amis, historique des points et récompenses des spectateurs.
     fn spectator(&self) -> &dyn SpectatorStore;
+
+    /// Suivis, boîte de réception et échéances des rappels des spectateurs.
+    fn alerts(&self) -> &dyn AlertStore;
 
     /// Reporte un tournoi importé dans le modèle local : statut, inscrits importés, étapes,
     /// groupes, matchs et résultats, rangés dans le cache ([`Imports`]) et jamais en base. Les
