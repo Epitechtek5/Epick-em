@@ -14,7 +14,7 @@ Plateforme de tournois et de pronostics (Pick'em) : web, mobile et API.
 
 **En ligne :** l'adresse prévue est `epickem.eu`, mais elle **n'est pas encore opérationnelle** (vérifiée le 30 novembre 2026 : réponse 404 et certificat par défaut de Traefik ; suivi : [#192](https://github.com/Epitechtek5/Epick-em/issues/192)). Utilisez la démo locale.
 
-Sur le web et sur mobile, les spectateurs peuvent pronostiquer un match, répondre au Pick’em d’un tournoi et consulter les classements mis à jour en direct. Le tableau de bord de projection plein écran et le simulateur restent à livrer.
+Sur le web et sur mobile, les spectateurs peuvent pronostiquer un match, répondre au Pick’em d’un tournoi et consulter les classements mis à jour en direct. Le [simulateur](docs/simulateur.md) joue des tournois complets (ronde suisse, double élimination, FFA, imports) et mesure la charge de pronostics.
 
 **Documentation :** [sommaire](docs/README.md) · guides [administrateur](docs/utilisation/administrateur.md), [joueur](docs/utilisation/joueur.md), [spectateur](docs/utilisation/spectateur.md) · [architecture](docs/architecture/README.md) · [design](docs/guide-design.md) · [accessibilité](docs/accessibilite/audit.md)
 
@@ -40,7 +40,7 @@ Monorepo unique (voir [ADR-001](docs/adr/001-monorepo.md)) :
 | `db/` | Changelogs Liquibase + Dockerfile de l'image de migration |
 | `web/` | Front web |
 | `mobile/` | Application mobile |
-| `loadtest/` | Scénarios k6 ([résultats mesurés](docs/exploitation/tests-de-charge.md)) |
+| `loadtest/` | Scénarios k6 et lanceur isolé du simulateur ([résultats mesurés](docs/exploitation/tests-de-charge.md)) |
 | `deploy/helm/epickem/` | Chart Helm |
 | `deploy/ansible/` | Provisioning VM, k3s, déploiement |
 | `docs/` | Documentation et [ADR](docs/adr/README.md) |

@@ -2589,8 +2589,16 @@ dependencies = [
 name = "simulator"
 version = "0.1.0"
 dependencies = [
+ "actix-test",
+ "actix-web",
+ "api-public",
  "connectors",
  "domain",
+ "infra",
+ "reqwest",
+ "serde_json",
+ "sqlx",
+ "tokio",
 ]
 
 [[package]]
