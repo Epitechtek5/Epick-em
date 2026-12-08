@@ -11,6 +11,7 @@
 | déployer et exploiter | [exploitation/](exploitation/README.md) |
 | suivre l'identité visuelle | [guide-design.md](guide-design.md) |
 | tester, connaître les limites | [qualite-et-performance.md](qualite-et-performance.md), [accessibilité](accessibilite/audit.md) |
+| simuler des tournois, mesurer la charge | [simulateur.md](simulateur.md), [tests de charge](exploitation/tests-de-charge.md) |
 | notifications et e-mails | [notifications.md](notifications.md), [emails/](../emails/README.md) |
 | matchs, litiges et corrections | [match-workflow-integration.md](match-workflow-integration.md) |
 | licences et outils d'IA | [licences.md](licences.md), [ia.md](ia.md) |

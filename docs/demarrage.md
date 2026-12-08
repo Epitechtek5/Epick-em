@@ -32,7 +32,7 @@ Aucun compte, secret ni image privée n'est nécessaire : les valeurs de `.env.e
 | Comptes joueurs | `alice_test@example.test`, … (liste dans `.demo/seed-manifest.json`) |
 | Mot de passe de tous les comptes | `Password1234!` |
 
-Les comptes sont créés par l'API (`/register`, hachage Argon2), puis vérifiés et, pour l'administrateur, promus directement en base. Le script crée ensuite des jeux, des équipes et des tournois `DEMO - …` dans plusieurs états (brouillon, en cours avec des matchs terminés et des points attribués, annulé ; individuels et par équipes). Ce script tient lieu de **simulateur** (ADR-004) : il passe par la vraie logique métier (inscriptions, cycle de vie des matchs, calcul des points). Le manifeste `.demo/seed-manifest.json` récapitule ce qui a été créé (sans mot de passe ni jeton).
+Les comptes sont créés par l'API (`/register`, hachage Argon2), puis vérifiés et, pour l'administrateur, promus directement en base. Le script crée ensuite des jeux, des équipes et des tournois `DEMO - …` dans plusieurs états (brouillon, en cours avec des matchs terminés et des points attribués, annulé ; individuels et par équipes). Il passe par la vraie logique métier (inscriptions, cycle de vie des matchs, calcul des points). Pour des tournois joués de bout en bout, avec des spectateurs qui pronostiquent, voir le [simulateur](simulateur.md). Le manifeste `.demo/seed-manifest.json` récapitule ce qui a été créé (sans mot de passe ni jeton).
 
 Ces comptes et ce mot de passe sont **publics** : ils n'existent que dans une base locale ou dans l'environnement de démonstration, jamais en production (le script refuse une URL non locale sans `--demo-environment`).
 

@@ -28,7 +28,7 @@ flowchart LR
 | `infra` | connexion PostgreSQL, cache Redis des requêtes, bus ([ADR-008](../adr/008-couche-infra-et-cache.md)) |
 | `api-public` | toutes les routes HTTP : droits, règles, persistance, notifications |
 | `api-internal` | synchronise les tournois importés et résout pronostics et Pick'em ; n'est pas exposé |
-| `simulator` | squelette ; `seed_demo.py` fournit les données de démonstration |
+| `simulator` | joue des tournois et des imports par l'API publique, mesure la charge de pronostics ([simulateur](../simulateur.md)) ; `seed_demo.py` fournit les données de démonstration |
 | `web`, `mobile` | clients ; n'appliquent aucune règle métier, affichent ce que renvoie l'API |
 
 ## Flux : du résultat au classement
