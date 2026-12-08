@@ -224,8 +224,8 @@ d'ensemble : [modele-de-donnees.md](modele-de-donnees.md).
 | Champ | Type | Vide | Rôle |
 |---|---|---|---|
 | `id` | uuid | non | Clé. Identifiant |
-| `type` | varchar(24) | non | team, tournament_team ou tournament |
-| `resource_id` | uuid | non | Équipe, équipe de tournoi ou tournoi visé selon type ; sans clé étrangère (ressource polymorphe, revalidée à l'acceptation) |
+| `type` | varchar(24) | non | team, tournament_team, tournament ou group |
+| `resource_id` | uuid | non | Équipe, équipe de tournoi, tournoi ou groupe visé selon type ; sans clé étrangère (ressource polymorphe, revalidée à l'acceptation) |
 | `inviter_id` | uuid | non | Compte invitant → `users` |
 | `recipient_id` | uuid | oui | Compte invité ; vide pour un lien → `users` |
 | `status` | varchar(16) | non | pending, accepted, declined, revoked ou expired |
@@ -566,6 +566,68 @@ d'ensemble : [modele-de-donnees.md](modele-de-donnees.md).
 | `reason` | varchar(32) | non | tournament_cancelled, subject_removed ou data_unavailable |
 | `user_ids` | jsonb | non | Spectateurs qui avaient répondu |
 | `created_at` | timestamptz | non | Création de l'annulation |
+
+### `season`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `id` | uuid | non | Clé |
+| `name` | varchar(100) | non | Nom |
+| `starts_at`, `ends_at` | timestamptz | non | Début et fin (la fin suit le début) |
+| `created_at`, `updated_at` | timestamptz | non | Création, dernière modification |
+
+### `season_tournament`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `tournament_id` | uuid | non | Clé : une saison au plus par tournoi. Tournoi → `tournaments` |
+| `season_id` | uuid | non | Saison → `season` |
+| `added_at` | timestamptz | non | Rattachement |
+
+### `spectator_group`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `id` | uuid | non | Clé |
+| `name` | varchar(100) | non | Nom |
+| `owner_id` | uuid | non | Propriétaire → `users` |
+| `created_at`, `updated_at` | timestamptz | non | Création, dernière modification |
+
+### `spectator_group_member`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `group_id` | uuid | non | Clé avec `user_id`. Groupe → `spectator_group` |
+| `user_id` | uuid | non | Membre → `users` |
+| `joined_at` | timestamptz | non | Arrivée |
+
+### `score_ledger`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `id` | bigserial | non | Clé croissante, curseur de reprise |
+| `user_id` | uuid | non | Spectateur → `users` |
+| `tournament_id` | uuid | non | Tournoi → `tournaments` |
+| `source` | varchar(16) | non | prediction ou answer |
+| `source_id` | uuid | non | Pronostic ou réponse (sans clé étrangère : l'historique survit à sa source) |
+| `subject_id` | uuid | non | Match (pronostic) ou question (réponse) |
+| `old_outcome`, `new_outcome` | varchar(16) | non | Issues avant et après |
+| `old_points`, `new_points` | double precision | non | Points avant et après |
+| `reason` | varchar(16) | non | result, correction ou cancelled |
+| `revision` | text | oui | Révision des données de compétition, quand elle est connue |
+| `created_at` | timestamptz | non | Écriture |
+
+### `spectator_award`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `id` | uuid | non | Clé |
+| `user_id` | uuid | non | Spectateur → `users` |
+| `tournament_id` | uuid | non | Tournoi → `tournaments` |
+| `kind` | varchar(32) | non | best_predictor ou streak |
+| `level` | integer | non | Palier de série (3, 5, 10) ; 0 pour un titre. Unique avec compte, tournoi et nature |
+| `awarded_at` | timestamptz | non | Attribution (ou rétablissement) |
+| `revoked_at` | timestamptz | oui | Révocation par une correction |
 
 ### `pickem_resolution`
 

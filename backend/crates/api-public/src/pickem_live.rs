@@ -48,6 +48,28 @@ pub async fn announce(bus: &dyn LiveBus, report: &ResolutionReport) {
         )
         .await;
     }
+    // Same for awards: only those this pass granted or revoked.
+    for (event, awards) in [
+        (live::AWARD_GRANTED, &report.awards.granted),
+        (live::AWARD_REVOKED, &report.awards.revoked),
+    ] {
+        for award in awards {
+            crate::realtime::broadcast(
+                bus,
+                LiveMessage::new(
+                    topics::tournament(report.tournament_id),
+                    event,
+                    json!({
+                        "tournament_id": report.tournament_id,
+                        "user_id": award.user_id,
+                        "kind": award.kind.as_str(),
+                        "level": award.level,
+                    }),
+                ),
+            )
+            .await;
+        }
+    }
     if report.changed > 0 {
         crate::realtime::broadcast(
             bus,
@@ -87,6 +109,7 @@ mod tests {
             changed: 0,
             locked: vec![],
             cancelled: vec![],
+            awards: Default::default(),
         };
         announce(&bus, &report).await;
         receiver.recv().await.unwrap();
@@ -132,6 +155,31 @@ mod tests {
             json!({ "tournament_id": report.tournament_id, "question_id": question_id,
                     "reason": "data_unavailable" })
         );
+        assert!(receiver.try_recv().is_err());
+
+        // Award changes are announced once each, with their kind and level.
+        report.cancelled.clear();
+        let award = crate::store::Award {
+            id: Uuid::new_v4(),
+            user_id: Uuid::new_v4(),
+            tournament_id: report.tournament_id,
+            kind: crate::store::AwardKind::Streak,
+            level: 3,
+            awarded_at: String::new(),
+            revoked_at: None,
+        };
+        report.awards.granted = vec![award.clone()];
+        report.awards.revoked = vec![award.clone()];
+        announce(&bus, &report).await;
+        for event in [live::AWARD_GRANTED, live::AWARD_REVOKED] {
+            let message = receiver.recv().await.unwrap();
+            assert_eq!(message.event, event);
+            assert_eq!(
+                message.data,
+                json!({ "tournament_id": report.tournament_id, "user_id": award.user_id,
+                        "kind": "streak", "level": 3 })
+            );
+        }
         assert!(receiver.try_recv().is_err());
     }
 }

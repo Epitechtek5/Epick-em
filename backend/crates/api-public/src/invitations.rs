@@ -854,6 +854,30 @@ async fn authorize_creation(
             }
             Ok(None)
         }
+        InvitationType::Group => {
+            // Seul le propriétaire invite ; un groupe étranger reste introuvable.
+            let group = store
+                .spectator()
+                .find_group(request.resource_id)
+                .await
+                .map_err(ApiError::internal)?
+                .filter(|g| g.member_ids.contains(&claims.sub))
+                .ok_or(ApiError::NotFound)?;
+            require_owner(claims, group.owner_id)?;
+            if request.role.is_some() {
+                return Err(ApiError::Validation(vec![(
+                    "role",
+                    "Une invitation à un groupe n'a pas de rôle.".into(),
+                )]));
+            }
+            if request
+                .recipient_id
+                .is_some_and(|recipient| group.member_ids.contains(&recipient))
+            {
+                return Err(ApiError::AlreadyGroupMember);
+            }
+            Ok(None)
+        }
     }
 }
 
@@ -965,6 +989,12 @@ async fn resource_name(
             .await
             .map_err(ApiError::internal)?
             .map(|t| t.name),
+        InvitationType::Group => store
+            .spectator()
+            .find_group(id)
+            .await
+            .map_err(ApiError::internal)?
+            .map(|g| g.name),
     })
 }
 
@@ -975,6 +1005,7 @@ fn invitation_error(err: StoreError) -> ApiError {
         StoreError::InvitationExpired => ApiError::InvitationExpired,
         StoreError::InvitationUnavailable => ApiError::InvitationUnavailable,
         StoreError::AlreadyTeamMember => ApiError::AlreadyTeamMember,
+        StoreError::AlreadyGroupMember => ApiError::AlreadyGroupMember,
         StoreError::PlayerAlreadyRegistered => ApiError::PlayerAlreadyRegistered,
         StoreError::AlreadyParticipant => ApiError::AlreadyRegistered,
         StoreError::TournamentFull => ApiError::TournamentFull,
