@@ -140,6 +140,68 @@ Android runtime verification on 2026-11-24 used the real generic JSON-file conne
 
 Validation passed: 459 mobile tests in 60 suites, lint, TypeScript, formatting, Expo compatibility/configuration, strict dependency audits (zero vulnerabilities), Android/iOS JavaScript exports, and the Android Release APK build. The external API suite passed eleven tests plus its separately enabled PostgreSQL/Redis integration test, now exercising background acceptance and eventual projection. The updated APK preserved the signed-in Google account and opened the existing live start.gg tournament and its phases. A fresh interactive Google login remains a manual verification step.
 
+## Mobile predictions and Pick’em (#238)
+
+Use an isolated demo database and the Android development build described in
+[Development](development.md#api-and-fast-refresh). Set the app language to French and
+select the light theme when comparing against the approved French mockups. Sign in as
+`nina_test@example.test` with the local demo password from the
+[setup guide](../../docs/demarrage.md#ce-que-contient-la-démo). Use `seed_admin@example.test`
+in a separate browser session for organizer actions.
+
+On a new demo or when adding these fixtures to an older complete demo, use the seed script’s
+`--prediction-lock-minutes 15` option for the timed rejection check. Specify the current
+API URL, the disposable PostgreSQL container and a local manifest path. For example, from
+the repository root in Bash:
+
+```sh
+python3 seed_demo.py --bootstrap-admin --url http://127.0.0.1:8080 \
+  --postgres-container "$(docker compose ps -q postgres)" \
+  --output .demo/seed-manifest.json --prediction-lock-minutes 15
+```
+
+The default window is 24 hours. An existing complete fixture keeps its original deadline.
+The manifest records the open tournament, phase, semifinals, final and question IDs.
+
+1. Open **Tournois → DEMO - Mobile predictions**. Check the tournament card, team logos and
+   the **Pronostique le tableau** entry. From **Matchs**, open a semifinal and choose its
+   winner and **2–1**. Save, leave, reopen and verify the saved winner and score. Confirm the
+   10-point winner award and optional 5-point exact bonus are visible before play.
+2. Open the bracket from the tournament. Pick the two semifinal winners. The final choices
+   must be those two teams. Pick a finalist, then change the relevant semifinal winner.
+   The stale final pick must disappear, the progress must drop to two of three, and
+   **Enregistrer le tableau** must be disabled until you choose a new winner. Save the complete
+   bracket and reopen it. The individual 2–1 pick must still be present on the match page.
+3. In **Pick’em**, answer the tournament winner, phase qualifier and top scorer. Select an
+   arena such as **Mirage**, enter **0** for the numeric question, provide three distinct
+   ranking entries in order and choose **Non** for the decisive-game question. Reopen to
+   verify each saved value, including zero and false. A negative number and an incomplete
+   ranking must keep the respective submit buttons unavailable.
+4. Save an answer before the short deadline. Leave a second change in progress, wait for
+   the server deadline, then submit if the control is still enabled. The server rejects the
+   late write, the app refreshes the lock and the saved value remains the first answer. If
+   the control has already disabled itself, replay the same authorized request after the
+   deadline in the dev API to check the HTTP 409 separately. Repeat for the complete bracket.
+   In combined mode an individual match remains editable until its own lock.
+5. On the web as the organizer, enter a **2–0** result for the chosen winner of the first
+   semifinal, then open the mobile result. A 2–1 prediction earns 10 points at this round.
+   Use [the result correction flow](../../docs/match-workflow-integration.md) to correct the
+   same winner’s score to **2–1**, review the downstream impact and confirm. Reopen or refresh
+   the match prediction and check the new 15-point award. The phase bracket still awards
+   10 points for the semifinal winner. Verify standings update without adding the old award
+   a second time.
+6. Open **DEMO - Pick’em cancelled** as Nina. Its numeric question shows the previously
+   saved zero, cancellation reason and zero awarded points after resolution. For imported
+   data, use the [local JSON connector fixture](../../docs/connecteurs.md#6-lessayer).
+   Import the active event, create a **completed matches** question with a future close
+   date, and verify in the mobile tournament that the numeric input works. In the web
+   configuration, map and game-stat questions should be unavailable for that source.
+7. Enable **TalkBack** in Android accessibility settings. Repeat the score, bracket and
+   Pick’em actions. Navigate by swiping and activate with a double tap. Expect names,
+   selected state, ranking position, score options, deadline and errors to be announced.
+   Verify the primary actions remain visible and reachable at larger font sizes. Record
+   the device, backend revision, tested locale and which steps completed.
+
 ## Mobile query budgets
 
 Use an authenticated development build and the Network tab in React Native DevTools. Filter on the local API, clear the trace, open the agenda and tournament catalog, then return to the same agenda page within 30 seconds. Count GET requests by path and query. The return should add zero agenda, invitation or profile GETs in the absence of an event. Opening a new filter or cursor fetches its own page. Pull to refresh must fetch current data. Do not retain traces containing authorization headers or personal data.

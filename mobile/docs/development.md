@@ -43,6 +43,23 @@ Run `npm run validate` before submitting changes. Use `npm run lint:fix` and `np
 
 Install dependencies using `npx expo install <package>` (add `--dev` for tooling). Read the SDK 58 docs first, then run `npx expo install --check` and `npx expo-doctor`. Review security implications and lockfile changes. Generated `android/`, `ios/`, bundles and native artifacts are ignored.
 
+## Mobile predictions and Pick’em
+
+The tournament details screen opens its configured phase bracket predictions and Pick’em.
+The match details screen keeps the individual winner, optional exact score and FFA entry
+points. Render the optional participant image with the same emblem as the agenda. A missing
+or failed image falls back to the participant emblem while the name remains visible and
+the action retains its accessible label.
+
+Use the authenticated services in `src/features/predictions/`. Use the server’s eligibility,
+scoring and deadline instead of inferring them from display copy. Submit a complete phase
+with one write. Recompute downstream choices when an earlier pick changes, and keep the last
+saved server state available separately from the editor. For Pick’em, a saved number or
+boolean arrives in `answer.value`, while the write uses `count` or `yes`. Zero and false
+are valid. Show the authoritative award and cancellation reason on refresh after results
+and corrections. See the [API contracts](../../docs/pickem.md) and
+[Android verification scenario](testing.md#mobile-predictions-and-pickem-238).
+
 ## API and Fast Refresh
 
 Keep exactly one local `.env`, at the repository root (copy the root `.env.example` if needed). For the Windows Android emulator:

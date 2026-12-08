@@ -196,6 +196,18 @@ async fn every_route_requires_a_token() {
             TestRequest::get(),
             format!("/tournaments/{t}/matches/{m}/predictions"),
         ),
+        (
+            TestRequest::get(),
+            format!("/tournaments/{t}/bracket-predictions"),
+        ),
+        (
+            TestRequest::get(),
+            format!("/tournaments/{t}/steps/{m}/bracket-prediction"),
+        ),
+        (
+            TestRequest::put(),
+            format!("/tournaments/{t}/steps/{m}/bracket-prediction"),
+        ),
         (TestRequest::get(), "/predictions".to_string()),
         (TestRequest::get(), format!("/tournaments/{t}/leaderboard")),
         (TestRequest::get(), "/leaderboard".to_string()),
@@ -1042,6 +1054,9 @@ async fn the_five_question_families_are_validated_answered_and_resolved() {
     assert_eq!(outcome(&view, nine_q), "correct");
     assert_eq!(outcome(&view, hundred_q), "correct");
     assert_eq!(view_of(&view, kills_q)["status"], "resolved");
+    assert_eq!(view_of(&view, kills_q)["stat_label"], "Kills");
+    assert_eq!(view_of(&view, kills_q)["supported"], true);
+    assert_eq!(view_of(&view, kills_q)["options"], json!([]));
     assert_eq!(
         view_of(&view, kills_q)["correct_answer"],
         json!({ "value": 18.0 })
@@ -1390,4 +1405,179 @@ async fn a_pending_step_takes_its_own_setting_until_it_starts() {
     assert_eq!(status, StatusCode::CONFLICT);
     let started = format!("/tournaments/{tid}/steps/{}/prediction-config", a.step);
     assert_eq!(delete(&app, &started, &a.admin).await, StatusCode::CONFLICT);
+}
+
+#[actix_web::test]
+async fn bracket_predictions_are_atomic_distinct_and_frozen_when_play_begins() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let a = arena(&app, store).await;
+    let (_, original) = get(&app, &format!("/tournaments/{}", a.tournament), &a.admin).await;
+    let (status, tournament) = post(
+        &app,
+        "/tournaments",
+        &a.admin,
+        json!({
+            "game_id": original["game_id"], "name": "Bracket Open",
+            "start_date": "2026-11-14T18:00:00Z", "end_date": "2026-11-15T18:00:00Z",
+            "participant_type": "solo", "max_participants": 4,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{tournament}");
+    let tid = id(&tournament);
+    let status_path = format!("/tournaments/{tid}/status");
+    let (status, step) = post(
+        &app,
+        &format!("/tournaments/{tid}/steps"),
+        &a.admin,
+        json!({"position":1,"format":"single_elim","match_type":"duel",
+               "group_count":1,"group_size":4,"matches_per_group":1,"advance_per_group":1}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{step}");
+    let step = id(&step);
+    let path = format!("/tournaments/{tid}/steps/{step}");
+    let (status, config) = put(
+        &app,
+        &format!("{path}/prediction-config"),
+        &a.admin,
+        json!({"mode":"combined","round_weights":[1,2],"locks_at":FUTURE}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{config}");
+    assert_eq!(
+        post(
+            &app,
+            &status_path,
+            &a.admin,
+            json!({"status":"registration"})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let mut ids = Vec::new();
+    for index in 0..4 {
+        let (_, session) = login(&app, &format!("player{index}"), "secret123").await;
+        let (_, participant) = post(
+            &app,
+            &format!("/tournaments/{tid}/participants"),
+            access(&session),
+            json!({}),
+        )
+        .await;
+        ids.push(id(&participant));
+    }
+    assert_eq!(
+        post(&app, &status_path, &a.admin, json!({"status":"ongoing"}))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        post(&app, &format!("{path}/start"), &a.admin, json!({}))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let (_, ranking) = get(&app, &format!("{path}/ranking"), &a.admin).await;
+    let group = &ranking[0]["group_id"];
+    let (_, final_match) = post(
+        &app,
+        &format!("{path}/matches"),
+        &a.admin,
+        json!({"group_id":group,"round":2,"scheduled_at":FUTURE,"best_of":3}),
+    )
+    .await;
+    let final_match = id(&final_match);
+    let mut semis = Vec::new();
+    for pair in ids.as_chunks::<2>().0 {
+        let (_, found) = post(
+            &app,
+            &format!("{path}/matches"),
+            &a.admin,
+            json!({"group_id":group,"round":1,"scheduled_at":FUTURE,"best_of":3,
+                   "participant_ids":pair,"next_match_id":final_match}),
+        )
+        .await;
+        semis.push(id(&found));
+    }
+    let board = format!("{path}/bracket-prediction");
+    let list = format!("/tournaments/{tid}/bracket-predictions");
+    let fan = &a.fans[0];
+    let (_, options) = get(&app, &board, fan).await;
+    assert_eq!(options["locked"], false, "{options}");
+    assert_eq!(options["matches"][2]["points"], 20.0);
+    let (_, summary) = get(&app, &list, fan).await;
+    assert_eq!(
+        (summary[0]["picked"].clone(), summary[0]["total"].clone()),
+        (json!(0), json!(3))
+    );
+    let entries = |winner: &str| {
+        json!({"picks":[
+            {"match_id":semis[0],"winner_id":ids[0]},
+            {"match_id":semis[1],"winner_id":ids[2]},
+            {"match_id":final_match,"winner_id":winner}
+        ]})
+    };
+    let (status, saved) = put(&app, &board, fan, entries(&ids[0])).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["matches"][2]["winner_id"], ids[0]);
+    assert_eq!(
+        put(&app, &board, fan, entries(&ids[1])).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(get(&app, &board, fan).await.1, saved);
+    assert!(get(&app, &board, &a.fans[1]).await.1["matches"][2]["winner_id"].is_null());
+    let individual = format!("/tournaments/{tid}/matches/{}/prediction", semis[0]);
+    assert_eq!(get(&app, &individual, fan).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        put(
+            &app,
+            &individual,
+            fan,
+            json!({"winner_id":ids[1],
+        "score":{"winner_games":2,"loser_games":1}})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(get(&app, &board, fan).await.1, saved);
+    let scoped_config = |locks_at: &str| api_public::store::PredictionConfigInput {
+        tournament_id: tid.parse().unwrap(),
+        step_id: Some(step.parse().unwrap()),
+        mode: api_public::store::PredictionMode::Combined,
+        winner_points: 10.0,
+        exact_score_bonus: 5.0,
+        round_weights: vec![1.0, 2.0],
+        locks_at: Some(locks_at.into()),
+    };
+    // Move the deadline without sleeping or making it dependent on the runner clock.
+    a.store
+        .pickem()
+        .upsert_prediction_config(scoped_config("2000-01-01T00:00:00.000000Z"))
+        .await
+        .unwrap();
+    let (status, _) = put(&app, &board, fan, entries(&ids[2])).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(get(&app, &board, fan).await.1["matches"], saved["matches"]);
+    a.store
+        .pickem()
+        .upsert_prediction_config(scoped_config(FUTURE))
+        .await
+        .unwrap();
+    let (status, started) = post(
+        &app,
+        &format!("{path}/matches/{}/status", semis[0]),
+        &a.admin,
+        json!({"status":"ongoing"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{started}");
+    assert_eq!(get(&app, &board, fan).await.1["locked"], true);
+    let (status, error) = put(&app, &board, fan, entries(&ids[2])).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["error"], "prediction_locked");
 }

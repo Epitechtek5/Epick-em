@@ -1,4 +1,4 @@
-"""Offline checks for account fixtures; never access the API or database."""
+"""Offline checks for demo fixtures; never access the API or database."""
 import contextlib
 import copy
 import io
@@ -7,7 +7,10 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from seed_demo import NOTIFICATION_CATEGORIES, USERS, configure_accounts
+from seed_demo import (
+    DEMO_TOURNAMENTS, NOTIFICATION_CATEGORIES, PREDICTION_TOURNAMENTS, TEAMS, USERS,
+    configure_accounts, seed_mobile_predictions, seed_prediction_questions, seed_state,
+)
 
 
 class FakeApi:
@@ -78,6 +81,120 @@ class AccountFixtureTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "Profile picture did not persist"):
             self.configure(StaleApi())
+
+
+class PredictionSeedTests(unittest.TestCase):
+    def test_questions_send_all_reply_shapes_and_scenario_parameters(self):
+        class QuestionApi:
+            def __init__(self):
+                self.questions = []
+
+            def post(self, path, payload, token):
+                self.questions.append((path, payload, token))
+                return {"id": payload["kind"]}
+
+        api = QuestionApi()
+        ids = seed_prediction_questions(api, "admin", "tournament", "phase", "deadline")
+        questions = {payload["kind"]: payload for _, payload, _ in api.questions}
+        self.assertEqual(set(ids), {
+            "tournament_winner", "step_qualifiers", "top_scorer", "most_picked",
+            "total", "ranking", "yes_no",
+        })
+        self.assertTrue(all(path == "/tournaments/tournament/pickem/questions"
+                            and token == "admin" and payload["locks_at"] == "deadline"
+                            for path, payload, token in api.questions))
+        self.assertEqual(questions["step_qualifiers"]["params"], {"step_id": "phase"})
+        self.assertEqual(questions["most_picked"]["params"], {"stat": "demo_arena"})
+        self.assertEqual(questions["top_scorer"]["params"], {"stat": "kills"})
+        self.assertEqual(questions["total"]["params"], {"metric": "stat", "stat": "kills"})
+        self.assertEqual(questions["ranking"]["params"], {"size": 3})
+        self.assertEqual(questions["yes_no"]["params"], {"predicate": "decider_game"})
+
+    def test_additive_seed_only_extends_complete_older_fixtures(self):
+        class ExistingApi:
+            def __init__(self, names, count=7):
+                self.names = names
+                self.count = count
+
+            def login(self, email):
+                return "admin"
+
+            def get(self, path, token):
+                if path == "/tournaments?limit=100&offset=0":
+                    return [{"id": name, "name": name} for name in self.names]
+                if path == f"/tournaments/{PREDICTION_TOURNAMENTS[1]}/pickem":
+                    return [{} for _ in range(self.count)]
+                raise AssertionError(path)
+
+        self.assertEqual(seed_state(ExistingApi(DEMO_TOURNAMENTS), "seed_admin"),
+                         "needs_predictions")
+        self.assertEqual(seed_state(ExistingApi(DEMO_TOURNAMENTS[:-1]), "seed_admin"),
+                         "partial")
+        self.assertEqual(seed_state(ExistingApi(DEMO_TOURNAMENTS + PREDICTION_TOURNAMENTS[:1]),
+                                    "seed_admin"), "partial")
+        all_names = DEMO_TOURNAMENTS + PREDICTION_TOURNAMENTS
+        self.assertEqual(seed_state(ExistingApi(all_names, count=6), "seed_admin"), "partial")
+        self.assertEqual(seed_state(ExistingApi(all_names), "seed_admin"), "seeded")
+        self.assertEqual(seed_state(ExistingApi(all_names, count=8), "seed_admin"), "seeded")
+
+    def test_mobile_fixture_configures_phase_before_start_and_schedules_generated_bracket(self):
+        class ScenarioApi:
+            def __init__(self):
+                self.calls = []
+                self.tournaments = iter(["cancelled", "playoffs"])
+
+            def post(self, path, payload, token):
+                return self.request("POST", path, payload, token)
+
+            def request(self, method, path, payload=None, token=None, expected=(200,)):
+                self.calls.append((method, path, payload, token))
+                if path == "/stats":
+                    return {"id": "maps"}
+                if path == "/tournaments":
+                    return {"id": next(self.tournaments)}
+                if path == "/tournaments/playoffs/steps":
+                    return {"id": "phase"}
+                if path.endswith("/pickem/questions"):
+                    return {"id": payload["kind"]}
+                if path.endswith("/teams"):
+                    return {"id": "team-" + payload["team_id"]}
+                if path.endswith("/participants"):
+                    return {"id": "reg-" + payload["tournament_team_id"]}
+                if path.endswith("/generate"):
+                    return {"matches": [
+                        {"id": "semi-a", "round": 1, "best_of": 3, "next_match_id": "final"},
+                        {"id": "semi-b", "round": 1, "best_of": 3, "next_match_id": "final"},
+                        {"id": "final", "round": 2, "best_of": 3, "next_match_id": None},
+                    ]}
+                return None
+
+        api = ScenarioApi()
+        owners = {owner: {"token": owner} for _, _, owner, _, _ in TEAMS}
+        users = owners | {"nina_test": {"token": "spectator"}}
+        teams = {name: {"id": name, "owner": owner} for name, _, owner, _, _ in TEAMS}
+        fixtures = seed_mobile_predictions(api, "admin", users, "cs2", "kills", teams, 15)
+        mobile = fixtures["mobile_predictions"]
+        self.assertEqual(mobile["semifinals"], ["semi-a", "semi-b"])
+        self.assertEqual(mobile["final"], "final")
+        self.assertEqual(len(mobile["questions"]), 7)
+        phase_path = "/tournaments/playoffs/steps/phase"
+        config = next(call for call in api.calls if call[1] == phase_path + "/prediction-config")
+        start = next(call for call in api.calls if call[1] == phase_path + "/start")
+        self.assertLess(api.calls.index(config), api.calls.index(start))
+        self.assertEqual(config[2]["mode"], "combined")
+        self.assertEqual(config[2]["round_weights"], [1, 2])
+        self.assertEqual(config[2]["locks_at"], mobile["locks_at"])
+        self.assertEqual(start[2]["seed_order"], mobile["registrations"])
+        self.assertEqual(
+            {path for method, path, payload, _ in api.calls
+             if method == "PATCH" and payload.get("scheduled_at")},
+            {phase_path + "/matches/" + match for match in ["semi-a", "semi-b", "final"]},
+        )
+        answer = ("PUT", "/tournaments/cancelled/pickem/questions/total/answer",
+                  {"count": 0}, "spectator")
+        cancellation = ("POST", "/tournaments/cancelled/status", {"status": "cancelled"}, "admin")
+        self.assertLess(api.calls.index(answer), api.calls.index(cancellation))
+        self.assertNotIn("spectator", str(fixtures))
 
 
 if __name__ == "__main__":

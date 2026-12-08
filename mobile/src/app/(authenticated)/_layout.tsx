@@ -99,6 +99,10 @@ export default function AuthenticatedLayout() {
         options={{ title: t('predictions.pickem') }}
       />
       <Stack.Screen
+        name="tournaments/[tournamentId]/steps/[stepId]/bracket-prediction"
+        options={{ title: t('predictions.bracketV2.title') }}
+      />
+      <Stack.Screen
         name="invitations/index"
         options={{ title: t('invitations.title') }}
       />
