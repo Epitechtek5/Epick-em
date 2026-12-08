@@ -749,3 +749,269 @@ async fn correcting_one_match_in_the_middle_breaks_the_streak_where_it_was_playe
     assert_eq!(report.awards.revoked.len(), 1, "{:?}", report.awards);
     assert!(report.awards.granted.is_empty());
 }
+
+fn stats_of<'a>(snapshot: &'a Value, question: &str) -> &'a Value {
+    snapshot["questions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["question_id"] == question)
+        .unwrap()
+}
+
+/// Plays every playable match of the bracket, `champion` winning whenever it plays.
+async fn play_out(app: &app_type!(), b: &Bracket, champion: &str) {
+    for _ in 0..4 {
+        let (_, list) = get(app, &format!("{}/matches", b.base), &b.admin).await;
+        let ready: Vec<Value> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["status"] == "scheduled")
+            .filter(|m| {
+                let players = m["participants"].as_array().unwrap();
+                players.len() == 2 && players.iter().all(|p| p["participant_id"].is_string())
+            })
+            .cloned()
+            .collect();
+        if ready.is_empty() {
+            return;
+        }
+        for found in ready {
+            let reverse = members(&found)[1] == champion;
+            let action = json!({"operation_id": Uuid::new_v4(), "revision": 0, "action": {
+                "kind": "adjudicate", "reason": "Verified", "report": report_for(&found, reverse)}});
+            let path = format!("{}/matches/{}/workflow", b.base, id(&found));
+            let (status, body) = post(app, &path, &b.admin, action).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+        }
+    }
+}
+
+#[actix_web::test]
+async fn dashboard_statistics_are_hand_checkable() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let b = bracket(&app, store).await;
+    let questions = format!("/tournaments/{}/pickem/questions", b.tid);
+    let mut ids = Vec::new();
+    for body in [
+        json!({ "kind": "tournament_winner", "locks_at": "2099-01-01T00:00:00Z" }),
+        json!({ "kind": "tournament_winner", "locks_at": "2099-01-01T00:00:00Z" }),
+        json!({ "kind": "tournament_winner", "opens_at": "2098-01-01T00:00:00Z",
+                "locks_at": "2099-01-01T00:00:00Z" }),
+    ] {
+        let (status, question) = post(&app, &questions, &b.admin, body).await;
+        assert_eq!(status, StatusCode::CREATED, "{question}");
+        ids.push(id(&question));
+    }
+    let (winner, empty, later) = (&ids[0], &ids[1], &ids[2]);
+    let champion = members(&b.first_round[0])[0].clone();
+    let early_loser = members(&b.first_round[0])[1].clone();
+    let other = members(&b.first_round[1])[0].clone();
+    // Winner: one right answer out of three. Empty: none.
+    for (question, token, pick) in [
+        (winner, &b.fan.token, &champion),
+        (winner, &b.rival.token, &other),
+        (winner, &b.outsider.token, &early_loser),
+    ] {
+        let (status, body) = put(
+            &app,
+            &format!("{questions}/{question}/answer"),
+            token,
+            json!({ "participant_id": pick }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    let dashboard = format!("/tournaments/{}/dashboard", b.tid);
+    let (status, open) = get(&app, &dashboard, &b.fan.token).await;
+    assert_eq!(status, StatusCode::OK, "{open}");
+    assert_eq!(stats_of(&open, winner)["state"], "open");
+    assert_eq!(stats_of(&open, winner)["answers"], 3);
+    assert_eq!(
+        stats_of(&open, winner)["split"],
+        json!({}),
+        "hidden while open"
+    );
+    assert_eq!(stats_of(&open, later)["state"], "upcoming");
+
+    // The whole bracket is played, the tournament ends and is resolved.
+    play_out(&app, &b, &champion).await;
+    let (_, tournament) = get(&app, &format!("/tournaments/{}", b.tid), &b.admin).await;
+    if tournament["status"] != "finished" {
+        let (status, body) = post(
+            &app,
+            &format!("/tournaments/{}/status", b.tid),
+            &b.admin,
+            json!({ "status": "finished" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    resolve(&b).await;
+
+    let (_, snapshot) = get(&app, &format!("{dashboard}?limit=2"), &b.fan.token).await;
+    let first = stats_of(&snapshot, winner);
+    assert_eq!(first["state"], "resolved", "{first}");
+    let counts = |q: &Value| {
+        [
+            "answers",
+            "pending",
+            "correct",
+            "partial",
+            "incorrect",
+            "void",
+        ]
+        .map(|field| q[field].as_u64().unwrap())
+    };
+    assert_eq!(counts(first), [3, 0, 1, 0, 2, 0]);
+    let rate = first["success_rate"].as_f64().unwrap();
+    assert!((rate - 1.0 / 3.0).abs() < 1e-9, "{rate}");
+    assert_eq!(
+        first["split"],
+        json!({ champion.clone(): 1, other.clone(): 1, early_loser.clone(): 1 })
+    );
+    // Resolved without answers: nothing to divide by, unlike zero right answers.
+    let none = stats_of(&snapshot, empty);
+    assert_eq!(none["state"], "resolved");
+    assert_eq!(counts(none), [0; 6]);
+    assert_eq!(none["success_rate"], Value::Null);
+    assert_eq!(stats_of(&snapshot, later)["state"], "upcoming");
+    // The bracket stays whole while the feeds are capped.
+    assert_eq!(snapshot["steps"][0]["matches"].as_array().unwrap().len(), 7);
+    assert_eq!(snapshot["matches"]["finished"].as_array().unwrap().len(), 2);
+    assert_eq!(snapshot["matches"]["upcoming"], json!([]));
+    let board = &snapshot["leaderboards"]["tournament"];
+    assert_eq!(points_of(board, &b.fan.id).0, 1);
+    assert_eq!(snapshot["leaderboards"]["group"], Value::Null);
+    assert_eq!(snapshot["tournament"]["status"], "finished");
+}
+
+#[actix_web::test]
+async fn dashboard_answers_of_a_cancelled_tournament_are_void() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let b = bracket(&app, store).await;
+    let questions = format!("/tournaments/{}/pickem/questions", b.tid);
+    let (_, question) = post(
+        &app,
+        &questions,
+        &b.admin,
+        json!({ "kind": "tournament_winner", "locks_at": "2099-01-01T00:00:00Z" }),
+    )
+    .await;
+    let pick = members(&b.first_round[0])[0].clone();
+    for token in [&b.fan.token, &b.rival.token] {
+        let (status, body) = put(
+            &app,
+            &format!("{questions}/{}/answer", id(&question)),
+            token,
+            json!({ "participant_id": pick }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    let (status, _) = post(
+        &app,
+        &format!("/tournaments/{}/status", b.tid),
+        &b.admin,
+        json!({ "status": "cancelled" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    resolve(&b).await;
+    let (_, snapshot) = get(
+        &app,
+        &format!("/tournaments/{}/dashboard", b.tid),
+        &b.fan.token,
+    )
+    .await;
+    let void = stats_of(&snapshot, &id(&question));
+    assert_eq!(void["state"], "cancelled", "{void}");
+    assert_eq!(void["cancellation_reason"], "tournament_cancelled");
+    let counts = ["answers", "correct", "partial", "incorrect", "void"].map(|f| void[f].clone());
+    assert_eq!(counts, [json!(2), json!(0), json!(0), json!(0), json!(2)]);
+    // Void answers are neither right nor wrong: no rate.
+    assert_eq!(void["success_rate"], Value::Null);
+    assert_eq!(void["split"], json!({ pick.clone(): 2 }));
+}
+
+#[actix_web::test]
+async fn the_dashboard_follows_results_and_corrections_and_guards_groups() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let b = bracket(&app, store).await;
+    let first = &b.first_round[0];
+    predict(&app, &b, &b.fan.token, first, 0).await;
+    predict(&app, &b, &b.rival.token, first, 1).await;
+    let (_, group) = post(&app, "/groups", &b.fan.token, json!({ "name": "Friends" })).await;
+    let dashboard = format!("/tournaments/{}/dashboard", b.tid);
+    let with_group = format!("{dashboard}?group_id={}", id(&group));
+
+    let (status, before) = get(&app, &with_group, &b.fan.token).await;
+    assert_eq!(status, StatusCode::OK, "{before}");
+    assert_eq!(before["steps"].as_array().unwrap().len(), 1);
+    assert_eq!(before["matches"]["upcoming"].as_array().unwrap().len(), 7);
+    assert_eq!(before["matches"]["finished"], json!([]));
+    assert_eq!(before["pick_splits"], json!([]), "no split before the lock");
+    // Only the owner is in the group: the rival's prediction stays out of it.
+    let group_rows = before["leaderboards"]["group"].as_array().unwrap();
+    assert_eq!(group_rows.len(), 1);
+    assert_eq!(group_rows[0]["user_id"], b.fan.id.as_str());
+
+    adjudicate(&app, &b, first).await;
+    resolve(&b).await;
+    let (_, after) = get(&app, &with_group, &b.fan.token).await;
+    let finished = after["matches"]["finished"].as_array().unwrap();
+    assert_eq!(finished.len(), 1);
+    assert_eq!(finished[0]["id"], first["id"]);
+    let split = &after["pick_splits"][0];
+    assert_eq!(split["match_id"], first["id"]);
+    assert_eq!(split["count"], 2);
+    let [winner, loser] = [&members(first)[0], &members(first)[1]];
+    assert_eq!(split["distribution"], json!({ winner: 1, loser: 1 }));
+    // Names only appear in leaderboards, never next to a pick.
+    let splits = after["pick_splits"].to_string();
+    assert!(!splits.contains("username") && !splits.contains(&b.rival.id));
+    assert_eq!(
+        points_of(&after["leaderboards"]["tournament"], &b.fan.id),
+        (1, 10.0)
+    );
+    assert_eq!(
+        points_of(&after["leaderboards"]["group"], &b.fan.id),
+        (1, 10.0)
+    );
+    assert_eq!(after["leaderboards"]["group"].as_array().unwrap().len(), 1);
+
+    // A correction moves the competition and audience panels together.
+    correct(&app, &b, first).await;
+    resolve(&b).await;
+    let (_, corrected) = get(&app, &dashboard, &b.fan.token).await;
+    let board = &corrected["leaderboards"]["tournament"];
+    assert_eq!(points_of(board, &b.rival.id), (1, 10.0));
+    assert_eq!(points_of(board, &b.fan.id), (2, 0.0));
+    let replayed = &corrected["matches"]["finished"][0];
+    let rank_of = |who: &str| {
+        replayed["participants"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["participant_id"] == who)
+            .unwrap()["rank"]
+            .clone()
+    };
+    assert_eq!(rank_of(loser), json!(1));
+    assert_eq!(
+        points_of(&corrected["leaderboards"]["overall"], &b.rival.id).0,
+        1
+    );
+
+    // Another member's group is out of reach, and so is a bad limit.
+    let (status, _) = get(&app, &dashboard, &b.outsider.token).await;
+    assert_eq!(status, StatusCode::OK, "the tournament itself is visible");
+    let (status, _) = get(&app, &with_group, &b.outsider.token).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = get(&app, &format!("{dashboard}?limit=0"), &b.fan.token).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
