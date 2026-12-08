@@ -32,6 +32,22 @@ pub async fn announce(bus: &dyn LiveBus, report: &ResolutionReport) {
         }
     }
     drop(states);
+    // `report.cancelled` only holds cancellations created by this pass, so none is repeated.
+    for cancellation in &report.cancelled {
+        crate::realtime::broadcast(
+            bus,
+            LiveMessage::new(
+                topics::tournament(report.tournament_id),
+                live::PICKEM_QUESTION_CANCELLED,
+                json!({
+                    "tournament_id": report.tournament_id,
+                    "question_id": cancellation.question_id,
+                    "reason": cancellation.reason.as_str(),
+                }),
+            ),
+        )
+        .await;
+    }
     if report.changed > 0 {
         crate::realtime::broadcast(
             bus,
@@ -70,6 +86,7 @@ mod tests {
             settled: false,
             changed: 0,
             locked: vec![],
+            cancelled: vec![],
         };
         announce(&bus, &report).await;
         receiver.recv().await.unwrap();
@@ -96,5 +113,25 @@ mod tests {
         let global = receiver.recv().await.unwrap();
         assert_eq!(global.topic, topics::LEADERBOARD);
         assert_eq!(global.data, json!({}));
+
+        // A cancellation created by the pass is announced with its reason, ids only.
+        let question_id = Uuid::new_v4();
+        report.changed = 0;
+        report.cancelled = vec![crate::store::Cancellation {
+            question_id,
+            tournament_id: report.tournament_id,
+            reason: crate::store::CancellationReason::DataUnavailable,
+            user_ids: vec![Uuid::new_v4()],
+            created_at: String::new(),
+        }];
+        announce(&bus, &report).await;
+        let cancelled = receiver.recv().await.unwrap();
+        assert_eq!(cancelled.event, live::PICKEM_QUESTION_CANCELLED);
+        assert_eq!(
+            cancelled.data,
+            json!({ "tournament_id": report.tournament_id, "question_id": question_id,
+                    "reason": "data_unavailable" })
+        );
+        assert!(receiver.try_recv().is_err());
     }
 }

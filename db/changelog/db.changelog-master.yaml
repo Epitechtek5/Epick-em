@@ -60,3 +60,5 @@ databaseChangeLog:
       file: changelog/0023-mobile-tour.yaml
   - include:
       file: changelog/0024-match-agenda-index.yaml
+  - include:
+      file: changelog/0025-prediction-config-and-cancellations.yaml

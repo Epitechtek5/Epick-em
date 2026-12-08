@@ -37,14 +37,14 @@ type Tweak = fn(&mut Value);
 fn signing_key() -> &'static (EncodingKey, JwkSet) {
     static KEY: OnceLock<(EncodingKey, JwkSet)> = OnceLock::new();
     KEY.get_or_init(|| {
-        let mut rng = argon2::password_hash::rand_core::OsRng;
-        let private = rsa::RsaPrivateKey::new(&mut rng, 2048).unwrap();
+        let private = <rsa::PrivateKey as rsa::Generate>::generate();
         let pem = private.to_pkcs1_pem(rsa::pkcs1::LineEnding::LF).unwrap();
         let public = private.to_public_key();
         let b64 = |bytes: Vec<u8>| data_encoding::BASE64URL_NOPAD.encode(&bytes);
         let jwks = serde_json::from_value(json!({ "keys": [{
             "kty": "RSA", "alg": "RS256", "use": "sig", "kid": KID,
-            "n": b64(public.n().to_bytes_be()), "e": b64(public.e().to_bytes_be()),
+            "n": b64(public.n().as_ref().to_be_bytes_trimmed_vartime().into()),
+            "e": b64(public.e().to_be_bytes_trimmed_vartime().into()),
         }]}))
         .unwrap();
         (EncodingKey::from_rsa_pem(pem.as_bytes()).unwrap(), jwks)
@@ -279,7 +279,7 @@ fn token_authenticated_ago(login: &Value, age: u64) -> String {
     jsonwebtoken::encode(
         &Header::default(),
         &claims,
-        &EncodingKey::from_secret(SECRET.as_bytes()),
+        &EncodingKey::from_secret(SECRET.as_bytes()).unwrap(),
     )
     .unwrap()
 }
@@ -461,7 +461,7 @@ async fn id_tokens_are_fully_validated() {
     let forged = jsonwebtoken::encode(
         &Header::default(),
         &json!({"sub": "g-v", "aud": CLIENT_ID, "iss": "accounts.google.com", "exp": now() + 60}),
-        &EncodingKey::from_secret(b"secret"),
+        &EncodingKey::from_secret(b"secret").unwrap(),
     )
     .unwrap();
     google.codes.lock().unwrap().get_mut(&code).unwrap().0 = forged;
@@ -739,7 +739,7 @@ async fn security_management_still_requires_an_unexpired_access_token() {
     let expired = jsonwebtoken::encode(
         &Header::default(),
         &claims,
-        &EncodingKey::from_secret(SECRET.as_bytes()),
+        &EncodingKey::from_secret(SECRET.as_bytes()).unwrap(),
     )
     .unwrap();
     for path in [

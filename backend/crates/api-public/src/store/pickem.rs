@@ -46,7 +46,90 @@ text_enum! {
         TournamentWinner => "tournament_winner",
         TopScorer => "top_scorer",
         StepQualifiers => "step_qualifiers",
+        MostPicked => "most_picked",
+        Total => "total",
+        Ranking => "ranking",
+        YesNo => "yes_no",
     }
+}
+
+text_enum! {
+    /// Forme des pronostics d'un tournoi ou d'une étape.
+    PredictionMode, "mode de pronostic", {
+        Match => "match",
+        Bracket => "bracket",
+        Combined => "combined",
+    }
+}
+
+text_enum! {
+    /// Pourquoi une question est annulée.
+    CancellationReason, "motif d'annulation", {
+        TournamentCancelled => "tournament_cancelled",
+        SubjectRemoved => "subject_removed",
+        DataUnavailable => "data_unavailable",
+    }
+}
+
+/// Réglage des pronostics d'un tournoi (`step_id` absent) ou d'une étape, qui l'emporte.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct PredictionConfig {
+    pub tournament_id: Uuid,
+    pub step_id: Option<Uuid>,
+    pub mode: PredictionMode,
+    /// Points du bon vainqueur, avant coefficient de ronde.
+    pub winner_points: f64,
+    /// Points ajoutés pour le score exact d'une série, avant coefficient de ronde.
+    pub exact_score_bonus: f64,
+    /// Coefficient de chaque ronde à partir de la première ; le dernier vaut pour les suivantes.
+    pub round_weights: Vec<f64>,
+    /// Fermeture des pronostics de l'étape, RFC 3339 en UTC ; par défaut le premier match de
+    /// l'étape.
+    pub locks_at: Option<String>,
+    pub updated_at: String,
+}
+
+impl PredictionConfig {
+    /// Barème de calcul des pronostics de match.
+    pub fn scoring(&self) -> domain::pickem::MatchScoring {
+        domain::pickem::MatchScoring {
+            winner_points: self.winner_points,
+            exact_score_bonus: self.exact_score_bonus,
+            round_weights: self.round_weights.clone(),
+        }
+    }
+}
+
+/// Réglage à enregistrer ; remplace celui de la même portée.
+#[derive(Debug, Clone)]
+pub struct PredictionConfigInput {
+    pub tournament_id: Uuid,
+    pub step_id: Option<Uuid>,
+    pub mode: PredictionMode,
+    pub winner_points: f64,
+    pub exact_score_bonus: f64,
+    pub round_weights: Vec<f64>,
+    pub locks_at: Option<String>,
+}
+
+/// Annulation durable d'une question : une seule par question tant qu'elle reste impossible à
+/// trancher. `user_ids` sont les spectateurs qui avaient répondu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct Cancellation {
+    pub question_id: Uuid,
+    pub tournament_id: Uuid,
+    pub reason: CancellationReason,
+    pub user_ids: Vec<Uuid>,
+    pub created_at: String,
+}
+
+/// Question que la résolution vient de juger impossible à trancher.
+#[derive(Debug, Clone)]
+pub struct NewCancellation {
+    pub question_id: Uuid,
+    pub tournament_id: Uuid,
+    pub reason: CancellationReason,
+    pub user_ids: Vec<Uuid>,
 }
 
 /// Pronostic d'un spectateur sur un match : le vainqueur d'un duel (`winner_id`) ou le
@@ -245,6 +328,40 @@ pub trait PickemStore: Send + Sync {
     /// récemment résolus d'abord.
     async fn tournaments_to_resolve(&self, limit: i64) -> Result<Vec<Uuid>, StoreError>;
 
+    /// Réglages de pronostic du tournoi : le défaut (`step_id` absent) puis ceux des étapes.
+    async fn list_prediction_configs(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<PredictionConfig>, StoreError>;
+
+    /// Enregistre le réglage de sa portée (tournoi ou étape).
+    async fn upsert_prediction_config(
+        &self,
+        input: PredictionConfigInput,
+    ) -> Result<PredictionConfig, StoreError>;
+
+    /// Retire le réglage d'une étape ; `false` s'il n'existait pas.
+    async fn delete_prediction_config(
+        &self,
+        tournament_id: Uuid,
+        step_id: Uuid,
+    ) -> Result<bool, StoreError>;
+
+    /// Aligne les annulations du tournoi sur les questions `voided` : crée celles qui manquent,
+    /// retire celles dont la question peut de nouveau être tranchée. Renvoie **seulement** les
+    /// annulations créées, si bien que rejouer la résolution n'en annonce aucune deux fois.
+    async fn sync_cancellations(
+        &self,
+        tournament_id: Uuid,
+        voided: Vec<NewCancellation>,
+    ) -> Result<Vec<Cancellation>, StoreError>;
+
+    /// Annulations en cours d'un tournoi.
+    async fn list_cancellations(
+        &self,
+        tournament_id: Uuid,
+    ) -> Result<Vec<Cancellation>, StoreError>;
+
     /// Classement des spectateurs par points, d'un tournoi ou de tous (`None`), `limit` à partir
     /// de `offset`.
     async fn leaderboard(
@@ -268,7 +385,15 @@ mod tests {
                 outcome
             );
         }
-        for kind in ["tournament_winner", "top_scorer", "step_qualifiers"] {
+        for kind in [
+            "tournament_winner",
+            "top_scorer",
+            "step_qualifiers",
+            "most_picked",
+            "total",
+            "ranking",
+            "yes_no",
+        ] {
             assert_eq!(kind.parse::<QuestionKind>().unwrap().as_str(), kind);
         }
         assert!("first_blood".parse::<QuestionKind>().is_err());
