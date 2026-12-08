@@ -66,3 +66,5 @@ databaseChangeLog:
       file: changelog/0026-bracket-predictions.yaml
   - include:
       file: changelog/0027-seasons-groups-score-ledger-awards.yaml
+  - include:
+      file: changelog/0028-spectator-follows-and-inbox.yaml

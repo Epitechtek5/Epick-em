@@ -371,7 +371,7 @@ pub trait PickemStore: Send + Sync {
         answers: Vec<Resolved>,
         settled: bool,
         revision: Option<String>,
-    ) -> Result<(), StoreError>;
+    ) -> Result<Vec<super::LedgerEntry>, StoreError>;
 
     /// Tournois qui ont des pronostics ou des questions et ne sont pas réglés, les moins
     /// récemment résolus d'abord.

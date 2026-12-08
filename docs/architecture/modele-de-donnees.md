@@ -63,6 +63,10 @@ erDiagram
   tournaments ||--o{ score_ledger : ""
   users ||--o{ spectator_award : ""
   tournaments ||--o{ spectator_award : ""
+  users ||--o{ spectator_follow : ""
+  tournaments ||--o{ spectator_follow : ""
+  match |o--o{ spectator_follow : ""
+  users ||--o{ notification_inbox : ""
 ```
 
 ## À savoir

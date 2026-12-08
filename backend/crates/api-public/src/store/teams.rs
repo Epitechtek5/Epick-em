@@ -162,7 +162,7 @@ pub(crate) fn rfc3339_in(delay: std::time::Duration) -> String {
     unix_to_rfc3339(since_epoch.as_secs() as i64, since_epoch.subsec_micros())
 }
 
-pub(crate) fn unix_to_rfc3339(secs: i64, micros: u32) -> String {
+pub fn unix_to_rfc3339(secs: i64, micros: u32) -> String {
     let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Date civile depuis le nombre de jours écoulés depuis 1970 (algorithme de H. Hinnant).
     let z = days + 719_468;
