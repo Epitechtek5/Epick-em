@@ -17,10 +17,6 @@ kube_api_allowed_cidrs: []
 # Les valeurs viennent d'un fichier chiffré (ansible-vault), jamais du dépôt en clair :
 #   ansible-vault create group_vars/epickem/vault.yml   (voir docs/exploitation/deploiement.md)
 epickem_environments:
-  - name: demo
-    namespace: epickem-demo
-    secret_name: epickem-demo-secrets
-    secrets: "{{ vault_epickem_secrets.demo | default({}) }}"
   - name: production
     namespace: epickem
     secret_name: epickem-secrets
