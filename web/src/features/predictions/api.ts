@@ -3,6 +3,9 @@ import { apiRequest } from '@/lib/api/client'
 import { ApiError } from '@/lib/api/http'
 import type {
   AnswerInput,
+  BracketPick,
+  BracketPrediction,
+  BracketSummary,
   LeaderboardRow,
   MatchPrediction,
   MatchPredictions,
@@ -11,6 +14,8 @@ import type {
   PickemQuestionView,
   PickemTemplate,
   Prediction,
+  PredictionConfig,
+  PredictionConfigInput,
   PredictionHistory,
   PredictionInput,
   QuestionChanges,
@@ -77,6 +82,41 @@ export async function updateQuestion(tournamentId: string, questionId: string, b
 
 export async function deleteQuestion(tournamentId: string, questionId: string) {
   await apiRequest(questionPath(tournamentId, questionId), { method: 'DELETE' })
+}
+
+// Réglages des pronostics : le défaut du tournoi, puis chaque étape avec sa valeur effective.
+export async function getPredictionConfigs(tournamentId: string, signal?: AbortSignal) {
+  return apiRequest<PredictionConfig[]>(`/tournaments/${uuid(tournamentId)}/prediction-config`, { signal })
+}
+
+const stepConfigPath = (tournamentId: string, stepId: string) =>
+  `/tournaments/${uuid(tournamentId)}/steps/${uuid(stepId)}/prediction-config`
+
+// Défaut du tournoi (stepId null) ou réglage d'une étape, qui l'emporte.
+export async function savePredictionConfig(tournamentId: string, stepId: string | null, body: PredictionConfigInput) {
+  const path = stepId ? stepConfigPath(tournamentId, stepId) : `/tournaments/${uuid(tournamentId)}/prediction-config`
+  return apiRequest<PredictionConfig>(path, { method: 'PUT', body })
+}
+
+export async function deleteStepPredictionConfig(tournamentId: string, stepId: string) {
+  await apiRequest(stepConfigPath(tournamentId, stepId), { method: 'DELETE' })
+}
+
+const bracketPath = (tournamentId: string, stepId: string) =>
+  `/tournaments/${uuid(tournamentId)}/steps/${uuid(stepId)}/bracket-prediction`
+
+// Phases proposées en tableau complet (modes `bracket` et `combined`), avec ma progression.
+export async function listBracketPredictions(tournamentId: string, signal?: AbortSignal) {
+  return apiRequest<BracketSummary[]>(`/tournaments/${uuid(tournamentId)}/bracket-predictions`, { signal })
+}
+
+export async function getBracketPrediction(tournamentId: string, stepId: string, signal?: AbortSignal) {
+  return apiRequest<BracketPrediction>(bracketPath(tournamentId, stepId), { signal })
+}
+
+// Le tableau s'enregistre en entier, un choix par match compétitif.
+export async function saveBracketPrediction(tournamentId: string, stepId: string, picks: BracketPick[]) {
+  return apiRequest<BracketPrediction>(bracketPath(tournamentId, stepId), { method: 'PUT', body: { picks } })
 }
 
 // Page d'un classement (tournoi, ou général sans identifiant). Le serveur ne donne pas de total :
