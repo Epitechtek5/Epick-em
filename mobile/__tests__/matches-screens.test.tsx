@@ -113,6 +113,7 @@ const context: MatchContext = {
   },
   groups: [],
   participants: [],
+  identities: {},
   names: { [tournamentId]: 'Falcons' },
   matches: [match],
   visible: [match],

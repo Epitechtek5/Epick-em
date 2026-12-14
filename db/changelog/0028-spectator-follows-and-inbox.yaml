@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 0027-spectator-follows-and-inbox
+      id: 0028-spectator-follows-and-inbox
       author: epickem
       changes:
         - sql:
