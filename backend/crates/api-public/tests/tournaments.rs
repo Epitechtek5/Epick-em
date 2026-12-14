@@ -241,6 +241,7 @@ async fn users_create_their_own_tournaments_but_cannot_manage_others() {
     let (status, created) = post(&app, "/tournaments", &s.alice.token, tournament_body(&s)).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     assert_eq!(created["status"], "draft");
+    assert_eq!(created["owner_id"], s.alice.id);
     let path = format!("/tournaments/{}", id(&created));
     for (token, expected) in [
         (&s.bob.token, StatusCode::FORBIDDEN),
