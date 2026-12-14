@@ -10,8 +10,8 @@ real push tokens by signing in on a physical device. The manifest records settin
 pictures for manual verification.
 Example: python3 seed_demo.py --bootstrap-admin   (or simply: make demo)
 
-Re-running is safe: an already seeded database is detected and left untouched; a partially
-seeded one is reported (reset it with `make reset`).
+Re-running leaves a complete seed intact, adds prediction fixtures to a complete older seed,
+and reports interrupted seeds. Use a disposable database when resetting fixtures.
 
 Account bootstrap (e-mail verification, admin role) runs SQL through a command prefix:
 `docker exec -i <container>` by default, or any prefix given with --exec, e.g.
@@ -294,7 +294,7 @@ def create_step(
     api: Api, admin: str, tournament_id: str,
     position: int, fmt: str, match_type: str,
     groups: int, group_size: int, advance: int,
-    matches_per_group: int = 1,
+    matches_per_group: int = 1, *, rules: dict[str, Any] | None = None,
 ) -> str:
     data = api.post(f"/tournaments/{tournament_id}/steps", {
         "position": position,
@@ -305,6 +305,7 @@ def create_step(
         "matches_per_group": matches_per_group,
         "advance_per_group": advance,
         "tiebreak": [],
+        **({"rules": rules} if rules is not None else {}),
     }, admin)
     return data["id"]
 
@@ -536,8 +537,139 @@ def seed_completed_duel(api: Api, admin: str, users: dict[str, dict[str, str]],
     return TournamentData(tid, [step], registrations, game_id)
 
 
-# Every DEMO tournament the seed creates, in creation order. The last one is written last of all:
-# a seed counts as complete only when all of them exist, the final one included.
+PREDICTION_TOURNAMENTS = (
+    "DEMO - Pick’em cancelled",
+    "DEMO - Mobile predictions",
+)
+DEMO_MAPS = (
+    {"key": "mirage", "label": "Mirage"},
+    {"key": "inferno", "label": "Inferno"},
+    {"key": "nuke", "label": "Nuke"},
+)
+
+
+def seed_prediction_questions(
+    api: Api, admin: str, tournament_id: str, step_id: str, locks_at: str,
+) -> dict[str, str]:
+    """Use the same templates and payloads as the web admin."""
+    questions = (
+        ("tournament_winner", {}, 10),
+        ("step_qualifiers", {"step_id": step_id}, 15),
+        ("top_scorer", {"stat": "kills"}, 15),
+        ("most_picked", {"stat": "demo_arena"}, 10),
+        ("total", {"metric": "stat", "stat": "kills"}, 10),
+        ("ranking", {"size": 3}, 20),
+        ("yes_no", {"predicate": "decider_game"}, 10),
+    )
+    path = f"/tournaments/{tournament_id}/pickem/questions"
+    return {
+        kind: api.post(path, {
+            "kind": kind, "params": params, "points": points, "locks_at": locks_at,
+        }, admin)["id"]
+        for kind, params, points in questions
+    }
+
+
+def seed_mobile_predictions(
+    api: Api, admin: str, users: dict[str, dict[str, str]],
+    game_id: str, kills_id: str, teams: dict[str, dict[str, str]], lock_minutes: int,
+) -> dict[str, Any]:
+    spectator = users["nina_test"]["token"]
+    deadline = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=lock_minutes)
+    locks_at = deadline.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+    map_stat = api.post("/stats", {
+        "name": "Demo arena", "key": "demo_arena", "type": "select", "scope": "match",
+    }, admin)
+    stat_path = f"/games/{game_id}/stats/{map_stat['id']}"
+    api.request("PUT", stat_path, token=admin, expected=(204,))
+    api.request("PUT", stat_path + "/options", {"options": list(DEMO_MAPS)}, admin)
+
+    cancelled_id = create_tournament(api, admin, PREDICTION_TOURNAMENTS[0], game_id, 4)
+    cancelled_question = api.post(f"/tournaments/{cancelled_id}/pickem/questions", {
+        "kind": "total", "params": {"metric": "matches"}, "points": 10, "locks_at": locks_at,
+    }, admin)
+    api.request("PUT", f"/tournaments/{cancelled_id}/pickem/questions/{cancelled_question['id']}/answer",
+                {"count": 0}, spectator)
+    set_tournament_status(api, admin, cancelled_id, "cancelled")
+
+    tournament_id = create_tournament(api, admin, PREDICTION_TOURNAMENTS[1], game_id, 4, "team", 2)
+    step_id = create_step(
+        api, admin, tournament_id, 1, "single_elim", "duel", 1, 4, 1,
+        rules={"best_of": 3, "seeding": "manual"},
+    )
+    step_path = f"/tournaments/{tournament_id}/steps/{step_id}"
+    api.request("PUT", step_path + "/prediction-config", {
+        "mode": "combined", "winner_points": 10, "exact_score_bonus": 5,
+        "round_weights": [1, 2], "locks_at": locks_at,
+    }, admin)
+    api.post(f"/tournaments/{tournament_id}/scoring-rules", {
+        "stat_id": kills_id, "mode": "linear", "coefficient": 1.0,
+    }, admin)
+    set_tournament_status(api, admin, tournament_id, "registration")
+    participants = register_teams(api, users, tournament_id, teams)
+    set_tournament_status(api, admin, tournament_id, "ongoing")
+    api.post(step_path + "/start", {"seed_order": participants}, admin)
+    matches = api.post(step_path + "/generate", {}, admin)["matches"]
+    semifinals = [match for match in matches if match["round"] == 1]
+    finals = [match for match in matches if match["round"] == 2]
+    if (len(semifinals) != 2 or len(finals) != 1
+            or any(match["next_match_id"] != finals[0]["id"] for match in semifinals)
+            or any(match["best_of"] != 3 for match in matches)):
+        raise ApiFailure("Mobile demo requires two BO3 semifinals linked to a BO3 final")
+
+    for match in matches:
+        api.request("PATCH", f"{step_path}/matches/{match['id']}", {
+            "scheduled_at": iso(47 + match["round"]),
+        }, admin)
+
+    question_ids = seed_prediction_questions(api, admin, tournament_id, step_id, locks_at)
+    return {
+        "mobile_predictions": {
+            "id": tournament_id, "steps": [step_id], "registrations": participants,
+            "semifinals": [match["id"] for match in semifinals], "final": finals[0]["id"],
+            "questions": question_ids, "locks_at": locks_at,
+        },
+        "pickem_cancelled": {
+            "id": cancelled_id, "steps": [], "registrations": [],
+            "questions": {"total": cancelled_question["id"]},
+        },
+    }
+
+
+def finish_manifest(filename: str, manifest: dict[str, Any]) -> None:
+    os.makedirs(os.path.dirname(filename) or ".", exist_ok=True)
+    with open(filename, "w", encoding="utf-8") as output:
+        json.dump(manifest, output, indent=2, ensure_ascii=False)
+        output.write("\n")
+    print(f"Seed complete. Manifest (no passwords or tokens): {filename}")
+
+
+def extend_prediction_demo(api: Api, args: argparse.Namespace) -> None:
+    """Add the new fixtures to a complete older seed without touching existing tournaments."""
+    admin = api.login(f"{args.admin}@example.test")
+    games = api.get("/games?limit=100", admin)
+    game_id = next(game["id"] for game in games if game["name"].casefold() == "counter-strike 2")
+    stats = api.get(f"/games/{game_id}/stats", admin)
+    kills_id = next(stat["id"] for stat in stats if stat["key"] == "kills")
+    available_teams = api.get(f"/teams?game_id={game_id}&limit=100", admin)
+    team_ids = {team["name"]: team["id"] for team in available_teams}
+    demo_accounts = {owner for _, _, owner, _, _ in TEAMS} | {"nina_test"}
+    users = {name: {"token": api.login(f"{name}@example.test")} for name in sorted(demo_accounts)}
+    teams = {name: {"id": team_ids[name], "owner": owner} for name, _, owner, _, _ in TEAMS}
+    fixtures = seed_mobile_predictions(api, admin, users, game_id, kills_id, teams,
+                                       args.prediction_lock_minutes)
+    manifest: dict[str, Any] = {"api": args.url, "tournaments": {}}
+    if os.path.isfile(args.output):
+        with open(args.output, encoding="utf-8") as saved:
+            existing = json.load(saved)
+        if existing.get("api") == args.url:
+            manifest = existing
+    manifest["tournaments"].update(fixtures)
+    finish_manifest(args.output, manifest)
+
+
+# Tournaments installed before the mobile predictions fixtures.
 DEMO_TOURNAMENTS = (
     "DEMO - CS2 Teams (active)",
     "DEMO - TFT FFA (live)",
@@ -553,7 +685,7 @@ DEMO_TOURNAMENTS = (
 
 
 def seed_state(api: Api, admin_name: str) -> str:
-    """`fresh`, `seeded` (admin and every DEMO tournament present) or `partial`."""
+    """Classify a fresh, complete, older complete, or interrupted local seed."""
     try:
         token = api.login(f"{admin_name.lower()}@example.test")
     except ApiFailure as exc:
@@ -561,10 +693,15 @@ def seed_state(api: Api, admin_name: str) -> str:
         return "fresh" if "HTTP 401" in str(exc) else "partial"
     tournaments = api.get("/tournaments?limit=100&offset=0", token)
     names = {t.get("name", "") for t in tournaments}
-    # An interrupted seed leaves some DEMO tournaments (or one without its steps and matches,
-    # followed by none of the next ones): only the full set, written in order, means done.
-    if all(name in names for name in DEMO_TOURNAMENTS):
-        return "seeded"
+    if not set(DEMO_TOURNAMENTS) <= names:
+        return "partial"
+    if names.isdisjoint(PREDICTION_TOURNAMENTS):
+        return "needs_predictions"
+    if set(PREDICTION_TOURNAMENTS) <= names:
+        demo = next(t for t in tournaments if t["name"] == PREDICTION_TOURNAMENTS[1])
+        questions = api.get(f"/tournaments/{demo['id']}/pickem", token)
+        if len(questions) >= 7:
+            return "seeded"
     return "partial"
 
 
@@ -689,10 +826,14 @@ def main() -> int:
     parser.add_argument("--demo-environment", action="store_true",
                         help="Allow a non-localhost API: only for a designated demo environment, never production")
     parser.add_argument("--output", default="epickem-seed-manifest.json")
+    parser.add_argument("--prediction-lock-minutes", type=int, default=1440,
+                        help="Minutes before the mobile demo bracket and Pick’em close (1–1440)")
     parser.add_argument("--refresh-demo-labels", action="store_true",
                         help="Translate existing demo rules and field labels without resetting registrations")
     args = parser.parse_args()
 
+    if not 1 <= args.prediction_lock_minutes <= 1440:
+        parser.error("--prediction-lock-minutes must be between 1 and 1440")
     if args.admin in USERS:
         parser.error("--admin must differ from the fixture usernames")
     local = urllib.parse.urlsplit(args.url).hostname in ("localhost", "127.0.0.1", "::1")
@@ -725,6 +866,12 @@ def main() -> int:
     spec = api.request("GET", "/openapi.json")
     required_routes = {
         "/tournaments/{id}/steps/{step_id}/matches": ("post",),
+        "/tournaments/{id}/steps/{step_id}/generate": ("post",),
+        "/tournaments/{id}/steps/{step_id}/prediction-config": ("put",),
+        "/tournaments/{id}/pickem": ("get",),
+        "/tournaments/{id}/pickem/questions": ("post",),
+        "/tournaments/{id}/pickem/questions/{question_id}/answer": ("put",),
+        "/games/{game_id}/stats/{stat_id}/options": ("put",),
         "/tournaments/{id}/steps": ("post",),
         "/verify-email": ("post",),
         "/me/settings": ("get", "patch"),
@@ -736,8 +883,11 @@ def main() -> int:
             if method not in spec.get("paths", {}).get(path, {}):
                 raise RuntimeError(f"Running backend is missing required route {method.upper()} {path}")
 
-    # Re-runs are safe: a seeded database is left as is; a partial seed is reported.
+    # Re-runs leave a complete seed intact and extend older complete seeds in place.
     state = seed_state(api, args.admin)
+    if state == "needs_predictions":
+        extend_prediction_demo(api, args)
+        return 0
     if state == "seeded":
         print("Demo data already present: nothing to do (reset with `make reset`).")
         return 0
@@ -806,6 +956,10 @@ def main() -> int:
     draft = create_tournament(api, admin, "DEMO - Draft tournament", tft["id"], 8)
     created["draft"] = TournamentData(draft, [], [], tft["id"])
 
+    prediction_fixtures = seed_mobile_predictions(
+        api, admin, users, cs2["id"], kills["id"], global_teams, args.prediction_lock_minutes,
+    )
+
     manifest = {
         "api": args.url,
         "users": {username: info["id"] for username, info in users.items()},
@@ -815,13 +969,9 @@ def main() -> int:
         "tournaments": {
             key: {"id": value.id, "steps": value.step_ids, "registrations": value.registrations}
             for key, value in created.items()
-        },
+        } | prediction_fixtures,
     }
-    os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
-    with open(args.output, "w", encoding="utf-8") as output:
-        json.dump(manifest, output, indent=2, ensure_ascii=False)
-        output.write("\n")
-    print(f"Seed complete. Manifest (no passwords or tokens): {args.output}")
+    finish_manifest(args.output, manifest)
     print(f"All {len(users)} accounts use the requested development password.")
     print("Email fixtures use example.test: replace and verify an address before testing Resend.")
     print("No push tokens are seeded: sign in on a physical device to register one.")

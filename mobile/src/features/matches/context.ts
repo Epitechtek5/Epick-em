@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { getStep, getStepRanking } from '@/features/steps/api';
+import type { TournamentParticipant } from '@/features/tournaments/types';
 import { listAllTournamentParticipants } from '@/features/tournaments/catalog';
 import { getUser } from '@/features/users/api';
 import { getTournamentTeam } from '@/features/teams/api';
@@ -9,6 +10,7 @@ import { ApiError, peekSessionQuery } from '@/lib/api';
 import { detailed } from './validation';
 import { listGameStats } from '@/features/stats/api';
 import { cachedMatchDetail, matchApi } from './api';
+import type { PredictionParticipant } from '@/features/predictions/participant';
 import type { User } from '@/features/auth/types';
 import type { Stat } from '@/features/stats/types';
 import { useLiveUpdates } from '@/features/predictions/live';
@@ -43,23 +45,50 @@ export function matchError(error: unknown) {
 }
 export async function loadIdentities(token: string, tournamentId: string) {
   const participants = await listAllTournamentParticipants(token, tournamentId);
+  return {
+    participants,
+    ...(await resolvePredictionIdentities(token, participants)),
+  };
+}
+
+export async function resolvePredictionIdentities(
+  token: string,
+  participants: readonly TournamentParticipant[],
+) {
   const names: Record<string, string> = {};
+  const identities: Record<string, PredictionParticipant> = {};
   await Promise.all(
-    participants.map(async (p) => {
+    participants.map(async (participant) => {
+      let name = participant.display_name;
+      let image: string | null | undefined;
       try {
-        if (p.display_name) names[p.id] = p.display_name;
-        else if (p.user_id)
-          names[p.id] = (await getUser(token, p.user_id)).username;
-        else if (p.tournament_team_id)
-          names[p.id] = (
-            await getTournamentTeam(token, p.tournament_team_id)
-          ).name;
+        if (participant.user_id) {
+          const user = await getUser(token, participant.user_id);
+          name ||= user.username;
+          image = user.picture_url;
+        } else if (participant.tournament_team_id) {
+          const team = await getTournamentTeam(
+            token,
+            participant.tournament_team_id,
+          );
+          name ||= team.name;
+          image = team.picture_url;
+        }
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) throw error;
       }
+      if (name) {
+        names[participant.id] = name;
+        identities[participant.id] = {
+          participant_id: participant.id,
+          name,
+          team_id: participant.tournament_team_id,
+          image_url: image,
+        };
+      }
     }),
   );
-  return { participants, names };
+  return { names, identities };
 }
 function matchSummary(selected: Match | null | undefined) {
   const snapshot = selected?.context;
@@ -78,6 +107,7 @@ function matchSummary(selected: Match | null | undefined) {
       step: snapshot.step,
       groups,
       names: snapshot.names,
+      identities: snapshot.identities ?? {},
       participants: [],
       matches: [selected],
       visible: [selected],
