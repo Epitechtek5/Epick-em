@@ -1,3 +1,4 @@
+import { UserAvatar } from '@/components/users/user-avatar';
 import type { IconSvgElement } from '@hugeicons/react-native';
 import TrophyIcon from '@hugeicons/core-free-icons/TrophyIcon';
 import Award01Icon from '@hugeicons/core-free-icons/Award01Icon';
@@ -11,7 +12,6 @@ import { MenuRow } from '@/components/ui/navigation';
 import { router, type Href } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-import { Icon } from '@/components/ui/icon';
 import { useGuideCopy } from '@/features/guide/content';
 import { useAuth } from '@/features/auth/session';
 import { useInvitationActivity } from '@/features/invitations/activity';
@@ -43,7 +43,11 @@ export default function ProfileHomeScreen() {
       contentContainerClassName="gap-5 p-5"
     >
       <View className="flex-row items-center gap-4 rounded-3xl bg-primary p-5">
-        <Icon icon={UserCircleIcon} tone="primary-foreground" size={40} />
+        <UserAvatar
+          uri={user?.picture_url}
+          name={user?.username ?? ''}
+          size="sm"
+        />
         <Text
           accessibilityRole="header"
           className="flex-1 text-2xl font-bold text-primary-foreground"

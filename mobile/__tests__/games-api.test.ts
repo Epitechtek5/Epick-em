@@ -72,12 +72,12 @@ it('posts a game and patches only supplied fields', async () => {
       body: JSON.stringify({ name: game.name }),
     }),
   );
-  await updateGame('token', id, { images: ['https://example.org/image.png'] });
+  await updateGame('token', id, { description: 'A game' });
   expect(fetch).toHaveBeenLastCalledWith(
     `${url}/games/${id}`,
     expect.objectContaining({
       method: 'PATCH',
-      body: JSON.stringify({ images: ['https://example.org/image.png'] }),
+      body: JSON.stringify({ description: 'A game' }),
     }),
   );
 });

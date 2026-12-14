@@ -305,6 +305,7 @@ async fn delete_group(
 /// Retire un membre : le propriétaire retire n'importe quel autre membre, un membre se retire
 /// lui-même (quitter le groupe). Le propriétaire ne quitte pas son groupe : il le supprime.
 #[utoipa::path(
+    operation_id = "remove_group_member",
     delete,
     path = "/groups/{id}/members/{user_id}",
     tag = "groups",

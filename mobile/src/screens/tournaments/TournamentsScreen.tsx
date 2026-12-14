@@ -148,7 +148,7 @@ export default function TournamentsScreen() {
               }
             />
           </View>
-          {user?.role === 'admin' && (
+          {(user?.role === 'admin' || user?.role === 'user') && (
             <Button
               size="sm"
               variant="secondary"

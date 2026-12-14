@@ -6,8 +6,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { Platform } from 'react-native';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { listAgenda, type AgendaMatch } from '@/features/agenda/api';
 import { useAuth } from '@/features/auth/session';
@@ -567,38 +565,23 @@ it('retries and pages the filter directory, clears one selection and handles the
 });
 
 it('loads the chosen calendar date without stepping through intermediate weeks', async () => {
-  const previous = Platform.OS;
-  Platform.OS = 'android';
-  const open = jest
-    .spyOn(DateTimePickerAndroid, 'open')
-    .mockImplementation(() => {});
-  try {
-    await render(<AgendaScreen />);
-    await fireEvent.press(screen.getByLabelText('Today'));
-    await fireEvent.press(
-      await screen.findByLabelText(i18n.t('tournaments.chooseDate')),
-    );
-    const date = new Date(2028, 9, 23, 15, 30);
-    await act(() =>
-      open.mock.calls[0][0].onValueChange!(
-        { nativeEvent: { timestamp: date.getTime(), utcOffset: 0 } },
-        date,
-      ),
-    );
-    await waitFor(() =>
-      expect(listAgenda).toHaveBeenLastCalledWith(
-        'token',
-        expect.objectContaining({
-          from: localDay(date).toISOString(),
-          until: localDay(date, 1).toISOString(),
-        }),
-      ),
-    );
-    expect(open).toHaveBeenCalledTimes(1);
-  } finally {
-    Platform.OS = previous;
-    open.mockRestore();
-  }
+  await render(<AgendaScreen />);
+  await fireEvent.press(screen.getByLabelText('Today'));
+  await fireEvent.press(
+    await screen.findByLabelText(i18n.t('tournaments.chooseDate')),
+  );
+  await fireEvent.changeText(screen.getByLabelText('YYYY-MM-DD'), '2028-10-23');
+  await fireEvent.press(screen.getByText('Confirm'));
+  const date = new Date(2028, 9, 23);
+  await waitFor(() =>
+    expect(listAgenda).toHaveBeenLastCalledWith(
+      'token',
+      expect.objectContaining({
+        from: localDay(date).toISOString(),
+        until: localDay(date, 1).toISOString(),
+      }),
+    ),
+  );
 });
 
 it('exposes an independent match route, tournament route and four server-side status shortcuts', async () => {

@@ -417,7 +417,7 @@ async fn push_tokens_are_registered_and_revoked_by_their_owner_only() {
 }
 
 #[actix_web::test]
-async fn profile_pictures_follow_the_clearable_url_convention() {
+async fn profile_pictures_use_the_binary_endpoint() {
     let (app, e) = env().await;
     let update = |body: Value| {
         let (app, token) = (&app, e.alice.clone());
@@ -426,12 +426,22 @@ async fn profile_pictures_follow_the_clearable_url_convention() {
     let (_, me) = send(&app, TestRequest::get(), "/me", &e.alice, None).await;
     assert_eq!(me["picture_url"], Value::Null);
 
-    let (status, me) = update(json!({"picture_url": "  https://cdn.example.com/a.png "})).await;
+    let path = format!("/pictures/users/{}", e.alice_id);
     assert_eq!(
-        (status, &me["picture_url"]),
-        (StatusCode::OK, &json!("https://cdn.example.com/a.png"))
+        send(
+            &app,
+            TestRequest::put(),
+            &path,
+            &e.alice,
+            Some(json!({"preset":"1"}))
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
     );
     for bad in [
+        "https://cdn.example.com/a.png",
+        &path,
         "ftp://x/y.png",
         "pas une url",
         "https://",
@@ -451,7 +461,7 @@ async fn profile_pictures_follow_the_clearable_url_convention() {
         None,
     )
     .await;
-    assert_eq!(public["picture_url"], "https://cdn.example.com/a.png");
+    assert_eq!(public["picture_url"], path);
     for private in ["email", "language", "theme", "notifications"] {
         assert!(public.get(private).is_none(), "{private}");
     }
@@ -460,26 +470,33 @@ async fn profile_pictures_follow_the_clearable_url_convention() {
         list.as_array()
             .unwrap()
             .iter()
-            .any(|u| u["picture_url"] == "https://cdn.example.com/a.png")
+            .any(|u| u["picture_url"] == path)
     );
 
-    // Seule la photo change : le reste du compte est intact. Une chaîne vide l'efface.
-    let (status, me) = update(json!({"picture_url": ""})).await;
-    assert_eq!((status, &me["picture_url"]), (StatusCode::OK, &Value::Null));
-    assert_eq!(me["username"], "alice");
-    // Un administrateur peut aussi la modifier.
-    let (status, profile) = send(
-        &app,
-        TestRequest::patch(),
-        &format!("/user/{}/update", e.bob_id),
-        &e.admin,
-        Some(json!({"picture_url": "http://img.example/b.png"})),
-    )
-    .await;
     assert_eq!(
-        (status, &profile["picture_url"]),
-        (StatusCode::OK, &json!("http://img.example/b.png"))
+        send(&app, TestRequest::delete(), &path, &e.alice, None)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
     );
+    let (_, me) = send(&app, TestRequest::get(), "/me", &e.alice, None).await;
+    assert_eq!(me["picture_url"], Value::Null);
+    assert_eq!(me["username"], "alice");
+    let path = format!("/pictures/users/{}", e.bob_id);
+    assert_eq!(
+        send(
+            &app,
+            TestRequest::put(),
+            &path,
+            &e.admin,
+            Some(json!({"preset":"2"}))
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    let (_, profile) = send(&app, TestRequest::get(), "/me", &e.bob, None).await;
+    assert_eq!(profile["picture_url"], path);
 }
 
 async fn game_and_tournament(app: &app_type!(), e: &Env) -> (String, String) {

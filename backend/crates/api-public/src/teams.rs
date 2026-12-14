@@ -6,7 +6,6 @@
 
 use crate::auth::{AppState, Claims};
 use crate::error::{ApiError, ErrorResponse};
-use crate::games::is_image_url;
 use crate::store::{StoreError, Team, TeamInput, TeamMember, TeamRole, TeamUpdate};
 use crate::users::require_admin;
 use actix_web::{HttpResponse, delete, get, patch, post, web};
@@ -44,17 +43,18 @@ struct CreateTeamRequest {
     name: String,
     #[schema(max_length = 8, example = "KC")]
     tag: Option<String>,
-    /// URL `http(s)` de la photo de profil.
+    #[schema(ignore)]
     picture_url: Option<String>,
 }
 
-/// Champs modifiables, tous facultatifs ; une chaîne vide efface `tag` ou `picture_url`.
+/// Champs modifiables, tous facultatifs ; une chaîne vide efface `tag`.
 #[derive(Deserialize, ToSchema)]
 struct UpdateTeamRequest {
     #[schema(min_length = 1, max_length = 64)]
     name: Option<String>,
     #[schema(max_length = 8)]
     tag: Option<String>,
+    #[schema(ignore)]
     picture_url: Option<String>,
 }
 
@@ -496,7 +496,7 @@ pub(crate) fn owner_is_fixed() -> ApiError {
     )])
 }
 
-/// Modification partielle validée : une chaîne vide efface `tag` et `picture_url`.
+/// Modification partielle validée : une chaîne vide efface `tag`.
 pub(crate) fn team_update_parts(
     name: Option<String>,
     tag: Option<String>,
@@ -509,14 +509,17 @@ pub(crate) fn team_update_parts(
         )]));
     }
     let name = name.map(|name| name.trim().to_string());
-    let clearable = |value: Option<String>| {
-        value.map(|value| Some(value.trim().to_string()).filter(|v| !v.is_empty()))
-    };
-    let (tag, picture_url) = (clearable(tag), clearable(picture_url));
+    if picture_url.is_some() {
+        return Err(ApiError::Validation(vec![(
+            "picture_url",
+            "Utilisez /pictures pour modifier ou effacer une image.".into(),
+        )]));
+    }
+    let tag = tag.map(|value| Some(value.trim().to_string()).filter(|v| !v.is_empty()));
     let errors = validate(
         name.as_deref(),
         tag.as_ref().and_then(|t| t.as_deref()),
-        picture_url.as_ref().and_then(|u| u.as_deref()),
+        None,
     );
     if !errors.is_empty() {
         return Err(ApiError::Validation(errors));
@@ -524,7 +527,7 @@ pub(crate) fn team_update_parts(
     Ok(TeamUpdate {
         name,
         tag,
-        picture_url,
+        picture_url: None,
     })
 }
 
@@ -563,13 +566,8 @@ pub(crate) fn validate(
             format!("Le tag doit contenir entre 1 et {TAG_MAX} caractères."),
         ));
     }
-    if let Some(url) = picture_url
-        && !is_image_url(url)
-    {
-        errors.push((
-            "picture_url",
-            "La photo doit être une URL http(s) de 2048 caractères au maximum.".to_string(),
-        ));
+    if picture_url.is_some() {
+        errors.push(("picture_url", "Importez le fichier via /pictures.".into()));
     }
     errors
 }

@@ -1,3 +1,4 @@
+import { UserAvatar } from '@/components/users/UserAvatar'
 import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
@@ -60,7 +61,7 @@ import {
 import { buildResponses, type ResponseError, type ResponseValues } from '@/features/tournaments/validation'
 import { listAllUsers } from '@/features/users/api'
 import { useAsyncResource } from '@/hooks/use-async-resource'
-import { useUsernames } from '@/hooks/use-usernames'
+import { useUserProfiles } from '@/hooks/use-usernames'
 import { useI18n, type MessageKey, type Params } from '@/i18n/context'
 import { ApiError } from '@/lib/api/http'
 import { useAuth } from '@/lib/auth/auth-context'
@@ -123,7 +124,7 @@ export function ParticipantsSection({
   const participants = state.status === 'success' ? state.data.slice(0, PARTICIPANTS_PAGE_SIZE) : []
   const hasNext = state.status === 'success' && state.data.length > PARTICIPANTS_PAGE_SIZE
   const waitingRoom = canManage && all ? all.filter((p) => p.status === 'pending' || p.status === 'waitlisted') : []
-  const names = useUsernames(
+  const profiles = useUserProfiles(
     [...participants, ...waitingRoom].flatMap((p) => (p.user_id ? [p.user_id] : [])),
   )
   const teamMap = new Map(teams.map((team) => [team.id, team]))
@@ -132,7 +133,7 @@ export function ParticipantsSection({
 
   const nameOf = (participant: TournamentParticipant) => {
     if (participant.display_name) return participant.display_name
-    if (participant.user_id) return names[participant.user_id] ?? t('teams.unknownUser')
+    if (participant.user_id) return profiles[participant.user_id]?.username ?? t('teams.unknownUser')
     const team = participant.tournament_team_id ? teamMap.get(participant.tournament_team_id) : undefined
     return team?.name ?? t('tournaments.participants.unknownTeam')
   }
@@ -409,6 +410,7 @@ export function ParticipantsSection({
               tournament={tournament}
               participant={participant}
               name={nameOf(participant)}
+              picture={participant.user_id ? profiles[participant.user_id]?.picture_url : undefined}
               team={participant.tournament_team_id ? teamMap.get(participant.tournament_team_id) : undefined}
               canAct={!readOnly && canActOn(participant, userId, canManage, teamMap)}
               canReferee={access.can_referee}
@@ -467,6 +469,7 @@ interface ParticipantRowProps {
   tournament: Tournament
   participant: TournamentParticipant
   name: string
+  picture?: string | null
   team?: TournamentTeam
   canAct: boolean
   // Arbitre ou organisateur : peut pointer n'importe quel inscrit.
@@ -484,6 +487,7 @@ function ParticipantRow({
   tournament,
   participant,
   name,
+  picture,
   team,
   canAct,
   canReferee,
@@ -499,11 +503,12 @@ function ParticipantRow({
   const withdrawal = canAct ? withdrawalMode(tournament, participant) : null
   const statusField = `participant-status-${participant.id}`
   const rowBusy = busy === participant.id
+  const source = participant.user_id ? picture : team?.picture_url
 
   return (
     <li className={cn('flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3', !isActive(participant.status) && 'bg-muted/40')}>
       <div className="flex min-w-0 items-center gap-3">
-        <Avatar name={name} />
+        {source ? <UserAvatar name={name} src={source} decorative /> : <Avatar name={name} />}
         <div className="grid min-w-0 gap-0.5">
         <span className="flex flex-wrap items-center gap-2">
           <span className={cn('font-semibold break-words', !isActive(participant.status) && 'text-muted-foreground line-through decoration-1')}>

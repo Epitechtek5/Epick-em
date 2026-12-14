@@ -1,3 +1,4 @@
+import { usePicture } from '@/features/pictures'
 import { UserGroupIcon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
@@ -13,8 +14,9 @@ interface TeamImageProps {
 
 // Photo de profil de l'équipe ; tuile de repli (fond muted + icône groupe) sans photo ou
 // si elle ne se charge pas.
-export function TeamImage({ src, name, className }: TeamImageProps) {
+export function TeamImage({ src: source, name, className }: TeamImageProps) {
   const { t } = useI18n()
+  const src = usePicture(source)
   const [failed, setFailed] = useState<string | null>(null)
   const broken = !src || failed === src
 

@@ -99,9 +99,7 @@
     "identifier": "UUID de cuenta",
     "recoveryEmail": "Correo electrónico de recuperación",
     "recoveryEmailMissing": "No hay ningún correo electrónico de recuperación configurado",
-    "recoveryEmailHint": "Utilice esta dirección para iniciar sesión y recuperar su cuenta.",
-    "pictureUrl": "URL de la imagen de perfil",
-    "pictureUrlHint": "Ingrese una URL de imagen HTTP(S) o déjela vacía para eliminar la imagen."
+    "recoveryEmailHint": "Utilice esta dirección para iniciar sesión y recuperar su cuenta."
   },
   "users": {
     "title": "Usuarios",
@@ -140,8 +138,7 @@
     "passwordSpecial": "La contraseña debe contener al menos un carácter especial.",
     "match": "Las contraseñas no coinciden.",
     "email": "Ingrese una dirección de correo electrónico válida.",
-    "emailRemovalUnsupported": "Actualmente no se puede eliminar un correo electrónico de recuperación.",
-    "pictureUrl": "Introduzca una URL HTTP(S) de 2048 bytes como máximo."
+    "emailRemovalUnsupported": "Actualmente no se puede eliminar un correo electrónico de recuperación."
   },
   "form": {
     "noChanges": "No hay cambios para guardar.",
@@ -208,8 +205,8 @@
     "formHint": "Se requiere un nombre. La descripción y las imágenes son opcionales.",
     "name": "Nombre",
     "descriptionField": "Descripción",
-    "images": "URL de imágenes",
-    "imagesHint": "Hasta 10 URL HTTP(S). La primera imagen es la imagen principal.",
+    "images": "Imágenes",
+    "imagesHint": "Hasta 10 imágenes. La primera es la portada.",
     "imageNumber": "Imagen {{number}}",
     "moveUp": "Mover imagen {{number}} hacia arriba",
     "moveDown": "Mover imagen {{number}} hacia abajo",
@@ -233,7 +230,7 @@
     "validation": {
       "name": "Introduzca un nombre de 1 a 64 caracteres después del recorte.",
       "description": "La descripción debe contener como máximo 2000 caracteres.",
-      "images": "Utilice hasta 10 URL HTTP(S), sin espacios en blanco, con un máximo de 2048 bytes UTF-8 cada una.",
+      "images": "Elige una imagen para cada espacio o elimina los espacios vacíos.",
       "fileSize": "Seleccione un archivo que no esté vacío y no supere los 256 KiB.",
       "fileFormat": "Seleccione un archivo .json o .csv.",
       "fileContent": "El archivo debe contener texto UTF-8 válido y JSON válido cuando se utiliza .json."
@@ -404,6 +401,10 @@
     "coefficient": "coeficiente",
     "pointsTable": "Tabla de valor por puntos (JSON)",
     "pointsTableHint": "Ejemplo: {\"1\": 8, \"2\": 7}",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "timeLabel": "Hora (HH:MM)",
+    "invalidTime": "La fecha o la hora local no es válida.",
     "chooseDate": "Elige fecha y hora",
     "clearDate": "Borrar fecha",
     "transition": "Mover a {{status}}",
@@ -460,6 +461,20 @@
       "required": "Obligatorio"
     },
     "editor": {
+      "untitled": "Nombre del torneo",
+      "optional": "Opcional",
+      "choose": "Elegir",
+      "tournament": "Torneo",
+      "schedule": "Fechas",
+      "settings": "Modalidad y visibilidad",
+      "info": "Descripción y reglas",
+      "eventDates": "Fechas del torneo",
+      "advanced": "Horarios avanzados",
+      "capacity": "Capacidad",
+      "custom": "Formulario personalizado",
+      "modify": "Editar",
+      "submit": "Crear torneo",
+      "next": "Continuar",
       "general": "Información general",
       "generalHelp": "Nombra el torneo y elige su juego.",
       "dates": "Fechas e inscripción",
@@ -691,7 +706,6 @@
     "fields": {
       "name": "Nombre del equipo",
       "tag": "Etiqueta",
-      "picture_url": "URL de la imagen de perfil",
       "game_id": "juego"
     },
     "roles": {
@@ -702,7 +716,6 @@
     "validation": {
       "name": "Introduzca un nombre de 1 a 64 caracteres.",
       "tag": "La etiqueta debe contener como máximo 8 caracteres.",
-      "picture": "Introduzca una URL HTTP(S) de 2048 bytes como máximo.",
       "game": "Selecciona un juego.",
       "fileFormat": "Elija un archivo JSON o CSV.",
       "fileSize": "El archivo debe tener entre 1 byte y 256 KiB.",
@@ -1617,5 +1630,24 @@
     "noGroups": "Sin grupos",
     "group": "Grupo",
     "you": "Tú"
+  },
+  "pictures": {
+    "users": "Foto de perfil",
+    "teams": "Logo del equipo",
+    "tournaments": "Imagen del torneo",
+    "games": "Imagen del juego",
+    "hint": "PNG, JPEG o WebP · 2 MB máx.",
+    "upload": "Importar",
+    "gallery": "Galería",
+    "remove": "Quitar imagen",
+    "preview": "Vista previa",
+    "preset": "Modelo {{id}}",
+    "tooLarge": "La imagen supera los 2 MB.",
+    "format": "Elige una imagen PNG, JPEG o WebP.",
+    "loadFailed": "No se pudo cargar. Inténtalo de nuevo.",
+    "error": "Imagen no guardada. Comprueba el formato y las dimensiones (4096 × 4096 máx.).",
+    "saveFailed": "Datos guardados. Inténtalo de nuevo para guardar la imagen.",
+    "tournament-teams": "Logo del equipo",
+    "replaceLegacy": "Sustituye o elimina todas las imágenes enlazadas anteriores para editar esta galería."
   }
 }

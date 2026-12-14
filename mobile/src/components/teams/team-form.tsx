@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/pictures/Picture';
+import type { PictureChoice } from '@/features/pictures/api';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
@@ -14,13 +16,18 @@ export function TeamForm({
   initial,
   onSave,
   beforeFields,
+  kind,
+  existing,
 }: {
   initial: TeamValues;
-  onSave: (values: TeamValues) => Promise<void>;
+  onSave: (values: TeamValues, picture?: PictureChoice) => Promise<void>;
   beforeFields?: ReactNode;
+  kind: 'teams' | 'tournament-teams';
+  existing?: string | null;
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const [picture, setPicture] = useState<PictureChoice>();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<
     Partial<Record<keyof TeamValues, string>>
@@ -35,7 +42,7 @@ export function TeamForm({
     setBusy(true);
     setError('');
     try {
-      await onSave(values);
+      await onSave(values, picture);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('errors.server'));
     } finally {
@@ -55,7 +62,7 @@ export function TeamForm({
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         {beforeFields}
-        {(['name', 'tag', 'picture_url'] as const).map((field) => (
+        {(['name', 'tag'] as const).map((field) => (
           <View key={field} className="gap-2">
             <Text>{t(`teams.fields.${field}`)}</Text>
             <Input
@@ -64,16 +71,21 @@ export function TeamForm({
                 setValues((current) => ({ ...current, [field]: value }))
               }
               accessibilityLabel={t(`teams.fields.${field}`)}
-              autoCapitalize={field === 'picture_url' ? 'none' : 'sentences'}
-              keyboardType={field === 'picture_url' ? 'url' : 'default'}
+              editable={!busy}
               invalid={Boolean(errors[field])}
-              maxLength={field === 'picture_url' ? 2048 : undefined}
             />
             {errors[field] ? (
               <FormMessage>{t(errors[field])}</FormMessage>
             ) : null}
           </View>
         ))}
+        <PicturePicker
+          kind={kind}
+          existing={existing}
+          disabled={busy}
+          value={picture}
+          onChange={setPicture}
+        />
         {error ? <FormMessage>{error}</FormMessage> : null}
       </ScrollView>
       <View

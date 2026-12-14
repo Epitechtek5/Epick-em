@@ -21,12 +21,15 @@ use utoipa::{Modify, OpenApi};
         description = "API consommée par le web et le mobile. Servie sous `/api` derrière nginx.",
     ),
     servers((url = "/api", description = "Via nginx / proxy Vite")),
+    // Query and path parameters alone do not automatically register their enum schemas.
+    components(schemas(crate::game_io::Format, crate::invitations::Direction, crate::store::PictureKind)),
     tags(
         (name = "auth", description = "Inscription, connexion et jetons"),
         (name = "users", description = "Consultation et gestion des comptes"),
         (name = "settings", description = "Réglages du compte et appareils push"),
         (name = "games", description = "Consultation et administration des jeux"),
         (name = "stats", description = "Statistiques et leur liaison aux jeux"),
+        (name = "pictures", description = "Images et galerie de jeux"),
         (name = "teams", description = "Équipes globales et leurs membres"),
         (name = "tournament-teams", description = "Équipes de tournoi, copies indépendantes des équipes globales"),
         (name = "public", description = "Consultation publique en lecture seule des tournois publics, sans jeton"),

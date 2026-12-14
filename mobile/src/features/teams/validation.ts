@@ -16,7 +16,6 @@ const teamSchema = z.object({
     .string()
     .transform((value) => value.trim())
     .refine((value) => Array.from(value).length <= 8),
-  picture_url: z.string(),
 });
 
 export function teamId(id: string): string {
@@ -37,20 +36,12 @@ export function validateTeam(
 ): Partial<Record<keyof TeamValues, string>> {
   const errors: Partial<Record<keyof TeamValues, string>> = {};
   const result = teamSchema.safeParse(values);
-  const url = values.picture_url.trim();
   if (!result.success) {
     for (const issue of result.error.issues) {
       const field = issue.path[0];
       if (field === 'name') errors.name = 'teams.validation.name';
       if (field === 'tag') errors.tag = 'teams.validation.tag';
     }
-  }
-  if (
-    url &&
-    (!/^https?:\/\/[^\s]+$/i.test(url) ||
-      new TextEncoder().encode(url).length > 2048)
-  ) {
-    errors.picture_url = 'teams.validation.picture';
   }
   return errors;
 }
@@ -62,7 +53,5 @@ export function changedTeamFields(
   const changes: TeamChanges = {};
   if (original.name !== next.name.trim()) changes.name = next.name.trim();
   if (original.tag !== next.tag.trim()) changes.tag = next.tag.trim();
-  if (original.picture_url !== next.picture_url.trim())
-    changes.picture_url = next.picture_url.trim();
   return changes;
 }

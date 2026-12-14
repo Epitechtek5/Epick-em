@@ -16,7 +16,7 @@ export function teamErrorKey(error: unknown): string {
     const fields: Record<string, string> = {
       name: 'teams.validation.name',
       tag: 'teams.validation.tag',
-      picture_url: 'teams.validation.picture',
+      picture_url: 'pictures.error',
       game_id: 'teams.validation.game',
       user_id: 'teams.errors.memberInvalid',
       role: 'teams.errors.ownerRole',

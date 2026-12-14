@@ -57,6 +57,13 @@ Session tests mock fetch and SecureStore to verify login contracts, restoration,
 
 With a configured emulator, build `npm run build:apk`, install `binaries/epickem.apk` with ADB and use a reachable HTTPS backend according to the existing release network policy. Register a new account, confirm the inbox link, sign in with invalid then valid credentials, restart the app, edit username/password, browse pages/details, and confirm/cancel account deletion. Verify user/watcher cannot open administrative routes and a real backend administrator can edit/delete accounts and safely demote/delete itself. Check refresh after backend access expiry, revoked refresh tokens and logout followed by restart. On macOS repeat these flows on an iOS simulator. Report native testing separately from bundle exports and mocked tests; never use fixture accounts in production code.
 
+## Tournament ownership and uploaded pictures
+
+1. Sign in with an ordinary user account. From Tournaments, tap + Create. Select a game, name and preset, then expand mode, visibility, description and rules. In Dates, pick a day, enter local time and confirm. Check invalid dates and cancellation, then set the end, registration deadline and advanced registration and check-in windows. In Participants, switch between solo and team, set starter limits and substitutes, capacity, registration approval, waiting list and a required question. Go back to confirm the previous values and submit. Check the draft, its owner and the picture in the list and details.
+2. Edit only the picture. Import a PNG, JPEG or WebP up to 2 MiB. Refresh on the web with the same account, replace it there, and check the result after reopening on Android. Remove the picture and verify the fallback returns.
+3. Repeat preset selection and file replacement in Profile → Account → Edit account, at registration, and in Tournaments → Teams on an owned team. Verify the roster emblem. As an administrator, add and reorder game images, save, and reopen the game. Check picker cancellation, oversized files and offline retries. No retry should duplicate the tournament. Check imported start.gg entries separately.
+4. Sign in as an unrelated user. Check that the tournament is protected from edits. A watcher cannot create a tournament.
+
 ## Advanced tournaments (#148)
 
 Use the local demo seed's `seed_admin@example.test` account to review registration requests, waiting lists, custom responses, check-in, roles, invitations, duplication and templates. The password is defined in the root `seed_demo.py`. Existing demo rules and field labels can be updated without resetting registrations with `python3 seed_demo.py --bootstrap-admin --refresh-demo-labels` from the repository root.

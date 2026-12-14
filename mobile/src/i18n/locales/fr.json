@@ -99,9 +99,7 @@
     "identifier": "UUID du compte",
     "recoveryEmail": "Adresse e-mail de récupération",
     "recoveryEmailMissing": "Aucune adresse de récupération configurée",
-    "recoveryEmailHint": "Cette adresse sert à vous connecter et à récupérer votre compte.",
-    "pictureUrl": "URL de la photo de profil",
-    "pictureUrlHint": "Saisissez une URL d’image HTTP(S), ou laissez le champ vide pour supprimer la photo."
+    "recoveryEmailHint": "Cette adresse sert à vous connecter et à récupérer votre compte."
   },
   "users": {
     "title": "Utilisateurs",
@@ -140,8 +138,7 @@
     "passwordSpecial": "Le mot de passe doit contenir au moins un caractère spécial.",
     "match": "Les mots de passe ne correspondent pas.",
     "email": "Saisissez une adresse e-mail valide.",
-    "emailRemovalUnsupported": "L’adresse e-mail de récupération ne peut pas encore être supprimée.",
-    "pictureUrl": "Saisissez une URL HTTP(S) de 2 048 octets au maximum."
+    "emailRemovalUnsupported": "L’adresse e-mail de récupération ne peut pas encore être supprimée."
   },
   "form": {
     "noChanges": "Aucune modification à enregistrer.",
@@ -208,8 +205,8 @@
     "formHint": "Le nom est obligatoire. La description et les images sont facultatives.",
     "name": "Nom",
     "descriptionField": "Description",
-    "images": "URL des images",
-    "imagesHint": "Jusqu’à 10 URL HTTP(S). La première image est l’image principale.",
+    "images": "Images",
+    "imagesHint": "Jusqu’à 10 images. La première sert de couverture.",
     "imageNumber": "Image {{number}}",
     "moveUp": "Monter l’image {{number}}",
     "moveDown": "Descendre l’image {{number}}",
@@ -233,7 +230,7 @@
     "validation": {
       "name": "Saisissez un nom de 1 à 64 caractères après suppression des espaces aux extrémités.",
       "description": "La description ne doit pas dépasser 2 000 caractères.",
-      "images": "Utilisez jusqu’à 10 URL HTTP(S), sans espace, de 2 048 octets UTF-8 maximum chacune.",
+      "images": "Choisis une image dans chaque emplacement ou retire les emplacements vides.",
       "fileSize": "Choisissez un fichier non vide de 256 Kio maximum.",
       "fileFormat": "Choisissez un fichier .json ou .csv.",
       "fileContent": "Le fichier doit contenir du texte UTF-8 valide et du JSON valide pour un fichier .json."
@@ -404,6 +401,10 @@
     "coefficient": "Coefficient",
     "pointsTable": "Table valeurs vers points (JSON)",
     "pointsTableHint": "Exemple : {\"1\": 8, \"2\": 7}",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "timeLabel": "Heure (HH:MM)",
+    "invalidTime": "Cette date ou heure locale est invalide.",
     "chooseDate": "Choisir une date et une heure",
     "clearDate": "Effacer la date",
     "transition": "Passer à {{status}}",
@@ -460,6 +461,20 @@
       "teamScoringN": "Membres comptabilisés"
     },
     "editor": {
+      "untitled": "Nom du tournoi",
+      "optional": "Facultatif",
+      "choose": "Choisir",
+      "tournament": "Tournoi",
+      "schedule": "Dates",
+      "settings": "Mode et visibilité",
+      "info": "Description et règlement",
+      "eventDates": "Dates du tournoi",
+      "advanced": "Horaires avancés",
+      "capacity": "Capacité",
+      "custom": "Formulaire personnalisé",
+      "modify": "Modifier",
+      "submit": "Créer le tournoi",
+      "next": "Continuer",
       "general": "Informations générales",
       "generalHelp": "Nommez le tournoi et choisissez son jeu.",
       "dates": "Dates et inscriptions",
@@ -691,7 +706,6 @@
     "fields": {
       "name": "Nom de l’équipe",
       "tag": "Tag",
-      "picture_url": "URL de la photo",
       "game_id": "Jeu"
     },
     "roles": {
@@ -702,7 +716,6 @@
     "validation": {
       "name": "Saisissez un nom de 1 à 64 caractères.",
       "tag": "Le tag doit contenir au maximum 8 caractères.",
-      "picture": "Saisissez une URL HTTP(S) de 2 048 octets maximum.",
       "game": "Sélectionnez un jeu.",
       "fileFormat": "Choisissez un fichier JSON ou CSV.",
       "fileSize": "Le fichier doit contenir entre 1 octet et 256 Kio.",
@@ -1617,5 +1630,24 @@
     "noGroups": "Aucun groupe",
     "group": "Groupe",
     "you": "Vous"
+  },
+  "pictures": {
+    "users": "Photo de profil",
+    "teams": "Logo de l’équipe",
+    "tournaments": "Image du tournoi",
+    "games": "Image du jeu",
+    "hint": "PNG, JPEG ou WebP · 2 Mo max.",
+    "upload": "Importer",
+    "gallery": "Galerie",
+    "remove": "Retirer l’image",
+    "preview": "Aperçu de l’image",
+    "preset": "Modèle {{id}}",
+    "tooLarge": "L’image dépasse 2 Mo.",
+    "format": "Choisis une image PNG, JPEG ou WebP.",
+    "loadFailed": "Chargement impossible. Réessaie.",
+    "error": "Image non enregistrée. Vérifie le format et les dimensions (4 096 × 4 096 max.).",
+    "saveFailed": "Données enregistrées. Réessaie pour enregistrer l’image.",
+    "tournament-teams": "Logo de l’équipe",
+    "replaceLegacy": "Remplace ou retire toutes les anciennes images par lien pour modifier la galerie."
   }
 }

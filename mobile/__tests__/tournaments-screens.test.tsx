@@ -69,7 +69,10 @@ it('shows a paginated catalog and navigates to the selected tournament', async (
   expect(screen.getByText('Counter-Strike')).toBeTruthy();
   expect(screen.getByText('Draft')).toBeTruthy();
   expect(screen.getByText('Solo')).toBeTruthy();
-  expect(screen.queryByText('Create tournament')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Create tournament'));
+  expect(router.push).toHaveBeenCalledWith(
+    '/(authenticated)/tournaments/create',
+  );
   fireEvent.press(screen.getByLabelText('Open Open'));
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/(authenticated)/tournaments/[tournamentId]',

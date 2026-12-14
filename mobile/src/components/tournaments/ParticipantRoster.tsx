@@ -276,6 +276,7 @@ export function ParticipantRow({
           size="choice"
           participant={{
             participant_id: participant.id,
+            user_id: participant.user_id,
             team_id: participant.tournament_team_id,
             name,
             image_url: team?.picture_url,

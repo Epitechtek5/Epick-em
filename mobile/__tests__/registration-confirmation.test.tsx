@@ -1,3 +1,4 @@
+import { listPictures } from '@/features/pictures/api';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import RegisterScreen from '../src/screens/auth/RegisterScreen';
 import { useAuth } from '../src/features/auth/session';
@@ -7,6 +8,10 @@ import i18n from '../src/i18n';
 import en from '../src/i18n/locales/en.json';
 import { router } from 'expo-router';
 
+jest.mock('@/features/pictures/api', () => ({
+  ...jest.requireActual('@/features/pictures/api'),
+  listPictures: jest.fn(),
+}));
 jest.mock('../src/features/auth/session', () => ({ useAuth: jest.fn() }));
 jest.mock('../src/features/auth/register', () => ({ register: jest.fn() }));
 jest.mock('expo-router', () => ({
@@ -14,7 +19,7 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
   router: { replace: jest.fn() },
 }));
-async function submitRegistration() {
+async function submitRegistration(avatar = false) {
   jest.mocked(useAuth).mockReturnValue({
     user: null,
     token: null,
@@ -48,12 +53,20 @@ async function submitRegistration() {
     screen.getByLabelText('Confirm password'),
     'Password1!',
   );
+  if (avatar) {
+    jest
+      .mocked(listPictures)
+      .mockResolvedValue([{ id: '1', data_url: 'data:image/png;base64,test' }]);
+    await fireEvent.press(screen.getByLabelText('Gallery'));
+    await fireEvent.press(await screen.findByLabelText('Preset 1'));
+  }
   await fireEvent.press(screen.getByLabelText('Create account'));
   expect(register).toHaveBeenCalledWith({
     username: 'alice',
     password: 'Password1!',
     email: 'alice@example.com',
     language: 'en',
+    ...(avatar ? { picture: { preset: '1' } } : {}),
   });
 }
 
@@ -74,3 +87,6 @@ it('shows a duplicate email error on the registration form', async () => {
   expect(await screen.findByText(en.errors.emailConflict)).toBeOnTheScreen();
   expect(router.replace).not.toHaveBeenCalled();
 });
+
+it('sends a preset identifier without the preview during anonymous sign-up', async () =>
+  submitRegistration(true));

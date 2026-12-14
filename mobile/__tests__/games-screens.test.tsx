@@ -1,4 +1,9 @@
 import {
+  listPictures,
+  resolvePicture,
+  savePicture,
+} from '@/features/pictures/api';
+import {
   render,
   screen,
   fireEvent,
@@ -21,6 +26,12 @@ import * as api from '../src/features/games/api';
 import * as files from '../src/features/games/files';
 import { ApiError } from '../src/lib/api';
 import i18n from '../src/i18n';
+jest.mock('@/features/pictures/api', () => ({
+  ...jest.requireActual('@/features/pictures/api'),
+  resolvePicture: jest.fn(),
+  listPictures: jest.fn(),
+  savePicture: jest.fn(),
+}));
 
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
@@ -279,7 +290,6 @@ it('validates create inputs, submits real values and navigates to saved UUID', a
   expect(api.createGame).toHaveBeenCalledWith('test-token', {
     name: game.name,
     description: '',
-    images: [],
   });
   expect(router.replace).toHaveBeenCalledWith({
     pathname: '/(authenticated)/games/[id]',
@@ -287,16 +297,35 @@ it('validates create inputs, submits real values and navigates to saved UUID', a
   });
 });
 it('prepopulates editing, sends only changed fields and supports image reordering / removal', async () => {
+  jest
+    .mocked(resolvePicture)
+    .mockImplementation(
+      async (path) => 'data:image/png;base64,' + path.slice(-1),
+    );
+  jest.mocked(api.getGame).mockResolvedValueOnce({
+    ...game,
+    images: [0, 1].map((slot) => '/pictures/games/' + id + '?slot=' + slot),
+  });
   await render(<EditGameScreen />);
   await screen.findByLabelText('Name');
   expect(screen.getByLabelText('Name').props.value).toBe(game.name);
   await fireEvent.press(screen.getByLabelText('Move image 2 up'));
-  expect(screen.getByLabelText('Image 1').props.value).toBe(game.images[1]);
+  await waitFor(() =>
+    expect(screen.getAllByLabelText('Image preview')[0].props.source.uri).toBe(
+      'data:image/png;base64,1',
+    ),
+  );
   await fireEvent.press(screen.getByLabelText('Remove image 2'));
   await fireEvent.press(screen.getByLabelText('Save changes'));
-  expect(api.updateGame).toHaveBeenCalledWith('test-token', id, {
-    images: [game.images[1]],
-  });
+  expect(api.updateGame).not.toHaveBeenCalled();
+  expect(savePicture).toHaveBeenCalledWith(
+    session.token,
+    'games',
+    id,
+    { data_url: 'data:image/png;base64,1' },
+    0,
+  );
+  expect(savePicture).toHaveBeenCalledWith(session.token, 'games', id, null, 1);
 });
 it('maps backend duplicate-name errors to the name field and supports immediate French translation', async () => {
   const onSave = jest
@@ -357,18 +386,14 @@ it('retries a missing game, skips unchanged edits, and preserves changes after a
   await fireEvent.press(screen.getByLabelText('Save changes'));
   expect(await screen.findByText(i18n.t('form.noChanges'))).toBeOnTheScreen();
   expect(api.updateGame).not.toHaveBeenCalled();
-  await fireEvent.changeText(
-    screen.getByLabelText('Image 1'),
-    'https://example.org/new.jpg',
-  );
-  await fireEvent.press(screen.getByLabelText('Move image 1 down'));
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'Renamed');
   await fireEvent.press(screen.getByLabelText('Save changes'));
   expect(
     (await screen.findAllByText(i18n.t('errors.forbidden'))).length,
   ).toBeGreaterThan(0);
   await fireEvent.press(screen.getByLabelText('Save changes'));
   expect(api.updateGame).toHaveBeenLastCalledWith(session.token, id, {
-    images: [game.images[1], 'https://example.org/new.jpg'],
+    name: 'Renamed',
   });
 });
 
@@ -401,4 +426,38 @@ it('lets an administrator retry a failed file export and distinguishes picker ca
     false,
     i18n.t('games.export'),
   );
+});
+
+it('retries the image after creation and keeps the saved game ID', async () => {
+  jest
+    .mocked(listPictures)
+    .mockResolvedValue([{ id: '2', data_url: 'data:image/png;base64,test' }]);
+  jest
+    .mocked(savePicture)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(undefined);
+  await render(<CreateGameScreen />);
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'Example');
+  await fireEvent.press(screen.getByText(i18n.t('games.addImage')));
+  await fireEvent.press(screen.getByLabelText('Gallery'));
+  await fireEvent.press(await screen.findByLabelText('Preset 2'));
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(
+    await screen.findByText(i18n.t('pictures.saveFailed')),
+  ).toBeOnTheScreen();
+  expect(router.replace).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(savePicture).toHaveBeenCalledTimes(2);
+  expect(api.createGame).toHaveBeenCalledTimes(1);
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/(authenticated)/games/[id]',
+    params: { id },
+  });
+});
+it('asks for confirmation by replacement before discarding legacy gallery entries', async () => {
+  await render(<EditGameScreen />);
+  await fireEvent.press(await screen.findByLabelText('Remove image 2'));
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(screen.getByText(i18n.t('pictures.replaceLegacy'))).toBeOnTheScreen();
+  expect(savePicture).not.toHaveBeenCalled();
 });

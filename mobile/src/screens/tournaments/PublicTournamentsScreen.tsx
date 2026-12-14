@@ -1,3 +1,4 @@
+import { Picture } from '@/components/pictures/Picture';
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -65,6 +66,16 @@ export function PublicTournamentsScreen() {
           <Card key={tournament.id}>
             <CardContent className="gap-3 pt-5">
               <View className="flex-row items-start justify-between gap-3">
+                {tournament.picture_url ? (
+                  <Picture
+                    publicView
+                    kind="tournaments"
+                    record={tournament}
+                    id={tournament.id}
+                    size={44}
+                    fallback={null}
+                  />
+                ) : null}
                 <View className="flex-1 gap-1">
                   <Text className="text-lg font-semibold">
                     {tournament.name}
@@ -204,6 +215,16 @@ export function PublicTournamentDetailsScreen() {
         </Button>
         <View className="gap-2">
           <View className="flex-row items-start justify-between gap-3">
+            {tournament.picture_url ? (
+              <Picture
+                publicView
+                kind="tournaments"
+                record={tournament}
+                id={tournament.id}
+                size={44}
+                fallback={null}
+              />
+            ) : null}
             <Text className="flex-1 text-2xl font-semibold">
               {tournament.name}
             </Text>

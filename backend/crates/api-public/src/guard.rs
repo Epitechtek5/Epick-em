@@ -28,6 +28,7 @@ pub fn route_policy(path: &str) -> RoutePolicy {
         | "/resend-verification-email"
         | "/enroll-email"
         | "/register"
+        | "/pictures/defaults"
         | "/login"
         | "/login/2fa"
         | "/auth/google/authorize"

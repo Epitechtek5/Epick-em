@@ -42,6 +42,7 @@ export function jsonResponse(status: number, body?: unknown) {
 
 // Blocs du tableau de bord, vides : ils se chargent dès l'arrivée sur /app.
 export function emptyDashboard(path: string): Response | null {
+  if (path === '/pictures/defaults') return jsonResponse(200, [])
   return /^\/(predictions\?include_context|leaderboard\?)/.test(path) ? jsonResponse(200, []) : null
 }
 
@@ -106,14 +107,16 @@ export const GAME_B = {
 // sont locaux (GET /tournaments/{id}/source : 404) sauf avec `sources`, où le gestionnaire répond.
 export function routeFetch(
   handler: (path: string, init: RequestInit & { headers: Record<string, string> }) => Response | Promise<Response>,
-  options: { sources?: boolean } = {},
+  options: { sources?: boolean; pictures?: boolean } = {},
 ) {
   const fetchMock = vi.fn(async (url: string, init: RequestInit & { headers: Record<string, string> }) => {
     const path = url.replace(/^\/api/, '')
     if (!options.sources && /^\/tournaments\/[^/]+\/source(\?|$)/.test(path)) return jsonResponse(404, { error: 'not_found' })
     return handler(path, init)
   })
-  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit & { headers: Record<string, string> }) =>
+    !options.pictures && url === '/api/pictures/defaults' ? jsonResponse(200, []) : fetchMock(url, init),
+  )
   return fetchMock
 }
 

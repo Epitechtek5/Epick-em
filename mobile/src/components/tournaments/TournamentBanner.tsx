@@ -11,6 +11,7 @@ import SwordsIcon from '@hugeicons/core-free-icons/SwordsIcon';
 import TrophyIcon from '@hugeicons/core-free-icons/TrophyIcon';
 import UserGroupIcon from '@hugeicons/core-free-icons/UserGroupIcon';
 import UserIcon from '@hugeicons/core-free-icons/UserIcon';
+import { Picture } from '@/components/pictures/Picture';
 import { ArenaBackground } from '@/components/agenda/HomeMatchHero';
 import { ParticipantEmblem } from '@/components/agenda/ParticipantEmblem';
 import { Icon } from '@/components/ui/icon';
@@ -67,6 +68,7 @@ export function ParticipantStack({
             size="choice"
             participant={{
               participant_id: participant.id,
+              user_id: participant.user_id,
               team_id: participant.tournament_team_id,
               name: participant.display_name ?? '',
             }}
@@ -92,7 +94,7 @@ export function TournamentBanner({
   );
 }
 
-function TournamentArt({
+export function TournamentArt({
   status,
   compact,
 }: {
@@ -170,6 +172,51 @@ function CompactStatus({
   );
 }
 
+function TournamentPicture({
+  tournament,
+  provider,
+  compact = false,
+}: {
+  tournament: Tournament;
+  provider?: string | null;
+  compact?: boolean;
+}) {
+  if (provider?.toLowerCase().replace('.', '') === 'startgg') {
+    return (
+      <View
+        className="items-center justify-center rounded-2xl bg-[#30143d]"
+        style={{ width: compact ? 59 : 92, height: compact ? 69 : 92 }}
+      >
+        <Text
+          className="font-black text-white"
+          style={{ fontSize: compact ? 13 : 19 }}
+        >
+          start
+          <Text
+            className="font-black text-[#ff5c6e]"
+            style={{ fontSize: compact ? 13 : 19 }}
+          >
+            .gg
+          </Text>
+        </Text>
+      </View>
+    );
+  }
+  const fallback = (
+    <TournamentArt status={tournament.status} compact={compact} />
+  );
+  if (provider || !tournament.picture_url) return fallback;
+  return (
+    <Picture
+      kind="tournaments"
+      record={tournament}
+      id={tournament.id}
+      size={compact ? 59 : 84}
+      fallback={fallback}
+    />
+  );
+}
+
 export function TournamentCard({
   tournament,
   compact = false,
@@ -205,7 +252,11 @@ export function TournamentCard({
   if (compact) {
     return (
       <View className="flex-row items-center gap-2.5 rounded-2xl border border-border bg-card p-2.5">
-        <TournamentArt status={status} compact />
+        <TournamentPicture
+          tournament={tournament}
+          provider={provider}
+          compact
+        />
         <View className="min-w-0 flex-1">
           <Text className="text-[15px] font-bold">{tournament.name}</Text>
           <Text className="text-xs text-muted-foreground">{game}</Text>
@@ -239,7 +290,7 @@ export function TournamentCard({
           </Text>
           <Text className="text-[13px] font-medium text-[#f3eaff]">{game}</Text>
         </View>
-        <TournamentArt status={status} compact={false} />
+        <TournamentPicture tournament={tournament} provider={provider} />
       </View>
       <View className="flex-row flex-wrap items-center gap-2.5 border-t border-white/20 pt-3">
         {date && <Meta icon={Calendar03Icon} label={date} />}
