@@ -6,9 +6,9 @@ use std::sync::Mutex;
 use uuid::Uuid;
 
 use super::pickem::{
-    Answer, AnswerInput, Cancellation, LeaderboardEntry, NewCancellation, PickOutcome, PickemStore,
-    Prediction, PredictionConfig, PredictionConfigInput, PredictionInput, Question, QuestionInput,
-    QuestionUpdate, Resolved,
+    Answer, AnswerInput, BracketPredictionInput, Cancellation, LeaderboardEntry, NewCancellation,
+    PickOutcome, PickemStore, Prediction, PredictionConfig, PredictionConfigInput, PredictionInput,
+    Question, QuestionInput, QuestionUpdate, Resolved,
 };
 use super::{MemoryStore, StoreError, now_rfc3339};
 
@@ -37,15 +37,98 @@ impl PickemMemory {
 
 #[async_trait]
 impl PickemStore for MemoryStore {
+    async fn save_bracket_prediction(
+        &self,
+        input: BracketPredictionInput,
+    ) -> Result<Vec<Prediction>, StoreError> {
+        self.with_bracket_prediction_gate(&input, || {
+            let mut state = self.pickem.state();
+            let config = state
+                .configs
+                .iter()
+                .filter(|config| config.tournament_id == input.tournament_id)
+                .find(|config| config.step_id == Some(input.step_id))
+                .or_else(|| {
+                    state.configs.iter().find(|config| {
+                        config.tournament_id == input.tournament_id && config.step_id.is_none()
+                    })
+                });
+            let now = now_rfc3339();
+            if config.is_none_or(|config| config.mode == super::PredictionMode::Match)
+                || config
+                    .and_then(|config| config.locks_at.as_ref())
+                    .is_some_and(|at| at <= &now)
+            {
+                return Err(StoreError::PredictionLocked);
+            }
+            let picks: HashMap<_, _> = input.picks.iter().copied().collect();
+            state.predictions.retain(|row| {
+                row.user_id != input.user_id
+                    || row.bracket_step_id != Some(input.step_id)
+                    || picks.contains_key(&row.match_id)
+            });
+            let mut saved = Vec::with_capacity(input.picks.len());
+            for &(match_id, winner_id) in &input.picks {
+                let found = state.predictions.iter_mut().find(|row| {
+                    row.user_id == input.user_id
+                        && row.bracket_step_id == Some(input.step_id)
+                        && row.match_id == match_id
+                });
+                if let Some(row) = found {
+                    if row.winner_id != Some(winner_id) {
+                        row.winner_id = Some(winner_id);
+                        row.outcome = PickOutcome::Pending;
+                        row.points = 0.0;
+                        row.updated_at = now.clone();
+                    }
+                    saved.push(row.clone());
+                } else {
+                    let row = Prediction {
+                        id: Uuid::new_v4(),
+                        user_id: input.user_id,
+                        tournament_id: input.tournament_id,
+                        match_id,
+                        bracket_step_id: Some(input.step_id),
+                        winner_id: Some(winner_id),
+                        ranking: None,
+                        score: None,
+                        outcome: PickOutcome::Pending,
+                        points: 0.0,
+                        created_at: now.clone(),
+                        updated_at: now.clone(),
+                    };
+                    state.predictions.push(row.clone());
+                    saved.push(row);
+                }
+            }
+            Ok(saved)
+        })
+    }
+
+    async fn list_bracket_predictions(
+        &self,
+        user_id: Uuid,
+        step_id: Uuid,
+    ) -> Result<Vec<Prediction>, StoreError> {
+        Ok(self
+            .pickem
+            .state()
+            .predictions
+            .iter()
+            .filter(|row| row.user_id == user_id && row.bracket_step_id == Some(step_id))
+            .cloned()
+            .collect())
+    }
+
     async fn upsert_prediction(&self, input: PredictionInput) -> Result<Prediction, StoreError> {
         self.with_prediction_gate(input.match_id, || {
             let mut state = self.pickem.state();
             let now = now_rfc3339();
-            if let Some(found) = state
-                .predictions
-                .iter_mut()
-                .find(|p| p.user_id == input.user_id && p.match_id == input.match_id)
-            {
+            if let Some(found) = state.predictions.iter_mut().find(|p| {
+                p.bracket_step_id.is_none()
+                    && p.user_id == input.user_id
+                    && p.match_id == input.match_id
+            }) {
                 found.winner_id = input.winner_id;
                 found.ranking = input.ranking;
                 found.score = input.score;
@@ -59,6 +142,7 @@ impl PickemStore for MemoryStore {
                 user_id: input.user_id,
                 tournament_id: input.tournament_id,
                 match_id: input.match_id,
+                bracket_step_id: None,
                 winner_id: input.winner_id,
                 ranking: input.ranking,
                 score: input.score,
@@ -82,7 +166,7 @@ impl PickemStore for MemoryStore {
             .state()
             .predictions
             .iter()
-            .find(|p| p.user_id == user_id && p.match_id == match_id)
+            .find(|p| p.bracket_step_id.is_none() && p.user_id == user_id && p.match_id == match_id)
             .cloned())
     }
 
@@ -90,9 +174,9 @@ impl PickemStore for MemoryStore {
         self.with_prediction_gate(match_id, || {
             let mut state = self.pickem.state();
             let before = state.predictions.len();
-            state
-                .predictions
-                .retain(|p| !(p.user_id == user_id && p.match_id == match_id));
+            state.predictions.retain(|p| {
+                p.bracket_step_id.is_some() || p.user_id != user_id || p.match_id != match_id
+            });
             Ok(state.predictions.len() != before)
         })
     }
@@ -103,7 +187,7 @@ impl PickemStore for MemoryStore {
             .state()
             .predictions
             .iter()
-            .filter(|p| p.match_id == match_id)
+            .filter(|p| p.bracket_step_id.is_none() && p.match_id == match_id)
             .cloned()
             .collect())
     }
@@ -118,7 +202,11 @@ impl PickemStore for MemoryStore {
             .state()
             .predictions
             .iter()
-            .filter(|p| p.user_id == user_id && tournament_id.is_none_or(|t| p.tournament_id == t))
+            .filter(|p| {
+                p.bracket_step_id.is_none()
+                    && p.user_id == user_id
+                    && tournament_id.is_none_or(|t| p.tournament_id == t)
+            })
             .cloned()
             .collect();
         found.reverse();

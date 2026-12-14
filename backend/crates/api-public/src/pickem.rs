@@ -24,7 +24,7 @@ use crate::resolution::{
 };
 use crate::store::{
     Answer, AnswerInput, CancellationReason, Question, QuestionInput, QuestionKind, QuestionUpdate,
-    Stat, StatScope, StatType, StepStatus, Tournament, TournamentStatus, now_rfc3339,
+    Stat, StatOption, StatScope, StatType, StepStatus, Tournament, TournamentStatus, now_rfc3339,
 };
 use crate::team_io::normalize_timestamp;
 use crate::tournaments::find_tournament;
@@ -133,6 +133,12 @@ struct QuestionView {
     /// Bonne réponse, au format d'une réponse : `participant_id(s)`, `choices`, `value`.
     #[schema(value_type = Option<Object>)]
     correct_answer: Option<Value>,
+    /// Current options for a categorical answer.
+    options: Vec<StatOption>,
+    /// Display name of the selected game statistic, when still present.
+    stat_label: Option<String>,
+    /// The available source and game data support taking answers of this kind.
+    supported: bool,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -203,6 +209,45 @@ async fn game_stats(state: &AppState, tournament: &Tournament) -> Result<Vec<Sta
         .await
         .map_err(write_error)?
         .unwrap_or_default())
+}
+
+fn stat_for<'a>(question: &Question, stats: &'a [Stat]) -> Option<&'a Stat> {
+    let key = question.params.get("stat").and_then(Value::as_str)?;
+    stats.iter().find(|stat| stat.key == key)
+}
+
+fn answer_supported(
+    question: &Question,
+    external: Option<&connectors::model::Capabilities>,
+    stat: Option<&Stat>,
+) -> bool {
+    let numeric_stat =
+        || stat.is_some_and(|stat| stat.kind.is_numeric() && stat.scope == StatScope::Participant);
+    let params = &question.params;
+    match question.kind {
+        QuestionKind::TournamentWinner | QuestionKind::StepQualifiers | QuestionKind::Ranking => {
+            true
+        }
+        QuestionKind::TopScorer => {
+            external.is_none() && (params.get("stat").is_none() || numeric_stat())
+        }
+        QuestionKind::MostPicked => {
+            external.is_none()
+                && stat
+                    .is_some_and(|stat| stat.kind == StatType::Select && !stat.options.is_empty())
+        }
+        QuestionKind::Total => match params.get("metric").and_then(Value::as_str) {
+            Some("matches") => true,
+            Some("games") => external.is_none(),
+            Some("stat") => external.is_none() && numeric_stat(),
+            _ => false,
+        },
+        QuestionKind::YesNo => match params.get("predicate").and_then(Value::as_str) {
+            Some("decider_game") => external.is_none_or(|capabilities| capabilities.games),
+            Some("stat_threshold") => external.is_none() && numeric_stat(),
+            _ => false,
+        },
+    }
 }
 
 /// Options d'un réglage tirées des statistiques du jeu, triées par clé pour un ordre stable.
@@ -637,6 +682,20 @@ async fn get_pickem(
         .collect();
     let now = now_rfc3339();
     let mut views = Vec::with_capacity(questions.len());
+    let external = if questions.is_empty() {
+        None
+    } else {
+        external_capabilities(&state, tournament.id).await?
+    };
+    let stats = if external.is_none()
+        && questions
+            .iter()
+            .any(|question| question.params.get("stat").is_some())
+    {
+        game_stats(&state, &tournament).await?
+    } else {
+        Vec::new()
+    };
     let mut results = None;
     for question in questions {
         let upcoming = question.opens_at > now;
@@ -664,7 +723,16 @@ async fn get_pickem(
             Resolution::Void(reason) => (QuestionStatus::Cancelled, Some(*reason), None),
             Resolution::Known(truth) => (QuestionStatus::Resolved, None, Some(truth_json(truth))),
         };
+        let stat = stat_for(&question, &stats);
+        let options = if question.kind == QuestionKind::MostPicked {
+            stat.map_or_else(Vec::new, |stat| stat.options.clone())
+        } else {
+            Vec::new()
+        };
         views.push(QuestionView {
+            supported: answer_supported(&question, external.as_ref(), stat),
+            stat_label: stat.map(|stat| stat.name.clone()),
+            options,
             locked,
             upcoming,
             expected: expected_of(&state, &question).await?,
@@ -932,15 +1000,22 @@ async fn answer_question(
         return Err(ApiError::PickemLocked);
     }
     let request = body.into_inner();
+    let external = external_capabilities(&state, tournament.id).await?;
+    let stats = if external.is_none() && question.params.get("stat").is_some() {
+        game_stats(&state, &tournament).await?
+    } else {
+        Vec::new()
+    };
+    let stat = stat_for(&question, &stats);
+    if !answer_supported(&question, external.as_ref(), stat) {
+        return Err(invalid(
+            "answer",
+            "The source does not support answers to this question.",
+        ));
+    }
     let answer = match question.kind {
         QuestionKind::MostPicked => {
-            let stat = question.params.get("stat").and_then(Value::as_str);
-            let stats = game_stats(&state, &tournament).await?;
-            let allowed = stats
-                .iter()
-                .find(|s| Some(s.key.as_str()) == stat)
-                .map(|s| s.options.as_slice())
-                .unwrap_or_default();
+            let allowed = stat.map(|stat| stat.options.as_slice()).unwrap_or_default();
             match (
                 &request.choice,
                 request.participant_id,

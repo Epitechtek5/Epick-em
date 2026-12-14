@@ -6191,3 +6191,92 @@ async fn prediction_config_and_cancellations_are_scoped_unique_and_idempotent() 
             .contains(&tournament.id)
     );
 }
+
+#[tokio::test]
+#[ignore = "Requires a migrated PostgreSQL instance (DATABASE_URL)"]
+async fn bracket_replacement_preserves_individual_picks_and_rejects_late_updates() {
+    use api_public::store::{
+        BracketPredictionInput, PredictionConfigInput, PredictionInput, PredictionMode,
+    };
+
+    let store = store().await;
+    let tournament = insert_tournament(game(&store).await).await;
+    let fan = user(&store, "bracket-fan").await;
+    let (step, first, final_id, orbit, volt) = (
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+    );
+    let pickem = store.pickem();
+    let config = |locks_at: &str| PredictionConfigInput {
+        tournament_id: tournament,
+        step_id: Some(step),
+        mode: PredictionMode::Combined,
+        winner_points: 10.0,
+        exact_score_bonus: 5.0,
+        round_weights: vec![1.0, 2.0],
+        locks_at: Some(locks_at.into()),
+    };
+    let input = |winner| BracketPredictionInput {
+        user_id: fan,
+        tournament_id: tournament,
+        step_id: step,
+        locks_at: Some("2099-01-01T00:00:00.000000Z".into()),
+        imported: true,
+        match_revisions: Vec::new(),
+        picks: vec![(first, volt), (final_id, winner)],
+    };
+    pickem
+        .upsert_prediction_config(config("2099-01-01T00:00:00.000000Z"))
+        .await
+        .unwrap();
+    let individual = pickem
+        .upsert_prediction(PredictionInput {
+            user_id: fan,
+            tournament_id: tournament,
+            match_id: first,
+            winner_id: Some(orbit),
+            ranking: None,
+            score: None,
+        })
+        .await
+        .unwrap();
+    let initial = pickem.save_bracket_prediction(input(volt)).await.unwrap();
+    assert_eq!(initial.len(), 2);
+    assert_eq!(
+        pickem.find_prediction(fan, first).await.unwrap(),
+        Some(individual)
+    );
+    let replacement = pickem.save_bracket_prediction(input(orbit)).await.unwrap();
+    assert_eq!(
+        replacement
+            .iter()
+            .find(|row| row.match_id == final_id)
+            .unwrap()
+            .winner_id,
+        Some(orbit)
+    );
+    assert_eq!(
+        pickem
+            .list_tournament_predictions(tournament)
+            .await
+            .unwrap()
+            .len(),
+        3
+    );
+    let before = pickem.list_bracket_predictions(fan, step).await.unwrap();
+    pickem
+        .upsert_prediction_config(config("2000-01-01T00:00:00.000000Z"))
+        .await
+        .unwrap();
+    assert!(matches!(
+        pickem.save_bracket_prediction(input(volt)).await,
+        Err(StoreError::PredictionLocked)
+    ));
+    assert_eq!(
+        pickem.list_bracket_predictions(fan, step).await.unwrap(),
+        before
+    );
+}

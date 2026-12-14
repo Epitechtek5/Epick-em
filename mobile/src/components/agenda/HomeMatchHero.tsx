@@ -17,7 +17,7 @@ import { useTranslation } from '@/i18n';
 
 const arcRadii = Array.from({ length: 12 }, (_, index) => 18 + index * 33);
 
-function ArenaBackground() {
+export function ArenaBackground() {
   return (
     <View
       pointerEvents="none"

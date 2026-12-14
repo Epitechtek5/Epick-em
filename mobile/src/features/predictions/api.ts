@@ -43,23 +43,52 @@ export interface MatchPredictions {
   count: number;
   distribution: Record<string, number>;
   score_wins_required: number | null;
+  winner_points?: number;
+  exact_score_bonus?: number;
+  locks_at?: string | null;
+  mode?: 'match' | 'bracket' | 'combined';
 }
 
-export type AnswerInput =
+export type ParticipantAnswer =
   { participant_id: string } | { participant_ids: string[] };
+
+export type AnswerInput =
+  ParticipantAnswer | { choice: string } | { count: number } | { yes: boolean };
+
+export type StoredPickemAnswer =
+  ParticipantAnswer | { choice: string } | { value: number | boolean };
+
+export type CorrectPickemAnswer =
+  ParticipantAnswer | { choices: string[] } | { value: number | boolean };
 
 export interface PickemAnswer {
   id: string;
-  answer: AnswerInput;
+  answer: StoredPickemAnswer;
   outcome: Outcome;
   points: number;
   updated_at: string;
 }
 
+export type PickemQuestionKind =
+  | 'tournament_winner'
+  | 'top_scorer'
+  | 'step_qualifiers'
+  | 'most_picked'
+  | 'total'
+  | 'ranking'
+  | 'yes_no';
+
 export interface PickemQuestion {
   id: string;
-  kind: 'tournament_winner' | 'top_scorer' | 'step_qualifiers';
-  params: { step_id?: string };
+  kind: PickemQuestionKind;
+  params: {
+    step_id?: string;
+    stat?: string;
+    metric?: 'matches' | 'games' | 'stat';
+    predicate?: 'decider_game' | 'stat_threshold';
+    at_least?: number;
+    size?: number;
+  };
   points: number;
   opens_at: string;
   locks_at: string;
@@ -68,6 +97,13 @@ export interface PickemQuestion {
   expected: number;
   my_answer: PickemAnswer | null;
   correct_participant_ids: string[] | null;
+  status?: 'pending' | 'resolved' | 'cancelled';
+  correct_answer?: CorrectPickemAnswer | null;
+  cancellation_reason?:
+    'tournament_cancelled' | 'subject_removed' | 'data_unavailable' | null;
+  stat_label?: string | null;
+  options?: { key: string; label: string }[];
+  supported?: boolean;
 }
 
 export interface LeaderboardRow {

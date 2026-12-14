@@ -5,16 +5,16 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::pickem::{
-    Answer, AnswerInput, Cancellation, LeaderboardEntry, NewCancellation, PickemStore, Prediction,
-    PredictionConfig, PredictionConfigInput, PredictionInput, Question, QuestionInput,
-    QuestionUpdate, Resolved,
+    Answer, AnswerInput, BracketPredictionInput, Cancellation, LeaderboardEntry, NewCancellation,
+    PickemStore, Prediction, PredictionConfig, PredictionConfigInput, PredictionInput, Question,
+    QuestionInput, QuestionUpdate, Resolved,
 };
 use super::postgres::ts;
 use super::{PgStore, StoreError};
 
 fn prediction_columns() -> String {
     format!(
-        "id, user_id, tournament_id, match_id, winner_id, ranking::text, score::text, outcome, points, \
+        "id, user_id, tournament_id, match_id, bracket_step_id, winner_id, ranking::text, score::text, outcome, points, \
          {} AS created_at, {} AS updated_at",
         ts("created_at"),
         ts("updated_at")
@@ -26,6 +26,7 @@ type PredictionRow = (
     Uuid,
     Uuid,
     Uuid,
+    Option<Uuid>,
     Option<Uuid>,
     Option<String>,
     Option<String>,
@@ -41,6 +42,7 @@ fn prediction(row: PredictionRow) -> Result<Prediction, StoreError> {
         user_id,
         tournament_id,
         match_id,
+        bracket_step_id,
         winner_id,
         ranking,
         score,
@@ -62,6 +64,7 @@ fn prediction(row: PredictionRow) -> Result<Prediction, StoreError> {
         user_id,
         tournament_id,
         match_id,
+        bracket_step_id,
         winner_id,
         ranking,
         score,
@@ -200,6 +203,132 @@ fn cancellation_columns() -> String {
 
 #[async_trait]
 impl PickemStore for PgStore {
+    async fn save_bracket_prediction(
+        &self,
+        input: BracketPredictionInput,
+    ) -> Result<Vec<Prediction>, StoreError> {
+        let mut tx = self.pool.begin().await?;
+        // Serialize replacements to prevent concurrent writes combining two submissions.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("bracket:{}:{}", input.user_id, input.step_id))
+            .execute(&mut *tx)
+            .await?;
+        let tournament = sqlx::query_scalar::<_, String>(
+            "SELECT status FROM tournaments WHERE id = $1 FOR SHARE",
+        )
+        .bind(input.tournament_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if tournament
+            .as_deref()
+            .is_none_or(|status| matches!(status, "finished" | "cancelled"))
+        {
+            return Err(StoreError::PredictionLocked);
+        }
+        let (match_ids, winners): (Vec<_>, Vec<_>) = input.picks.into_iter().unzip();
+        if !input.imported {
+            let step = sqlx::query_scalar::<_, String>(
+                "SELECT status FROM step WHERE id = $1 AND tournament_id = $2 FOR SHARE",
+            )
+            .bind(input.step_id)
+            .bind(input.tournament_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            if step.as_deref().is_none_or(|status| status == "finished") {
+                return Err(StoreError::PredictionLocked);
+            }
+            let current = sqlx::query_as::<_, (Uuid, String, bool)>(sqlx::AssertSqlSafe(format!(
+                "SELECT id, {}, (id = ANY($2) AND (predictions_locked OR status <> 'scheduled' \
+                 OR started_at IS NOT NULL OR COALESCE(scheduled_at <= clock_timestamp(), false))) \
+                 FROM match WHERE step_id = $1 AND NOT archived ORDER BY id FOR SHARE",
+                ts("updated_at"),
+            )))
+            .bind(input.step_id)
+            .bind(&match_ids)
+            .fetch_all(&mut *tx)
+            .await?;
+            let expected: std::collections::HashMap<_, _> =
+                input.match_revisions.into_iter().collect();
+            if current.len() != expected.len()
+                || current
+                    .iter()
+                    .any(|(id, revision, locked)| *locked || expected.get(id) != Some(revision))
+            {
+                return Err(StoreError::PredictionLocked);
+            }
+        }
+        let config = sqlx::query_as::<_, (String, Option<String>)>(sqlx::AssertSqlSafe(format!(
+            "SELECT mode, {} FROM prediction_config WHERE tournament_id = $1 \
+             AND (step_id = $2 OR step_id IS NULL) ORDER BY step_id IS NULL LIMIT 1 FOR SHARE",
+            ts("locks_at"),
+        )))
+        .bind(input.tournament_id)
+        .bind(input.step_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((_, deadline)) =
+            config.filter(|(mode, _)| mode == "bracket" || mode == "combined")
+        else {
+            return Err(StoreError::PredictionLocked);
+        };
+        let deadline = deadline.into_iter().chain(input.locks_at).min();
+        sqlx::query(
+            "DELETE FROM prediction WHERE user_id = $1 AND bracket_step_id = $2 \
+             AND NOT (match_id = ANY($3))",
+        )
+        .bind(input.user_id)
+        .bind(input.step_id)
+        .bind(&match_ids)
+        .execute(&mut *tx)
+        .await?;
+        let rows = sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO prediction (user_id, tournament_id, match_id, bracket_step_id, winner_id) \
+             SELECT $1, $2, picks.match_id, $3, picks.winner_id \
+             FROM unnest($4::uuid[], $5::uuid[]) AS picks(match_id, winner_id) \
+             WHERE $6::text::timestamptz IS NULL OR clock_timestamp() < $6::text::timestamptz \
+             ON CONFLICT (user_id, match_id, bracket_step_id) DO UPDATE SET \
+               winner_id = EXCLUDED.winner_id, outcome = 'pending', points = 0, updated_at = now() \
+             RETURNING {}",
+            prediction_columns(),
+        )))
+        .bind(input.user_id)
+        .bind(input.tournament_id)
+        .bind(input.step_id)
+        .bind(&match_ids)
+        .bind(&winners)
+        .bind(deadline)
+        .fetch_all(&mut *tx)
+        .await?;
+        if rows.len() != match_ids.len() {
+            return Err(StoreError::PredictionLocked);
+        }
+        let saved = rows
+            .into_iter()
+            .map(prediction)
+            .collect::<Result<Vec<_>, _>>()?;
+        tx.commit().await?;
+        Ok(saved)
+    }
+
+    async fn list_bracket_predictions(
+        &self,
+        user_id: Uuid,
+        step_id: Uuid,
+    ) -> Result<Vec<Prediction>, StoreError> {
+        sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
+            "SELECT {} FROM prediction WHERE user_id = $1 AND bracket_step_id = $2 \
+             ORDER BY created_at, id",
+            prediction_columns()
+        )))
+        .bind(user_id)
+        .bind(step_id)
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .map(prediction)
+        .collect()
+    }
+
     async fn upsert_prediction(&self, input: PredictionInput) -> Result<Prediction, StoreError> {
         let score = input
             .score
@@ -209,7 +338,7 @@ impl PickemStore for PgStore {
         let row = sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO prediction (user_id, tournament_id, match_id, winner_id, ranking, score) \
              VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) \
-             ON CONFLICT (user_id, match_id) DO UPDATE SET winner_id = EXCLUDED.winner_id, \
+             ON CONFLICT (user_id, match_id, bracket_step_id) DO UPDATE SET winner_id = EXCLUDED.winner_id, \
              ranking = EXCLUDED.ranking, score = EXCLUDED.score, outcome = 'pending', points = 0, updated_at = now() \
              RETURNING {}",
             prediction_columns()
@@ -231,7 +360,7 @@ impl PickemStore for PgStore {
         match_id: Uuid,
     ) -> Result<Option<Prediction>, StoreError> {
         sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
-            "SELECT {} FROM prediction WHERE user_id = $1 AND match_id = $2",
+            "SELECT {} FROM prediction WHERE user_id = $1 AND match_id = $2 AND bracket_step_id IS NULL",
             prediction_columns()
         )))
         .bind(user_id)
@@ -243,7 +372,7 @@ impl PickemStore for PgStore {
     }
 
     async fn delete_prediction(&self, user_id: Uuid, match_id: Uuid) -> Result<bool, StoreError> {
-        let done = sqlx::query("DELETE FROM prediction WHERE user_id = $1 AND match_id = $2")
+        let done = sqlx::query("DELETE FROM prediction WHERE user_id = $1 AND match_id = $2 AND bracket_step_id IS NULL")
             .bind(user_id)
             .bind(match_id)
             .execute(&self.pool)
@@ -253,7 +382,7 @@ impl PickemStore for PgStore {
 
     async fn list_match_predictions(&self, match_id: Uuid) -> Result<Vec<Prediction>, StoreError> {
         sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
-            "SELECT {} FROM prediction WHERE match_id = $1 ORDER BY created_at, id",
+            "SELECT {} FROM prediction WHERE match_id = $1 AND bracket_step_id IS NULL ORDER BY created_at, id",
             prediction_columns()
         )))
         .bind(match_id)
@@ -271,7 +400,7 @@ impl PickemStore for PgStore {
     ) -> Result<Vec<Prediction>, StoreError> {
         sqlx::query_as::<_, PredictionRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM prediction WHERE user_id = $1 \
-             AND ($2::uuid IS NULL OR tournament_id = $2) ORDER BY created_at DESC, id",
+             AND ($2::uuid IS NULL OR tournament_id = $2) AND bracket_step_id IS NULL ORDER BY created_at DESC, id",
             prediction_columns()
         )))
         .bind(user_id)
