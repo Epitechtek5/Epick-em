@@ -11,7 +11,7 @@ import { outcomeLabelKey } from '@/features/predictions/labels'
 import { formatScore, picksOf } from '@/features/predictions/status'
 import type { MatchPrediction, PredictionInput } from '@/features/predictions/types'
 import type { MatchType } from '@/features/steps/types'
-import { formatPoints } from '@/features/tournaments/format'
+import { formatDateTime, formatPoints } from '@/features/tournaments/format'
 import { useAnnouncement } from '@/hooks/use-announcement'
 import { useAsyncResource } from '@/hooks/use-async-resource'
 import { useCountdown } from '@/hooks/use-countdown'
@@ -35,9 +35,9 @@ const draftOf = (mine: MatchPrediction | null): Draft => ({
   loserGames: mine?.score?.loser_games ?? null,
 })
 
-// Points du bon vainqueur (backend) ; au-delà, le bonus de score exact a été attribué. Un résultat
-// officiel sans score ne donne que ces points, même avec un score pronostiqué.
+// Barème par défaut du serveur, pour un serveur qui ne renvoie pas le réglage effectif du match.
 const WINNER_POINTS = 10
+const EXACT_SCORE_BONUS = 5
 
 const CHOICE =
   'flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-foreground/15 has-checked:bg-primary/5 has-checked:ring-2 has-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60'
@@ -92,7 +92,9 @@ export function MatchPredictionPanel({
   // Refus d'écriture : verrouillé, même si la relecture échoue.
   const [refusedFor, setRefusedFor] = useState<typeof data>(null)
   const locked = data !== null && (data.summary.locked || Boolean(mine?.locked) || refusedFor === data)
-  const remaining = useCountdown(data && !locked ? match.scheduled_at : null, refresh)
+  // Échéance effective : le match, ou toute la phase en mode `bracket` (le serveur reste seul juge).
+  const deadline = data?.summary.locks_at ?? match.scheduled_at
+  const remaining = useCountdown(data && !locked ? deadline : null, refresh)
 
   // Verrouillage et résultat annoncés (une seule fois chacun).
   const { message, announce } = useAnnouncement()
@@ -130,6 +132,11 @@ export function MatchPredictionPanel({
   }
 
   const { summary } = data
+  // Points du bon vainqueur, coefficient de ronde compris ; au-delà, le bonus de score exact a été
+  // attribué. Un résultat officiel sans score ne donne que ces points, même avec un score pronostiqué.
+  const winnerPoints = summary.winner_points ?? WINNER_POINTS
+  const exactBonus = summary.exact_score_bonus ?? EXACT_SCORE_BONUS
+  const pts = (value: number) => formatPoints(lang, value)
   const duel = matchType === 'duel'
   const participants = [...new Set(match.participants.map((participant) => participant.participant_id))]
   const selection = draft ?? draftOf(mine)
@@ -204,6 +211,9 @@ export function MatchPredictionPanel({
         {message}
       </p>
       {feedback ? <StateMessage kind={feedback.kind}>{t(feedback.key)}</StateMessage> : null}
+      {summary.mode === 'bracket' && !locked && summary.locks_at ? (
+        <p className="text-sm text-muted-foreground">{t('predictions.match.phaseLocks', { date: formatDateTime(lang, summary.locks_at) })}</p>
+      ) : null}
 
       {locked ? (
         mine ? (
@@ -221,7 +231,9 @@ export function MatchPredictionPanel({
               </ol>
             )}
             {mine.outcome === 'pending' ? <p className="text-muted-foreground">{t('predictions.outcome.pending')}</p> : null}
-            {mine.outcome === 'correct' && mine.score && mine.points > WINNER_POINTS ? <p className="text-muted-foreground">{t('predictions.match.exactBonus')}</p> : null}
+            {mine.outcome === 'correct' && mine.score && mine.points > winnerPoints ? (
+              <p className="text-muted-foreground">{t('predictions.match.exactBonus', { winner: pts(winnerPoints), bonus: pts(exactBonus) })}</p>
+            ) : null}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">{t('predictions.match.none')}</p>
@@ -240,7 +252,7 @@ export function MatchPredictionPanel({
             <fieldset className="grid gap-2" aria-describedby={`${prefix}-help`}>
               <legend className="sr-only">{t('predictions.match.winner')}</legend>
               <p id={`${prefix}-help`} className="text-sm text-muted-foreground">
-                {t('predictions.match.winnerHelp')}
+                {t('predictions.match.winnerHelp', { points: pts(winnerPoints) })}
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {participants.map((id) => (
@@ -273,7 +285,7 @@ export function MatchPredictionPanel({
           )}
           {duel && winner && wins ? (
             <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-medium">{t('predictions.match.score')}</legend>
+              <legend className="mb-2 text-sm font-medium">{t('predictions.match.score', { points: pts(exactBonus) })}</legend>
               <div className="flex flex-wrap gap-2">
                 {[null, ...Array.from({ length: wins }, (_, games) => games)].map((games) => (
                   <label key={games ?? 'none'} className={cn(CHOICE, 'tabular-nums')}>
