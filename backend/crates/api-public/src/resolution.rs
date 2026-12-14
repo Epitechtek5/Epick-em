@@ -1304,6 +1304,7 @@ mod tests {
             user_id: Uuid::nil(),
             tournament_id: Uuid::nil(),
             match_id: Uuid::nil(),
+            bracket_step_id: None,
             winner_id: None,
             ranking: None,
             score: None,

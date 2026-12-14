@@ -36,11 +36,13 @@ Les comptes sont créés par l'API (`/register`, hachage Argon2), puis vérifié
 
 Ces comptes et ce mot de passe sont **publics** : ils n'existent que dans une base locale ou dans l'environnement de démonstration, jamais en production (le script refuse une URL non locale sans `--demo-environment`).
 
+La démo inclut **DEMO - Mobile predictions** avec des BO3, un tableau complet et les sept types de questions, ainsi que **DEMO - Pick’em cancelled** avec une réponse déjà enregistrée. Sur une ancienne démo complète, `make seed` ajoute ces deux tournois aux données existantes. [Scénario de vérification Android](../mobile/docs/testing.md#mobile-predictions-and-pickem-238)
+
 ## Commandes
 
 | Commande | Effet |
 |---|---|
-| `make demo` | plateforme + données de démo (idempotent : ne recrée rien si la démo existe déjà) |
+| `make demo` | plateforme + données de démo (une démo complète est conservée et les anciens jeux de données peuvent recevoir les nouveaux tournois de pronostics) |
 | `make up` / `make down` | lancer / arrêter la plateforme sans toucher aux données |
 | `make seed` | (re)jouer seulement les données de démo |
 | `make reset` | **supprime la base locale** (volume Docker) et relance `make demo` |

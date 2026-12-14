@@ -7,6 +7,11 @@ const exceptions = new Map([
   ['GHSA-vfj7-8cjw-p6xm', 'braces'],
   ['GHSA-86w9-cpqp-85rv', 'node-forge'],
   ['GHSA-rj75-hqrm-r3gf', 'postcss-selector-parser'],
+  // react-native-svg -> css-select 5 (CommonJS) pins css-what ^6; the 8.1.0 fix is ESM-only and
+  // only css-select 7 (ESM) accepts it. The parser only reads selectors shipped in the app bundle.
+  ['GHSA-2xp8-p559-r942', 'css-what'],
+  ['GHSA-4x64-245j-54h4', 'css-what'],
+  ['GHSA-9j36-46c5-8qff', 'css-what'],
 ]);
 // Explicitly authorized temporary acceptance; the vulnerability remains unfixed.
 const picomatchException = {
