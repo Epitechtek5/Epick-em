@@ -5,6 +5,8 @@ description: "Implement or extend a mobile feature in the current Epick-em archi
 
 # Mobile feature workflow
 
+Follow the approval, Android evidence, and delivery requirements in [Mobile issue workflow](../../../AGENTS.md#mobile-issue-workflow).
+
 1. Establish the requested acceptance criteria, identify the owning domain and read analogous existing implementations.
 2. Inspect actual backend DTOs, routes and status codes; create a short contract matrix before implementing.
 3. Reuse existing primitives and API client. Route files stay thin under `src/app`; screens under `src/screens/<domain>`; domain code under `src/features/<domain>`; components under `src/components/<domain>`.

@@ -14,6 +14,14 @@ This file defines the development standards for the Epick'em mobile application.
 - Leave commits and pushes to the user and provide a suggested commit message after validation.
 - Never create unsigned commits or disable commit signing. If signing fails or requires interactive input, let the user create the signed commit and push it.
 
+## Mobile issue workflow
+
+- Use the existing checkout at `C:/Users/Bapti/projects/Epick-em` and the designated issue branch. Do not create worktrees or clones. Preserve existing local work when preparing the branch.
+- Show screen mockups for new or changed interactions and wait for explicit approval. Revise the mockups when requested and implement the approved design. Return for approval if a required design change arises.
+- Add the unit tests needed for the behavior change. Test the acceptance scenarios on an Android Studio emulator, capture screenshots of the actual app, and include them in the final report.
+- Run the applicable CI checks locally and distinguish their results from GitHub Actions results for the same revision.
+- Leave commits and pushes to the user. End with the exact staging, signed commit and push commands to run from the existing checkout.
+
 ## 2. Code quality and readability
 
 All code is reviewed by humans. Optimize for clarity, maintainability and correctness rather than brevity.
