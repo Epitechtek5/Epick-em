@@ -35,6 +35,8 @@ app.kubernetes.io/component: {{ .component }}
     secretKeyRef: { name: {{ .Values.secrets.existingSecret }}, key: JWT_SECRET }
 - name: PUBLIC_URL
   value: {{ .Values.publicUrl | quote }}
+- name: MAIL_FROM
+  value: {{ .Values.mailFrom | quote }}
 {{- range $key := list "RESEND_API_KEY" "STARTGG_TOKEN" "GOOGLE_CLIENT_SECRET" "TOTP_ENCRYPTION_KEY" }}
 - name: {{ $key }}
   valueFrom:

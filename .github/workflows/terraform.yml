@@ -1,0 +1,189 @@
+name: Terraform
+
+# Add-ons du cluster (ADR-012). Terraform lit d'abord l'état réel (refresh + plan), puis n'applique
+# que si le plan montre des changements (code de sortie 2) et après approbation.
+#
+#   pull_request  : plan seul, résumé dans la page du run (jamais d'apply).
+#   push sur main : plan, puis apply du plan relu si changements, derrière l'environnement `terraform-apply`.
+#   schedule      : plan seul ; une dérive (modification manuelle du cluster) fait échouer le run.
+#
+# Configuration (Settings → Environments) — tant qu'elle manque, les jobs s'arrêtent proprement :
+#   terraform-plan  : secret KUBECONFIG (idéalement en lecture seule), DEPLOY_SSH_KEY ; variables SSH_HOST,
+#                     SSH_KNOWN_HOSTS, ACME_EMAIL, TF_STATE_BUCKET, TF_STATE_ENDPOINT, TF_STATE_REGION ;
+#                     secrets TF_STATE_ACCESS_KEY, TF_STATE_SECRET_KEY.
+#   terraform-apply : mêmes valeurs, plus des reviewers requis (validation humaine avant l'apply).
+on:
+  pull_request:
+    paths: [deploy/terraform/**, .github/workflows/terraform.yml]
+  push:
+    branches: [main]
+    paths: [deploy/terraform/**, .github/workflows/terraform.yml]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform
+  cancel-in-progress: false # un apply interrompu laisserait l'état verrouillé
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: azure/setup-helm@v4
+        with: { version: v3.19.0 }
+      - run: terraform -chdir=deploy/terraform fmt -check -recursive
+      - run: terraform -chdir=deploy/terraform init -backend=false
+      - run: terraform -chdir=deploy/terraform validate
+      - run: helm lint deploy/terraform/charts/cluster-issuer --set email=ops@example.org
+
+  plan:
+    needs: validate
+    # Pas de secrets pour les PR de forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: terraform-plan
+    outputs:
+      configured: ${{ steps.configured.outputs.ok }}
+      changes: ${{ steps.plan.outputs.changes }}
+    steps:
+      - id: configured
+        env:
+          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          if [ -z "$KUBECONFIG_CONTENT" ] || [ -z "$BUCKET" ]; then
+            echo "::warning::Environnement terraform-plan non configuré (KUBECONFIG, TF_STATE_BUCKET) : plan ignoré."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.configured.outputs.ok == 'true'
+      - uses: hashicorp/setup-terraform@v3
+        if: steps.configured.outputs.ok == 'true'
+        with: { terraform_wrapper: false }
+      - uses: azure/setup-helm@v4
+        if: steps.configured.outputs.ok == 'true'
+        with: { version: v3.19.0 }
+      - name: Tunnel SSH vers l'API Kubernetes (6443 n'est pas exposé sur Internet)
+        if: steps.configured.outputs.ok == 'true'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER || 'deploy' }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] && [ -n "$SSH_KNOWN_HOSTS" ] || { echo "::error::DEPLOY_SSH_KEY et SSH_KNOWN_HOSTS requis"; exit 1; }
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          printf '%s' "$KUBECONFIG_CONTENT" > "$RUNNER_TEMP/kubeconfig"
+          ssh -f -N -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -i "$RUNNER_TEMP/deploy_key" \
+            -L 6443:127.0.0.1:6443 "$SSH_USER@$SSH_HOST"
+      - name: terraform init
+        if: steps.configured.outputs.ok == 'true'
+        working-directory: deploy/terraform
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_KEY }}
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="region=${{ vars.TF_STATE_REGION || 'fr-par' }}" \
+            -backend-config="endpoints={s3=\"${{ vars.TF_STATE_ENDPOINT }}\"}"
+      # Lit l'état réel (refresh) puis compare au code. Codes de sortie : 0 rien à faire, 2 des
+      # changements, autre = erreur (le run échoue).
+      - id: plan
+        if: steps.configured.outputs.ok == 'true'
+        working-directory: deploy/terraform
+        env:
+          KUBE_CONFIG_PATH: ${{ runner.temp }}/kubeconfig
+          AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_KEY }}
+          TF_VAR_acme_email: ${{ vars.ACME_EMAIL }}
+        run: |
+          set +e
+          terraform plan -detailed-exitcode -no-color -out=tfplan | tee "$RUNNER_TEMP/plan.txt"
+          code=${PIPESTATUS[0]}
+          set -e
+          case "$code" in
+            0) echo "changes=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "changes=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+          {
+            echo "### terraform plan : $([ "$code" = 2 ] && echo 'changements' || echo 'aucun changement')"
+            echo '```'
+            tail -n 200 "$RUNNER_TEMP/plan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.changes == 'true' && github.event_name != 'pull_request'
+        with:
+          name: tfplan
+          path: deploy/terraform/tfplan
+          retention-days: 1
+      - name: Dérive détectée
+        if: steps.plan.outputs.changes == 'true' && github.event_name == 'schedule'
+        run: echo "::error::Le cluster diffère du code Terraform (dérive). Voir le résumé du plan."; exit 1
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/kubeconfig" "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"; pkill -f 'ssh -f -N' || true
+
+  apply:
+    needs: plan
+    if: >-
+      needs.plan.outputs.changes == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: terraform-apply # reviewers requis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_wrapper: false }
+      - uses: azure/setup-helm@v4
+        with: { version: v3.19.0 }
+      - uses: actions/download-artifact@v4
+        with: { name: tfplan, path: deploy/terraform }
+      - name: Tunnel SSH vers l'API Kubernetes
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER || 'deploy' }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          printf '%s' "$KUBECONFIG_CONTENT" > "$RUNNER_TEMP/kubeconfig"
+          ssh -f -N -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -i "$RUNNER_TEMP/deploy_key" \
+            -L 6443:127.0.0.1:6443 "$SSH_USER@$SSH_HOST"
+      # Applique exactement le plan relu : si l'état a changé entre-temps, terraform refuse (plan périmé).
+      - name: terraform apply
+        working-directory: deploy/terraform
+        env:
+          KUBE_CONFIG_PATH: ${{ runner.temp }}/kubeconfig
+          AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_KEY }}
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="region=${{ vars.TF_STATE_REGION || 'fr-par' }}" \
+            -backend-config="endpoints={s3=\"${{ vars.TF_STATE_ENDPOINT }}\"}"
+          terraform apply -no-color tfplan
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/kubeconfig" "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"; pkill -f 'ssh -f -N' || true
