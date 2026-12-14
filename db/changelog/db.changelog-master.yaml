@@ -63,4 +63,6 @@ databaseChangeLog:
   - include:
       file: changelog/0025-prediction-config-and-cancellations.yaml
   - include:
-      file: changelog/0026-seasons-groups-score-ledger-awards.yaml
+      file: changelog/0026-bracket-predictions.yaml
+  - include:
+      file: changelog/0027-seasons-groups-score-ledger-awards.yaml

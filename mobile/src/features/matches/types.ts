@@ -38,6 +38,10 @@ export interface Match extends MatchFields {
     tournament_name?: string;
     step: import('@/features/steps/types').TournamentStep;
     names: Record<string, string>;
+    identities?: Record<
+      string,
+      import('@/features/predictions/participant').PredictionParticipant
+    >;
     numbers: Record<string, number>;
     group_index: number | null;
   };

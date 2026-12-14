@@ -1,10 +1,23 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StepOptionSelect } from '@/components/steps/option-select';
+import ArrowUpRight01Icon from '@hugeicons/core-free-icons/ArrowUpRight01Icon';
+import ChampionIcon from '@hugeicons/core-free-icons/ChampionIcon';
+import Flag03Icon from '@hugeicons/core-free-icons/Flag03Icon';
+import HashtagIcon from '@hugeicons/core-free-icons/HashtagIcon';
+import HelpCircleIcon from '@hugeicons/core-free-icons/HelpCircleIcon';
+import RankingIcon from '@hugeicons/core-free-icons/RankingIcon';
+import { ParticipantEmblem } from '@/components/agenda/ParticipantEmblem';
+import { PickemAnswerEditor } from '@/components/predictions/PickemAnswerEditor';
+import {
+  PredictionCard,
+  PredictionSaved,
+  type PredictionParticipant,
+} from '@/components/predictions/PredictionCards';
 import { Button } from '@/components/ui/button';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/session';
 import { useGameResource } from '@/features/games/use-game-resource';
@@ -12,56 +25,228 @@ import { loadIdentities } from '@/features/matches/context';
 import {
   predictionError,
   predictionsApi,
+  type PickemAnswer,
   type PickemQuestion,
 } from '@/features/predictions/api';
 import { useLiveUpdates } from '@/features/predictions/live';
+import {
+  answerInput,
+  awardChanged,
+  correctAnswer,
+  describeAnswer,
+  initialDraft,
+  questionStatus,
+  type PickemDraft,
+} from '@/features/predictions/pickem';
+import {
+  pickemDeadline,
+  pickemLabels,
+} from '@/features/predictions/pickem-labels';
+import { listGameStats } from '@/features/stats/api';
 import { listSteps } from '@/features/steps/api';
+import type { TournamentStep } from '@/features/steps/types';
 import { getTournament } from '@/features/tournaments/api';
-import { formatTournamentDate } from '@/features/tournaments/presentation';
+import { externalApi } from '@/features/tournaments/external';
+import { getGame } from '@/features/games/api';
+import type { Tournament } from '@/features/tournaments/types';
 import { useTranslation } from '@/i18n';
+import { ApiError, invalidateQueries } from '@/lib/api';
+import { useApiAvailable } from '@/lib/api-availability';
 
 const events = [
   'pickem.resolved',
+  'pickem.question_cancelled',
   'predictions.updated',
   'tournament.updated',
   'tournament.deleted',
 ];
 
+const icons = {
+  tournament_winner: ChampionIcon,
+  top_scorer: ChampionIcon,
+  step_qualifiers: ArrowUpRight01Icon,
+  most_picked: Flag03Icon,
+  total: HashtagIcon,
+  ranking: RankingIcon,
+  yes_no: HelpCircleIcon,
+} satisfies Record<PickemQuestion['kind'], typeof ChampionIcon>;
+
+async function fillLegacyOptions(
+  token: string,
+  tournament: Tournament,
+  questions: PickemQuestion[],
+  imported: boolean,
+): Promise<PickemQuestion[]> {
+  if (
+    imported ||
+    !questions.some(
+      (question) => question.params.stat && question.stat_label === undefined,
+    )
+  ) {
+    return questions;
+  }
+  const stats = await listGameStats(token, tournament.game_id).catch(
+    (error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return [];
+      throw error;
+    },
+  );
+  const statByKey = new Map(stats.map((stat) => [stat.key, stat]));
+  return questions.map((question) => {
+    if (!question.params.stat) return question;
+    const stat = statByKey.get(question.params.stat);
+    return {
+      ...question,
+      options:
+        question.options ??
+        (question.kind === 'most_picked' ? stat?.options : undefined),
+      stat_label: question.stat_label ?? stat?.name,
+    };
+  });
+}
+
+async function competitionGameName(token: string, tournament: Tournament) {
+  if (tournament.game_name || !tournament.game_id) return tournament.game_name;
+  try {
+    return (await getGame(token, tournament.game_id)).name;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) throw error;
+    return null;
+  }
+}
+
+function isAvailable(question: PickemQuestion) {
+  return (
+    question.supported !== false &&
+    (question.kind !== 'most_picked' || Boolean(question.options?.length))
+  );
+}
+
+interface CorrectionSnapshot {
+  questions?: PickemQuestion[];
+  answers: ReadonlyMap<string, PickemAnswer>;
+  corrected: ReadonlySet<string>;
+}
+
+function useCorrections(questions?: PickemQuestion[]) {
+  const [previous, setPrevious] = useState<CorrectionSnapshot>(() => ({
+    answers: new Map(),
+    corrected: new Set(),
+  }));
+  if (!questions || previous.questions === questions) return previous.corrected;
+
+  const answers = new Map<string, PickemAnswer>();
+  const corrected = new Set(previous.corrected);
+  for (const { my_answer: answer } of questions) {
+    if (!answer || answer.outcome === 'pending') continue;
+    const before = previous.answers.get(answer.id);
+    if (before && awardChanged(before, answer)) corrected.add(answer.id);
+    answers.set(answer.id, answer);
+  }
+  setPrevious({ questions, answers, corrected });
+  return corrected;
+}
+
 export default function PickemScreen() {
   const { tournamentId } = useLocalSearchParams<{ tournamentId: string }>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const refreshPath = '/tournaments/' + tournamentId + '/pickem';
   const load = useCallback(
     async (token: string) => {
-      const [questions, tournament] = await Promise.all([
+      const [questions, tournament, source] = await Promise.all([
         predictionsApi(token).questions(tournamentId),
         getTournament(token, tournamentId),
+        externalApi(token).source(tournamentId, false),
       ]);
-      const [identities, steps] = await Promise.all([
+      const imported = Boolean(source?.provider || tournament.source_provider);
+      const [identities, steps, withOptions, gameName] = await Promise.all([
         questions.length ? loadIdentities(token, tournamentId) : null,
         questions.some((question) => question.kind === 'step_qualifiers')
           ? listSteps(token, tournamentId)
           : [],
+        fillLegacyOptions(token, tournament, questions, imported),
+        competitionGameName(token, tournament),
       ]);
-      return { questions, tournament, identities, steps };
+      return {
+        questions: withOptions,
+        tournament,
+        identities,
+        steps,
+        gameName,
+        imported,
+      };
     },
     [tournamentId],
   );
-  const { data, error, loading, refreshing, reload } = useGameResource(
+  const { data, error, loading, refreshing, reload, setData } = useGameResource(
     load,
     predictionError,
+    refreshPath,
   );
-  useLiveUpdates(`tournament:${tournamentId}`, events, () =>
-    reload(false, true),
+  const refresh = useCallback(() => {
+    invalidateQueries(refreshPath);
+    return reload(false, true);
+  }, [refreshPath, reload]);
+  useLiveUpdates('tournament:' + tournamentId, events, refresh);
+
+  const questions = data?.questions;
+  const recalculated = useCorrections(questions);
+
+  useEffect(() => {
+    if (!questions) return;
+    const now = Date.now();
+    const deadlines = questions.flatMap((question) => {
+      if (question.locked && !question.upcoming) return [];
+      const date = Date.parse(
+        question.upcoming ? question.opens_at : question.locks_at,
+      );
+      return date > now ? [date] : [];
+    });
+    if (!deadlines.length) return;
+    const delay = Math.min(Math.min(...deadlines) - now, 2_147_483_647);
+    const timer = setTimeout(() => void refresh(), delay);
+    return () => clearTimeout(timer);
+  }, [questions, refresh]);
+
+  const choices =
+    data?.identities?.participants.map((participant) => participant.id) ?? [];
+  const visible = questions?.filter(
+    (question) =>
+      isAvailable(question) ||
+      question.my_answer ||
+      questionStatus(question) !== 'pending',
   );
+  const isTeam = data?.tournament.participant_type === 'team';
+  const subtitle = [
+    data?.gameName,
+    t(
+      data?.imported
+        ? 'pickemV2.competitionImported'
+        : isTeam
+          ? 'pickemV2.competitionTeam'
+          : 'pickemV2.competitionSolo',
+    ),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  function participant(id: string): PredictionParticipant {
+    return (
+      data?.identities?.identities?.[id] ?? {
+        participant_id: id,
+        name: data?.identities?.names[id] ?? t('steps.unknownParticipant'),
+      }
+    );
+  }
 
   return (
     <FlatList
       className="flex-1 bg-background"
-      contentContainerClassName="gap-4 px-5 pt-5"
+      contentContainerClassName="gap-3 px-4 pt-4"
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-      data={data?.questions ?? []}
+      data={visible}
       keyExtractor={(question) => question.id}
+      keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -71,9 +256,22 @@ export default function PickemScreen() {
       ListHeaderComponent={
         data ? (
           <View className="gap-2">
-            <Text accessibilityRole="header" className="text-2xl font-semibold">
-              {data.tournament.name}
-            </Text>
+            <View className="flex-row items-center gap-2.5">
+              <View className="h-11 w-11 items-center justify-center rounded-xl bg-accent">
+                <Icon icon={ChampionIcon} tone="primary" size={23} />
+              </View>
+              <View className="min-w-0 flex-1">
+                <Text
+                  accessibilityRole="header"
+                  className="text-2xl font-bold tracking-tight"
+                >
+                  {data.tournament.name}
+                </Text>
+                <Text variant="muted" className="text-xs">
+                  {subtitle}
+                </Text>
+              </View>
+            </View>
             {error ? <FormMessage>{t(error)}</FormMessage> : null}
           </View>
         ) : undefined
@@ -85,103 +283,119 @@ export default function PickemScreen() {
           message={t(
             error || (loading ? 'common.loading' : 'predictions.emptyPickem'),
           )}
-          onRetry={error ? () => void reload() : undefined}
+          onRetry={error ? () => void reload(true, true) : undefined}
         />
       }
       renderItem={({ item }) => (
         <QuestionCard
           question={item}
           tournamentId={tournamentId}
-          choices={
-            data?.identities?.participants.map(
-              (participant) => participant.id,
-            ) ?? []
+          tournamentName={data?.tournament.name ?? ''}
+          isTeam={isTeam}
+          choices={choices}
+          participant={participant}
+          step={data?.steps.find((step) => step.id === item.params.step_id)}
+          reload={refresh}
+          recalculated={recalculated.has(item.my_answer?.id ?? '')}
+          onSaved={(answer) =>
+            setData(
+              (current) =>
+                current && {
+                  ...current,
+                  questions: current.questions.map((question) =>
+                    question.id === item.id
+                      ? { ...question, my_answer: answer }
+                      : question,
+                  ),
+                },
+            )
           }
-          names={data?.identities?.names ?? {}}
-          stepPosition={
-            data?.steps.find((step) => step.id === item.params.step_id)
-              ?.position
-          }
-          reload={() => reload(false, true)}
         />
       )}
     />
   );
 }
 
+interface QuestionCardProps {
+  question: PickemQuestion;
+  tournamentId: string;
+  tournamentName: string;
+  choices: string[];
+  participant: (id: string) => PredictionParticipant;
+  step?: TournamentStep;
+  isTeam: boolean;
+  recalculated: boolean;
+  reload: () => Promise<void>;
+  onSaved: (answer: PickemAnswer) => void;
+}
+
 function QuestionCard({
   question,
   tournamentId,
+  tournamentName,
   choices,
-  names,
-  stepPosition,
+  participant,
+  step,
+  isTeam,
+  recalculated,
   reload,
-}: {
-  question: PickemQuestion;
-  tournamentId: string;
-  choices: string[];
-  names: Record<string, string>;
-  stepPosition?: number;
-  reload: () => Promise<void>;
-}) {
+  onSaved,
+}: QuestionCardProps) {
   const { token } = useAuth();
   const { t, i18n } = useTranslation();
-  const [draft, setDraft] = useState<string[] | null>(null);
+  const available = useApiAvailable();
+  const [edited, setDraft] = useState<PickemDraft>();
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lockedOnWrite, setLockedOnWrite] = useState(false);
   const operation = useRef(false);
-  const multiple = question.kind === 'step_qualifiers';
-  const answer = question.my_answer?.answer;
-  const answered = answer
-    ? 'participant_ids' in answer
-      ? answer.participant_ids
-      : [answer.participant_id]
-    : [];
-  const selected = draft ?? answered;
-  const locked = question.locked || lockedOnWrite;
-  const correct = question.correct_participant_ids;
-  const name = (id: string) => names[id] ?? t('steps.unknownParticipant');
-  const listedNames = (ids: string[]) => ids.map(name).join(', ');
-  const date = formatTournamentDate(
-    question.upcoming ? question.opens_at : question.locks_at,
-    i18n.language,
+  const saved = question.my_answer;
+  const draft = edited === undefined ? initialDraft(question, saved) : edited;
+  const status = questionStatus(question);
+  const locked = question.locked || lockedOnWrite || status !== 'pending';
+  const input = answerInput(question, draft, choices);
+  const canEdit = !locked && isAvailable(question);
+  const canSave = canEdit && Boolean(input) && available && !busy;
+  const { scope, heading, numericLabel } = pickemLabels(
+    question,
+    tournamentName,
+    step,
+    t,
   );
-  const canSave =
-    !locked &&
-    !busy &&
-    selected.length > 0 &&
-    selected.length <= question.expected;
-  const heading =
-    multiple && stepPosition
-      ? t('predictions.question.stepQualifiersAt', { step: stepPosition })
-      : t(`predictions.question.${question.kind}`);
 
-  function pick(id: string) {
-    if (!multiple) setDraft([id]);
-    else if (selected.includes(id))
-      setDraft(selected.filter((choice) => choice !== id));
-    else if (selected.length < question.expected) setDraft([...selected, id]);
+  function summarize(answer: ReturnType<typeof describeAnswer>) {
+    if (answer.participantIds?.length) {
+      return answer.participantIds.map((id) => participant(id).name).join(', ');
+    }
+    if (answer.choices?.length) {
+      return answer.choices
+        .map(
+          (choice) =>
+            question.options?.find(({ key }) => key === choice)?.label ??
+            choice,
+        )
+        .join(', ');
+    }
+    if (typeof answer.value === 'boolean') {
+      return t(answer.value ? 'pickemV2.yes' : 'pickemV2.no');
+    }
+    return answer.value?.toLocaleString(i18n.language) ?? '';
   }
 
   async function submit() {
-    if (!token || !canSave || operation.current) return;
+    if (!token || !canSave || !input || operation.current) return;
     operation.current = true;
     setBusy(true);
-    setSaved(false);
     setError('');
     try {
-      await predictionsApi(token).answer(
+      const answer = await predictionsApi(token).answer(
         tournamentId,
         question.id,
-        multiple
-          ? { participant_ids: selected }
-          : { participant_id: selected[0] },
+        input,
       );
+      onSaved(answer);
+      setDraft(undefined);
       await reload();
-      setDraft(null);
-      setSaved(true);
     } catch (caught) {
       const key = predictionError(caught);
       setError(key);
@@ -195,127 +409,132 @@ function QuestionCard({
     }
   }
 
-  let status = t('predictions.pickemCloses', { date });
-  if (question.upcoming) status = t('predictions.pickemOpens', { date });
-  else if (correct)
-    status = t(
-      correct.length ? 'predictions.resolved' : 'predictions.outcome.void',
-    );
-  else if (locked) status = t('predictions.locked');
+  const date = pickemDeadline(
+    question.upcoming ? question.opens_at : question.locks_at,
+    i18n.language,
+    t,
+  );
+  const outcome = saved?.outcome ?? 'pending';
+  const awarded = outcome !== 'pending';
+  let detail = date;
+  if (question.upcoming) detail = t('predictions.pickemOpens', { date });
+  else if (status === 'resolved' && awarded) {
+    detail = t('pickemV2.resolvedDetail', {
+      status: t('predictions.outcome.' + outcome),
+    });
+  } else if (status === 'resolved')
+    detail = t('predictions.resolved') + ' · ' + date;
+  else if (locked) detail = t('pickemV2.closedDetail', { date });
+
+  const savedDisplay = describeAnswer(saved?.answer);
+  const resolvedDisplay = describeAnswer(correctAnswer(question));
+  const resolvedLabel = summarize(resolvedDisplay);
+  const points =
+    status === 'cancelled'
+      ? 0
+      : awarded && saved
+        ? saved.points
+        : question.points;
+  const pointsLabel = t('pickemV2.points', {
+    count: points,
+    points:
+      (awarded && points > 0 ? '+' : '') + points.toLocaleString(i18n.language),
+  });
 
   return (
-    <View className="gap-3 rounded-lg border border-border bg-card p-4">
-      <Text accessibilityRole="header" className="text-lg font-semibold">
+    <PredictionCard
+      icon={icons[question.kind]}
+      scope={scope}
+      detail={detail}
+      points={pointsLabel}
+    >
+      <Text accessibilityRole="header" className="text-base font-bold">
         {heading}
       </Text>
-      <Text
-        className="self-start rounded-full bg-muted px-3 py-1"
-        accessibilityLiveRegion="polite"
-      >
-        {status}
-      </Text>
-      {error ? <FormMessage>{t(error)}</FormMessage> : null}
-      {saved ? (
-        <FormMessage success>{t('predictions.answerSaved')}</FormMessage>
+      {error ? (
+        <View className="rounded-lg bg-red-50 px-3 py-2 dark:bg-red-950">
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="text-xs text-destructive"
+          >
+            {t(
+              error === 'predictions.closedWhileEditing' && saved
+                ? 'pickemV2.lateSaved'
+                : error,
+            )}
+          </Text>
+        </View>
       ) : null}
-      {locked ? (
-        <>
-          <Text>
-            {t('predictions.yourAnswer', {
-              answer: answered.length
-                ? listedNames(answered)
-                : t('predictions.noAnswer'),
-            })}
-          </Text>
-          {correct?.length ? (
-            <Text>
-              {t('predictions.correctAnswer', { answer: listedNames(correct) })}
-            </Text>
-          ) : null}
-          {question.my_answer && question.my_answer.outcome !== 'pending' ? (
-            <Text className="font-semibold">
-              {t('predictions.resultPoints', {
-                result: t(`predictions.outcome.${question.my_answer.outcome}`),
-                points: question.my_answer.points.toLocaleString(i18n.language),
-              })}
-            </Text>
-          ) : null}
-        </>
-      ) : (
-        <>
-          <Text variant="muted">
-            {t('predictions.points', {
-              points: question.points.toLocaleString(i18n.language),
-            })}{' '}
-            ·{' '}
-            {t(multiple ? 'predictions.chooseUpTo' : 'predictions.chooseOne', {
-              count: question.expected,
-            })}
-          </Text>
-          {choices.length > 8 ? (
-            <>
-              {multiple
-                ? selected.map((id) => (
-                    <Button
-                      key={id}
-                      variant="secondary"
-                      disabled={busy}
-                      onPress={() => pick(id)}
-                    >
-                      <Text>
-                        {t('predictions.removeChoice', { name: name(id) })}
-                      </Text>
-                    </Button>
-                  ))
-                : null}
-              <StepOptionSelect
-                label={t('predictions.participantChoice')}
-                value={multiple ? '' : (selected[0] ?? '')}
-                options={choices.filter(
-                  (id) => !multiple || !selected.includes(id),
-                )}
-                labelFor={(id) =>
-                  id ? name(id) : t('predictions.selectParticipant')
-                }
-                disabled={
-                  busy || (multiple && selected.length >= question.expected)
-                }
-                onSelect={pick}
-              />
-            </>
-          ) : (
-            choices.map((id) => (
-              <Button
-                key={id}
-                variant={selected.includes(id) ? 'secondary' : 'outline'}
-                className="justify-start"
-                accessibilityState={{ selected: selected.includes(id) }}
-                disabled={
-                  busy ||
-                  (multiple &&
-                    !selected.includes(id) &&
-                    selected.length >= question.expected)
-                }
-                onPress={() => pick(id)}
-              >
-                <Text>{name(id)}</Text>
-              </Button>
-            ))
+      {status === 'cancelled' ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+        >
+          {t('pickemV2.cancelled')} ·{' '}
+          {t(
+            'pickemV2.cancellation.' +
+              (question.cancellation_reason ?? 'other'),
           )}
-          {!choices.length ? (
-            <Text variant="muted">{t('predictions.waitForParticipants')}</Text>
-          ) : null}
-          <Button disabled={!canSave} onPress={() => void submit()}>
-            <Text>
-              {t(
-                question.my_answer
-                  ? 'predictions.update'
-                  : 'predictions.saveAnswer',
-              )}
-            </Text>
-          </Button>
-        </>
-      )}
-    </View>
+        </Text>
+      ) : null}
+      {canEdit ? (
+        <PickemAnswerEditor
+          draft={draft}
+          setDraft={setDraft}
+          question={question}
+          choices={choices}
+          participant={participant}
+          numericLabel={numericLabel ?? ''}
+          isTeam={isTeam}
+          disabled={busy || !available}
+        />
+      ) : null}
+      {saved ? (
+        <PredictionSaved
+          label={t('pickemV2.saved')}
+          answer={summarize(savedDisplay)}
+          participants={savedDisplay.participantIds?.map(participant)}
+        />
+      ) : null}
+      {canEdit ? (
+        <Button
+          disabled={!canSave}
+          onPress={() => void submit()}
+          className="rounded-lg"
+        >
+          <Text>
+            {t(saved ? 'predictions.update' : 'predictions.saveAnswer')}
+          </Text>
+        </Button>
+      ) : null}
+      {locked && resolvedLabel ? (
+        <View className="flex-row flex-wrap items-center gap-1">
+          <Text className="text-sm">{t('pickemV2.correct')}</Text>
+          {resolvedDisplay.participantIds?.map((id) => (
+            <ParticipantEmblem key={id} participant={participant(id)} />
+          ))}
+          <Text className="text-sm font-bold text-primary-text">
+            {resolvedLabel}
+          </Text>
+        </View>
+      ) : null}
+      {!canEdit && !locked ? (
+        <Text variant="muted">{t('pickemV2.unsupported')}</Text>
+      ) : null}
+      {locked && status === 'pending' && !question.upcoming ? (
+        <Text variant="muted" className="text-xs">
+          {t('predictions.awaitingResult')}
+        </Text>
+      ) : null}
+      {status === 'resolved' && recalculated ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          className="rounded-lg bg-accent px-3 py-2 text-xs"
+        >
+          {t('pickemV2.recalculated')}
+        </Text>
+      ) : null}
+    </PredictionCard>
   );
 }

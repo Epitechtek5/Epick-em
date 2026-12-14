@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 0026-seasons-groups-score-ledger-awards
+      id: 0027-seasons-groups-score-ledger-awards
       author: epickem
       changes:
         - sql:
