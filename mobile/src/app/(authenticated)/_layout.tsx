@@ -1,6 +1,7 @@
 import { SessionRecovery } from '@/components/session-recovery';
 import { useTranslation } from '@/i18n';
 import {
+  router,
   Stack,
   Redirect,
   usePathname,
@@ -11,13 +12,31 @@ import {
   competitionTarget,
   useInvitationReturn,
 } from '@/features/invitations/navigation';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import Mail01Icon from '@hugeicons/core-free-icons/Mail01Icon';
+import { Icon } from '@/components/ui/icon';
+import {
+  Pressable,
+  ActivityIndicator,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/features/auth/session';
 export default function AuthenticatedLayout() {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
+  const inbox = () => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('invitations.title')}
+      className="h-11 w-11 items-center justify-center"
+      onPress={() => router.push('/(authenticated)/invitations')}
+    >
+      <Icon icon={Mail01Icon} />
+    </Pressable>
+  );
   const palette = colorScheme === 'dark' ? colors.dark : colors.light;
   const { user, initializing, restoreError } = useAuth();
   const pathname = usePathname();
@@ -83,16 +102,28 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
+        name="groups"
+        options={{ title: t('spectators.groups'), headerRight: inbox }}
+      />
+      <Stack.Screen
+        name="awards"
+        options={{ title: t('spectators.awards'), headerRight: inbox }}
+      />
+      <Stack.Screen
+        name="score-history"
+        options={{ title: t('spectators.points'), headerRight: inbox }}
+      />
+      <Stack.Screen
         name="predictions"
         options={{ title: t('predictions.history') }}
       />
       <Stack.Screen
         name="leaderboard"
-        options={{ title: t('predictions.globalLeaderboard') }}
+        options={{ title: t('spectators.title'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/leaderboard"
-        options={{ title: t('predictions.leaderboard') }}
+        options={{ title: t('spectators.title'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/pickem"

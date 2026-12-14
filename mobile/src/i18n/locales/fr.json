@@ -1086,15 +1086,16 @@
       "link": "Partager un lien"
     },
     "ttl": {
-      "default": "Durée par défaut du serveur",
       "24": "24 heures",
-      "168": "7 jours"
+      "168": "7 jours",
+      "default": "Durée par défaut du serveur"
     },
     "types": {
       "all": "Tous les types",
       "team": "Équipe",
       "tournament_team": "Équipe de tournoi",
-      "tournament": "Tournoi"
+      "tournament": "Tournoi",
+      "group": "Groupe privé"
     },
     "statuses": {
       "all": "Tous les statuts",
@@ -1134,7 +1135,10 @@
     "dismiss": "Fermer la notification",
     "badgeLabel": "Invitations, {{count}} invitations en attente ou nouvelles réponses",
     "newResponses": "Voir les nouvelles réponses ({{count}})",
-    "markRead": "Marquer les réponses comme lues"
+    "markRead": "Marquer les réponses comme lues",
+    "joinGroup": "Rejoindre",
+    "later": "Plus tard",
+    "openGroup": "Ouvrir le groupe"
   },
   "matchGames": {
     "format": "Format du match",
@@ -1509,5 +1513,49 @@
       "step_qualifiers": "Qui se qualifiera pour la prochaine étape ?",
       "stepQualifiersAt": "Qui se qualifiera à l’issue de l’étape {{step}} ?"
     }
+  },
+  "spectators": {
+    "title": "Classements",
+    "global": "Général",
+    "season": "Saison",
+    "group": "Groupe",
+    "groups": "Mes groupes",
+    "members_one": "Groupe privé · {{count}} membre",
+    "members_other": "Groupe privé · {{count}} membres",
+    "awards": "Récompenses",
+    "points": "Mes points",
+    "unavailable": "Groupe indisponible",
+    "unranked": "Non classé",
+    "leave": "Quitter le groupe",
+    "confirm": "Quitter le groupe ?",
+    "warning": "Une nouvelle invitation sera nécessaire pour revenir.",
+    "emptySeason": "Aucune saison",
+    "emptyTournament": "Aucun tournoi",
+    "badges": "Badges de série",
+    "streak": "Bons pronostics de suite",
+    "level": "{{count}} de suite",
+    "earned": "Obtenu",
+    "locked": "À obtenir",
+    "revoked": "Retiré",
+    "titleAward": "Titre",
+    "best": "Meilleur pronostiqueur",
+    "removed": "Titre retiré après correction",
+    "history": "Historique",
+    "result": "Résultat",
+    "correction": "Correction",
+    "cancelled": "Annulé",
+    "emptyHistory": "Aucun point enregistré",
+    "match": "Match",
+    "question": "Pick’em",
+    "noAwards": "Aucune récompense"
+  },
+  "friendPicks": {
+    "match": "Pronostics du groupe",
+    "question": "Réponses du groupe",
+    "afterLock": "Visible après la clôture",
+    "empty": "Aucun pronostic",
+    "noGroups": "Aucun groupe",
+    "group": "Groupe",
+    "you": "Vous"
   }
 }
