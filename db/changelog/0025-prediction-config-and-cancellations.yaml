@@ -1,0 +1,45 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0025-prediction-config-and-cancellations
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE prediction_config (
+                tournament_id uuid NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+                step_id uuid,
+                mode varchar(16) NOT NULL DEFAULT 'match',
+                winner_points double precision NOT NULL DEFAULT 10,
+                exact_score_bonus double precision NOT NULL DEFAULT 5,
+                round_weights jsonb NOT NULL DEFAULT '[]',
+                locks_at timestamptz,
+                updated_at timestamptz NOT NULL DEFAULT now(),
+                CONSTRAINT prediction_config_mode_check CHECK (mode IN ('match', 'bracket', 'combined')),
+                CONSTRAINT prediction_config_points_check
+                  CHECK (winner_points > 0 AND winner_points <= 1000
+                    AND exact_score_bonus >= 0 AND exact_score_bonus <= 1000),
+                CONSTRAINT prediction_config_weights_check
+                  CHECK (jsonb_typeof(round_weights) = 'array' AND jsonb_array_length(round_weights) <= 32)
+              );
+              CREATE UNIQUE INDEX prediction_config_scope_key
+                ON prediction_config (tournament_id, COALESCE(step_id, '00000000-0000-0000-0000-000000000000'::uuid));
+              COMMENT ON TABLE prediction_config IS
+                'Réglage des pronostics d''un tournoi (step_id NULL) ou d''une étape, qui l''emporte. step_id n''a pas de clé étrangère : les étapes d''un tournoi importé vivent dans Redis';
+
+              CREATE TABLE pickem_cancellation (
+                question_id uuid PRIMARY KEY REFERENCES pickem_question(id) ON DELETE CASCADE,
+                tournament_id uuid NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+                reason varchar(32) NOT NULL,
+                user_ids jsonb NOT NULL DEFAULT '[]',
+                created_at timestamptz NOT NULL DEFAULT now(),
+                CONSTRAINT pickem_cancellation_reason_check
+                  CHECK (reason IN ('tournament_cancelled', 'subject_removed', 'data_unavailable'))
+              );
+              CREATE INDEX pickem_cancellation_tournament_idx ON pickem_cancellation (tournament_id);
+              COMMENT ON TABLE pickem_cancellation IS
+                'Annulation durable d''une question impossible à trancher : une ligne par question, créée une seule fois, retirée si la question redevient résoluble. user_ids : spectateurs qui avaient répondu';
+      rollback:
+        - sql:
+            sql: |
+              DROP TABLE pickem_cancellation;
+              DROP TABLE prediction_config;

@@ -138,10 +138,10 @@ impl SecurityStore for PgStore {
         provider: &str,
         subject: &str,
     ) -> Result<Option<UserRecord>, StoreError> {
-        sqlx::query_as::<_, UserRow>(&format!(
+        sqlx::query_as::<_, UserRow>(sqlx::AssertSqlSafe(format!(
             "SELECT {USER_COLUMNS} FROM users u JOIN oauth_accounts o ON o.user_id = u.id \
              WHERE o.provider = $1 AND o.subject = $2"
-        ))
+        )))
         .bind(provider)
         .bind(subject)
         .fetch_optional(&self.pool)

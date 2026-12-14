@@ -250,6 +250,15 @@ struct MatchScreenContext {
     group_index: Option<i32>,
     numbers: HashMap<Uuid, usize>,
     names: HashMap<Uuid, String>,
+    identities: HashMap<Uuid, MatchScreenIdentity>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct MatchScreenIdentity {
+    participant_id: Uuid,
+    name: String,
+    team_id: Option<Uuid>,
+    image_url: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -299,9 +308,49 @@ async fn screen_context(
         )
         .collect();
     let mut names = HashMap::new();
+    let mut identities = HashMap::new();
     for id in ids {
-        if let Some(name) = crate::predictions::participant_name(state, id).await? {
-            names.insert(id, name);
+        let Some(participant) = state
+            .store
+            .find_participant(id)
+            .await
+            .map_err(ApiError::internal)?
+        else {
+            continue;
+        };
+        let mut name = participant.display_name;
+        let mut image_url = None;
+        if let Some(user_id) = participant.user_id {
+            if let Some(profile) = state
+                .store
+                .find_profile(user_id)
+                .await
+                .map_err(ApiError::internal)?
+            {
+                name = name.or(Some(profile.username));
+                image_url = profile.picture_url;
+            }
+        } else if let Some(team_id) = participant.tournament_team_id
+            && let Some(team) = state
+                .store
+                .find_tournament_team(team_id)
+                .await
+                .map_err(ApiError::internal)?
+        {
+            name = name.or(Some(team.name));
+            image_url = team.picture_url;
+        }
+        if let Some(name) = name {
+            names.insert(id, name.clone());
+            identities.insert(
+                id,
+                MatchScreenIdentity {
+                    participant_id: id,
+                    name,
+                    team_id: participant.tournament_team_id,
+                    image_url,
+                },
+            );
         }
     }
     Ok(MatchScreenContext {
@@ -310,6 +359,7 @@ async fn screen_context(
         group_index,
         numbers,
         names,
+        identities,
     })
 }
 

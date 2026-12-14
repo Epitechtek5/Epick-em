@@ -8,6 +8,7 @@
 
 pub mod agenda;
 pub mod auth;
+mod bracket_predictions;
 pub mod config;
 pub mod error;
 pub mod events;
@@ -32,6 +33,7 @@ pub mod notifications;
 pub mod openapi;
 pub mod password_reset;
 pub mod pickem;
+pub mod prediction_config;
 pub mod predictions;
 pub mod projection;
 pub mod public_api;

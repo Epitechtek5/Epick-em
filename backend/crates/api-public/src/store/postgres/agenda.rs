@@ -14,7 +14,7 @@ impl PgStore {
         f: &AgendaFilter,
     ) -> Result<Vec<AgendaMatch>, StoreError> {
         let mut window = AgendaWindow::new(f);
-        let rows = sqlx::query_scalar::<_, String>(&format!("{SCOPE}{PAGE}"))
+        let rows = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!("{SCOPE}{PAGE}")))
             .bind(user)
             .bind(f.tournament_id)
             .bind(f.game_id)
@@ -34,8 +34,8 @@ impl PgStore {
         }
         // External entrants do not have a local account or team.
         if !f.mine {
-            let sources = sqlx::query_as::<_, (Uuid, String, String)>(&format!(
-                "{SCOPE} SELECT id, name, game_name FROM visible WHERE imported"
+            let sources = sqlx::query_as::<_, (Uuid, String, String)>(sqlx::AssertSqlSafe(
+                format!("{SCOPE} SELECT id, name, game_name FROM visible WHERE imported"),
             ))
             .bind(user)
             .bind(f.tournament_id)

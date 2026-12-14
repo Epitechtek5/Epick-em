@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import {
+  PredictionCard,
+  PredictionChoice,
+  PredictionSaved,
+} from '@/components/predictions/PredictionCards';
+import type { PredictionParticipant } from '@/features/predictions/participant';
+import { formatTournamentDate } from '@/features/tournaments/presentation';
+import { MatchPredictionHero } from '@/components/predictions/MatchPredictionHero';
+import type { TournamentStep, StepMatchType } from '@/features/steps/types';
 import { Button } from '@/components/ui/button';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
 import { Text } from '@/components/ui/text';
@@ -15,7 +24,6 @@ import {
   type PredictionInput,
 } from '@/features/predictions/api';
 import { useLiveUpdates } from '@/features/predictions/live';
-import type { StepMatchType } from '@/features/steps/types';
 import { useTranslation } from '@/i18n';
 
 // The server batches WebSocket broadcasts. Recover even when its notification is lost.
@@ -38,6 +46,8 @@ interface Props {
   match: Match;
   type: StepMatchType;
   names: Record<string, string>;
+  identities?: Record<string, PredictionParticipant>;
+  heroStep?: TournamentStep;
   live?: boolean;
   readOnly?: boolean;
 }
@@ -85,6 +95,8 @@ export function MatchPredictionPanel({
   match,
   type,
   names,
+  identities,
+  heroStep,
   live = true,
   readOnly = false,
 }: Props) {
@@ -157,7 +169,7 @@ export function MatchPredictionPanel({
     data?.summary.locked || data?.mine?.locked || lockedOnWrite,
   );
   const remaining = useCountdown(
-    data && !locked ? match.scheduled_at : null,
+    data && !locked ? (data.summary.locks_at ?? match.scheduled_at) : null,
     reload,
   );
   if (!data) {
@@ -174,6 +186,9 @@ export function MatchPredictionPanel({
   const { mine, summary } = data;
   const selection = draft ?? fromPrediction(mine);
   const wins = summary.score_wins_required;
+  const deadline = summary.locks_at ?? match.scheduled_at;
+  const winnerPoints = summary.winner_points ?? 10;
+  const bonusPoints = summary.exact_score_bonus ?? 5;
   const participants = match.participants.map(
     ({ participant_id }) => participant_id,
   );
@@ -189,6 +204,8 @@ export function MatchPredictionPanel({
     enoughParticipants &&
     (type === 'duel' ? Boolean(winner) : ranking.length > 0);
   const name = (id: string) => names[id] ?? t('steps.unknownParticipant');
+  const identity = (id: string) =>
+    identities?.[id] ?? { participant_id: id, name: name(id) };
   const formatPoints = (points: number) => points.toLocaleString(i18n.language);
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' });
 
@@ -308,206 +325,248 @@ export function MatchPredictionPanel({
 
   return (
     <View className="gap-3">
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Text accessibilityRole="header" className="font-semibold">
-          {t('predictions.yourPrediction')}
-        </Text>
-        <Text
-          className="rounded-full bg-muted px-3 py-1"
-          accessibilityLiveRegion={locked ? 'polite' : 'none'}
-        >
-          {resolved
-            ? t(`predictions.outcome.${mine.outcome}`)
-            : locked
-              ? t('predictions.locked')
-              : countdown}
-        </Text>
-      </View>
-      {writeError || error ? (
-        <FormMessage>{t(writeError || error)}</FormMessage>
+      {heroStep ? (
+        <MatchPredictionHero
+          match={match}
+          step={heroStep}
+          names={names}
+          identities={identities}
+          locked={locked}
+        />
       ) : null}
-      {notice ? <FormMessage success>{t(notice)}</FormMessage> : null}
-      {locked ? (
-        <>
-          {mine?.winner_id ? (
-            <Text>
-              {name(mine.winner_id)}
-              {mine.score
-                ? ` · ${mine.score.winner_games}–${mine.score.loser_games}`
-                : ''}
-            </Text>
-          ) : null}
-          {mine?.ranking?.map((id, index) => (
-            <Text key={id}>
-              {t('predictions.position', { rank: index + 1, name: name(id) })}
-            </Text>
-          ))}
-          <Text
-            className={resolved ? 'font-semibold' : 'text-muted-foreground'}
-          >
-            {resolved
-              ? t('predictions.points', { points: formatPoints(mine.points) })
-              : t(
-                  mine
-                    ? 'predictions.awaitingResult'
-                    : 'predictions.noMatchPrediction',
-                )}
-          </Text>
-          {resolved && mine.score && mine.points === 15 ? (
-            <Text variant="muted">{t('predictions.exactBonusEarned')}</Text>
-          ) : null}
-        </>
-      ) : enoughParticipants ? (
-        <>
-          <Text variant="muted">
-            {t(
-              type === 'duel'
-                ? 'predictions.winnerHelp'
-                : 'predictions.rankingHelp',
-            )}
-          </Text>
-          {(type === 'ffa'
-            ? [
-                ...ranking,
-                ...participants.filter((id) => !ranking.includes(id)),
-              ]
-            : participants
-          ).map((id) => {
-            const rank = ranking.indexOf(id);
-            const selected = type === 'duel' ? winner === id : rank >= 0;
-            const label =
-              rank >= 0
-                ? t('predictions.position', { rank: rank + 1, name: name(id) })
-                : name(id);
-            return (
-              <Button
-                key={id}
-                variant={selected ? 'secondary' : 'outline'}
-                className="min-h-12 justify-start py-2"
-                accessibilityState={{ selected }}
-                accessibilityLabel={
-                  type === 'ffa'
-                    ? t(
-                        selected
-                          ? 'predictions.removeRank'
-                          : 'predictions.addRank',
-                        { name: label },
-                      )
-                    : label
-                }
-                disabled={busy || writeDisabled}
-                onPress={() =>
-                  type === 'duel'
-                    ? setDraft({
-                        ...selection,
-                        winner: id,
-                        losingGames: winner === id ? selectedScore : null,
-                      })
-                    : toggleRank(id)
-                }
-              >
-                <Text>{label}</Text>
-              </Button>
-            );
-          })}
-          {type === 'duel' && winner && wins ? (
-            <View className="gap-2">
-              <Text className="font-medium">{t('predictions.exactScore')}</Text>
-              <Text variant="muted">
-                {t('predictions.scoreOrder', {
-                  winner: name(winner),
-                  opponent: name(
-                    participants.find((id) => id !== winner) ?? '',
-                  ),
-                })}
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {[null, ...Array.from({ length: wins }, (_, i) => i)].map(
-                  (games) => (
-                    <Button
-                      key={games ?? 'none'}
-                      variant={
-                        games === selectedScore ? 'secondary' : 'outline'
-                      }
-                      className="min-h-12"
-                      disabled={busy || writeDisabled}
-                      accessibilityState={{ selected: games === selectedScore }}
-                      onPress={() =>
-                        setDraft({ ...selection, losingGames: games })
-                      }
-                    >
-                      <Text>
-                        {games === null
-                          ? t('predictions.winnerOnly')
-                          : `${wins}–${games}`}
-                      </Text>
-                    </Button>
-                  ),
-                )}
-              </View>
-            </View>
-          ) : null}
-          <Button
-            disabled={!canSave}
-            className="min-h-12 py-2"
-            onPress={() => void mutate(false)}
-          >
-            <Text>{t(mine ? 'predictions.update' : 'predictions.save')}</Text>
-          </Button>
-          {mine ? (
-            <Button
-              variant="ghost"
-              disabled={busy || writeDisabled}
-              className="min-h-12 py-2"
-              onPress={confirmRemove}
-            >
-              <Text className="text-destructive">
-                {t('predictions.delete')}
-              </Text>
-            </Button>
-          ) : null}
-        </>
-      ) : (
-        <Text variant="muted">{t('predictions.waitForParticipants')}</Text>
-      )}
-      {summary.locked ? (
-        <View className="gap-2 border-t border-border pt-3">
+      <PredictionCard
+        scope={t('predictions.bracketV2.matchScope')}
+        detail={
+          deadline ? formatTournamentDate(deadline, i18n.language) : undefined
+        }
+        points={
+          type === 'duel' && !!wins && bonusPoints > 0
+            ? t('predictions.bracketV2.matchBar', {
+                points: formatPoints(winnerPoints),
+                bonus: formatPoints(bonusPoints),
+              })
+            : t('predictions.points', { points: formatPoints(winnerPoints) })
+        }
+      >
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
           <Text accessibilityRole="header" className="font-semibold">
             {t(
-              type === 'ffa'
-                ? 'predictions.communityFfa'
-                : 'predictions.community',
+              locked
+                ? 'predictions.yourPrediction'
+                : type === 'duel'
+                  ? 'predictions.bracketV2.pickWinner'
+                  : 'predictions.rankingHelp',
             )}
           </Text>
-          <Text variant="muted">
-            {t('predictions.voteCount', { count: summary.count })}
+          <Text
+            className="rounded-full bg-muted px-2 py-1 text-xs"
+            accessibilityLiveRegion={locked ? 'polite' : 'none'}
+          >
+            {resolved
+              ? t(`predictions.outcome.${mine.outcome}`)
+              : locked
+                ? t('predictions.locked')
+                : countdown}
           </Text>
-          {Object.entries(summary.distribution)
-            .sort((a, b) => b[1] - a[1])
-            .map(([id, votes]) => {
-              const share = percent.format(votes / Math.max(1, summary.count));
+        </View>
+        {writeError || error ? (
+          <FormMessage>{t(writeError || error)}</FormMessage>
+        ) : null}
+        {notice ? <FormMessage success>{t(notice)}</FormMessage> : null}
+        {locked ? (
+          <>
+            {mine?.winner_id ? (
+              <PredictionSaved
+                label={t('predictions.bracketV2.savedPick')}
+                answer={
+                  name(mine.winner_id) +
+                  (mine.score
+                    ? ' · ' +
+                      mine.score.winner_games +
+                      '–' +
+                      mine.score.loser_games
+                    : '')
+                }
+                participant={identity(mine.winner_id)}
+              />
+            ) : null}
+            {mine?.ranking?.map((id, index) => (
+              <PredictionSaved
+                key={id}
+                label={t('predictions.bracketV2.savedPick')}
+                answer={t('predictions.position', {
+                  rank: index + 1,
+                  name: name(id),
+                })}
+                participant={identity(id)}
+              />
+            ))}
+            <Text
+              className={resolved ? 'font-semibold' : 'text-muted-foreground'}
+            >
+              {resolved
+                ? t('predictions.points', { points: formatPoints(mine.points) })
+                : t(
+                    mine
+                      ? 'predictions.awaitingResult'
+                      : 'predictions.noMatchPrediction',
+                  )}
+            </Text>
+            {resolved &&
+            mine.score &&
+            bonusPoints > 0 &&
+            Math.abs(mine.points - winnerPoints - bonusPoints) < 0.000001 ? (
+              <Text variant="muted">{t('predictions.exactBonusEarned')}</Text>
+            ) : null}
+          </>
+        ) : enoughParticipants ? (
+          <>
+            {(type === 'ffa'
+              ? [
+                  ...ranking,
+                  ...participants.filter((id) => !ranking.includes(id)),
+                ]
+              : participants
+            ).map((id) => {
+              const rank = ranking.indexOf(id);
+              const selected = type === 'duel' ? winner === id : rank >= 0;
+              const label =
+                rank >= 0
+                  ? t('predictions.position', {
+                      rank: rank + 1,
+                      name: name(id),
+                    })
+                  : name(id);
               return (
-                <View key={id} className="gap-1">
-                  <View className="flex-row justify-between gap-3">
-                    <Text className="flex-1">{name(id)}</Text>
-                    <Text className="font-semibold">{share}</Text>
-                  </View>
-                  <View
-                    className="h-2 overflow-hidden rounded-full bg-muted"
-                    importantForAccessibility="no-hide-descendants"
-                  >
-                    <View
-                      className="h-full rounded-full bg-primary"
-                      style={{
-                        width: `${Math.min(100, (votes * 100) / Math.max(1, summary.count))}%`,
-                      }}
-                    />
-                  </View>
-                </View>
+                <PredictionChoice
+                  key={id}
+                  role="button"
+                  label={label}
+                  participant={identity(id)}
+                  selected={selected}
+                  accessibilityLabel={
+                    type === 'ffa'
+                      ? t(
+                          selected
+                            ? 'predictions.removeRank'
+                            : 'predictions.addRank',
+                          { name: label },
+                        )
+                      : label
+                  }
+                  disabled={busy || writeDisabled}
+                  onPress={() =>
+                    type === 'duel'
+                      ? setDraft({
+                          ...selection,
+                          winner: id,
+                          losingGames: winner === id ? selectedScore : null,
+                        })
+                      : toggleRank(id)
+                  }
+                />
               );
             })}
-        </View>
-      ) : null}
+            {type === 'duel' && winner && wins ? (
+              <View className="gap-2">
+                <Text className="font-bold">
+                  {t('predictions.bracketV2.optionalScore')}
+                </Text>
+                <Text variant="muted">
+                  {t('predictions.scoreOrder', {
+                    winner: name(winner),
+                    opponent: name(
+                      participants.find((id) => id !== winner) ?? '',
+                    ),
+                  })}
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {[null, ...Array.from({ length: wins }, (_, i) => i)].map(
+                    (games) => (
+                      <PredictionChoice
+                        key={games ?? 'none'}
+                        role="button"
+                        compact
+                        label={
+                          games === null
+                            ? t('predictions.winnerOnly')
+                            : wins + '–' + games
+                        }
+                        selected={games === selectedScore}
+                        disabled={busy || writeDisabled}
+                        onPress={() =>
+                          setDraft({ ...selection, losingGames: games })
+                        }
+                      />
+                    ),
+                  )}
+                </View>
+              </View>
+            ) : null}
+            <Button
+              disabled={!canSave}
+              className="min-h-12 py-2"
+              onPress={() => void mutate(false)}
+            >
+              <Text>{t(mine ? 'predictions.update' : 'predictions.save')}</Text>
+            </Button>
+            {mine ? (
+              <Button
+                variant="ghost"
+                disabled={busy || writeDisabled}
+                className="min-h-12 py-2"
+                onPress={confirmRemove}
+              >
+                <Text className="text-destructive">
+                  {t('predictions.delete')}
+                </Text>
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <Text variant="muted">{t('predictions.waitForParticipants')}</Text>
+        )}
+        {summary.locked ? (
+          <View className="gap-2 border-t border-border pt-3">
+            <Text accessibilityRole="header" className="font-semibold">
+              {t(
+                type === 'ffa'
+                  ? 'predictions.communityFfa'
+                  : 'predictions.community',
+              )}
+            </Text>
+            <Text variant="muted">
+              {t('predictions.voteCount', { count: summary.count })}
+            </Text>
+            {Object.entries(summary.distribution)
+              .sort((a, b) => b[1] - a[1])
+              .map(([id, votes]) => {
+                const share = percent.format(
+                  votes / Math.max(1, summary.count),
+                );
+                return (
+                  <View key={id} className="gap-1">
+                    <View className="flex-row justify-between gap-3">
+                      <Text className="flex-1">{name(id)}</Text>
+                      <Text className="font-semibold">{share}</Text>
+                    </View>
+                    <View
+                      className="h-2 overflow-hidden rounded-full bg-muted"
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <View
+                        className="h-full rounded-full bg-primary"
+                        style={{
+                          width: `${Math.min(100, (votes * 100) / Math.max(1, summary.count))}%`,
+                        }}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+          </View>
+        ) : null}
+      </PredictionCard>
     </View>
   );
 }

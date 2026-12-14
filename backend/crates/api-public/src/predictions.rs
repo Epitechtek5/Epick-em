@@ -10,7 +10,7 @@
 //! api-internal, puis additionnés dans les classements (`/tournaments/{id}/leaderboard` et
 //! `/leaderboard`).
 
-fn write_error(err: crate::store::StoreError) -> ApiError {
+pub(crate) fn write_error(err: crate::store::StoreError) -> ApiError {
     match err {
         crate::store::StoreError::PredictionLocked => ApiError::PredictionLocked,
         crate::store::StoreError::PickemLocked => ApiError::PickemLocked,
@@ -20,9 +20,11 @@ fn write_error(err: crate::store::StoreError) -> ApiError {
 
 use crate::auth::{AppState, Claims};
 use crate::error::{ApiError, ErrorResponse};
+use crate::external::external_capabilities;
+use crate::resolution::effective_config;
 use crate::store::{
     DuelScore, LeaderboardEntry, Match, MatchParticipant, MatchStatus, MatchType, Prediction,
-    PredictionInput, Step, Tournament, now_rfc3339,
+    PredictionConfig, PredictionInput, PredictionMode, Step, StepStatus, Tournament, now_rfc3339,
 };
 use crate::tournaments::find_tournament;
 use actix_web::{HttpResponse, delete, get, put, web};
@@ -52,7 +54,16 @@ pub(crate) fn spectator_owned(path: &str) -> bool {
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
     matches!(
         segments.as_slice(),
-        ["tournaments", _, "matches", _, "prediction"] | ["tournaments", _, "pickem", ..]
+        ["tournaments", _, "matches", _, "prediction"]
+            | ["tournaments", _, "pickem", ..]
+            | ["tournaments", _, "prediction-config"]
+            | [
+                "tournaments",
+                _,
+                "steps",
+                _,
+                "prediction-config" | "bracket-prediction"
+            ]
     )
 }
 
@@ -85,6 +96,12 @@ struct MatchPredictions {
     count: usize,
     /// Number of games the winner must win for an exact score to be available.
     score_wins_required: Option<i32>,
+    mode: PredictionMode,
+    /// Effective points for this match, with its round weight already applied.
+    winner_points: f64,
+    exact_score_bonus: f64,
+    /// Earliest effective deadline, where scheduled or configured.
+    locks_at: Option<String>,
     /// Nombre de pronostics par vainqueur choisi (duel), ou par premier du classement (FFA) ;
     /// vide avant le verrouillage.
     #[schema(value_type = Object, example = json!({"7c0e…": 12}))]
@@ -184,18 +201,77 @@ pub(crate) async fn tournament_match(
     Ok((found, step, participants))
 }
 
-/// Le pronostic du match est-il verrouillé ? Seule l'horloge du serveur compte.
+/// Le pronostic du match est-il verrouillé ? Seule l'horloge du serveur compte : le match
+/// lui-même, puis, en mode `bracket`, la fermeture de son étape.
 async fn locked(
     state: &AppState,
     found: &Match,
     tournament: &Tournament,
 ) -> Result<bool, ApiError> {
-    Ok(is_locked(found, tournament, &now_rfc3339())
+    if is_locked(found, tournament, &now_rfc3339())
         || state
             .store
             .match_prediction_locked(found.id)
             .await
-            .map_err(ApiError::internal)?)
+            .map_err(ApiError::internal)?
+    {
+        return Ok(true);
+    }
+    phase_locked(state, found, tournament).await
+}
+
+/// L'étape du match est-elle fermée aux pronostics ? Seul le mode `bracket` ferme toute l'étape
+/// à son échéance (`locks_at` du réglage, sinon le premier match prévu) ou dès qu'elle a
+/// commencé ; les modes `match` et `combined` ne ferment que match par match.
+async fn phase_locked(
+    state: &AppState,
+    found: &Match,
+    tournament: &Tournament,
+) -> Result<bool, ApiError> {
+    let configs = state
+        .store
+        .pickem()
+        .list_prediction_configs(tournament.id)
+        .await
+        .map_err(write_error)?;
+    let Some(config) = effective_config(&configs, found.step_id)
+        .filter(|config| config.mode == PredictionMode::Bracket)
+    else {
+        return Ok(false);
+    };
+    let step = state
+        .store
+        .find_step(found.step_id)
+        .await
+        .map_err(write_error)?;
+    let Some(step) = step else {
+        return Ok(false);
+    };
+    if step.status != StepStatus::Pending {
+        return Ok(true);
+    }
+    Ok(phase_deadline(state, &step, Some(config))
+        .await?
+        .is_some_and(|deadline| deadline <= now_rfc3339()))
+}
+
+/// Fermeture des pronostics d'une étape : `locks_at` du réglage, sinon le premier match prévu.
+pub(crate) async fn phase_deadline(
+    state: &AppState,
+    step: &Step,
+    config: Option<&PredictionConfig>,
+) -> Result<Option<String>, ApiError> {
+    if let Some(at) = config.and_then(|c| c.locks_at.clone()) {
+        return Ok(Some(at));
+    }
+    Ok(state
+        .store
+        .list_matches(step.id, None, None)
+        .await
+        .map_err(write_error)?
+        .into_iter()
+        .filter_map(|m| m.scheduled_at)
+        .min())
 }
 
 pub(crate) fn is_locked(found: &Match, tournament: &Tournament, now: &str) -> bool {
@@ -264,16 +340,34 @@ fn validate(
     }
 }
 
-fn score_wins_required(found: &Match, step: &Step) -> Option<i32> {
-    (step.match_type == MatchType::Duel && matches!(found.best_of, 3 | 5))
-        .then_some(found.best_of / 2 + 1)
+async fn score_wins_required(
+    state: &AppState,
+    found: &Match,
+    step: &Step,
+) -> Result<Option<i32>, ApiError> {
+    if step.match_type != MatchType::Duel
+        || !matches!(found.best_of, 3 | 5)
+        || external_capabilities(state, step.tournament_id)
+            .await?
+            .is_some_and(|capabilities| !capabilities.games)
+    {
+        return Ok(None);
+    }
+    Ok(Some(found.best_of / 2 + 1))
 }
 
-fn validate_score(score: Option<DuelScore>, found: &Match, step: &Step) -> Result<(), ApiError> {
+async fn validate_score(
+    state: &AppState,
+    score: Option<DuelScore>,
+    found: &Match,
+    step: &Step,
+) -> Result<(), ApiError> {
     if let Some(score) = score
-        && !score_wins_required(found, step).is_some_and(|wins| {
-            score.winner_games == wins && (0..wins).contains(&score.loser_games)
-        })
+        && !score_wins_required(state, found, step)
+            .await?
+            .is_some_and(|wins| {
+                score.winner_games == wins && (0..wins).contains(&score.loser_games)
+            })
     {
         return Err(ApiError::Validation(vec![(
             "score",
@@ -356,7 +450,7 @@ async fn put_prediction(
     let request = body.into_inner();
     let score = request.score;
     let (winner_id, ranking) = validate(request, &step, &participants)?;
-    validate_score(score, &found, &step)?;
+    validate_score(&state, score, &found, &step).await?;
     let prediction = state
         .store
         .pickem()
@@ -451,12 +545,34 @@ async fn match_predictions(
         .map_err(write_error)?;
     let locked = locked(&state, &found, &tournament).await?;
     let count = all.len();
-    let score_wins_required = score_wins_required(&found, &step);
+    let score_wins_required = score_wins_required(&state, &found, &step).await?;
+    let configs = state
+        .store
+        .pickem()
+        .list_prediction_configs(tournament_id)
+        .await
+        .map_err(write_error)?;
+    let config = effective_config(&configs, step.id);
+    let mode = config.map_or(PredictionMode::Match, |config| config.mode);
+    let scoring = config.map(PredictionConfig::scoring).unwrap_or_default();
+    let round_weight = scoring.weight(found.round);
+    let winner_points = scoring.winner_points * round_weight;
+    let exact_score_bonus = scoring.exact_score_bonus * round_weight;
+    let phase_locks_at = if mode == PredictionMode::Bracket {
+        phase_deadline(&state, &step, config).await?
+    } else {
+        None
+    };
+    let locks_at = found.scheduled_at.into_iter().chain(phase_locks_at).min();
     if !locked {
         return Ok(HttpResponse::Ok().json(MatchPredictions {
             locked,
             count,
             score_wins_required,
+            mode,
+            winner_points,
+            exact_score_bonus,
+            locks_at,
             distribution: HashMap::new(),
             predictions: Vec::new(),
         }));
@@ -482,6 +598,10 @@ async fn match_predictions(
         locked,
         count,
         score_wins_required,
+        mode,
+        winner_points,
+        exact_score_bonus,
+        locks_at,
         distribution,
         predictions,
     }))

@@ -52,6 +52,8 @@ erDiagram
   pickem_question ||--o{ pickem_answer : ""
   users ||--o{ pickem_answer : ""
   tournaments ||--o| pickem_resolution : ""
+  tournaments ||--o{ prediction_config : ""
+  pickem_question ||--o| pickem_cancellation : ""
 ```
 
 ## À savoir

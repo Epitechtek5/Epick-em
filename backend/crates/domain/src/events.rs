@@ -114,6 +114,9 @@ pub mod live {
     pub const PREDICTIONS_UPDATED: &str = "predictions.updated";
     /// Prediction or Pick'em outcomes changed, including zero-point outcomes.
     pub const PICKEM_RESOLVED: &str = "pickem.resolved";
+    /// A Pick'em question was cancelled and will not be scored: `{ tournament_id, question_id,
+    /// reason }`. Sent once per cancellation, never for a replayed resolution.
+    pub const PICKEM_QUESTION_CANCELLED: &str = "pickem.question_cancelled";
     /// Points des pronostics recalculés : `{ tournament_id }`.
     pub const LEADERBOARD_UPDATED: &str = "leaderboard.updated";
 }

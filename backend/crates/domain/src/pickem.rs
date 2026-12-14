@@ -238,6 +238,132 @@ pub fn leaders<P: Clone>(entries: &[(P, f64)]) -> Vec<P> {
         .collect()
 }
 
+/// Barème configurable des pronostics de match d'un tournoi ou d'une étape. Les valeurs par
+/// défaut sont [`WINNER_POINTS`] et [`EXACT_SCORE_BONUS`], sans pondération : un tournoi qui ne
+/// configure rien garde exactement les points d'avant.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatchScoring {
+    /// Points du bon vainqueur d'un duel.
+    pub winner_points: f64,
+    /// Points ajoutés quand le score exact de la série est aussi juste.
+    pub exact_score_bonus: f64,
+    /// Coefficient de chaque ronde, à partir de la première. Le dernier s'applique aux rondes
+    /// suivantes ; une liste vide (ou une ronde inconnue) vaut `1`.
+    pub round_weights: Vec<f64>,
+}
+
+impl Default for MatchScoring {
+    fn default() -> Self {
+        MatchScoring {
+            winner_points: WINNER_POINTS,
+            exact_score_bonus: EXACT_SCORE_BONUS,
+            round_weights: Vec::new(),
+        }
+    }
+}
+
+impl MatchScoring {
+    /// Coefficient de la ronde `round` (à partir de 1).
+    pub fn weight(&self, round: Option<i32>) -> f64 {
+        match (round, self.round_weights.last()) {
+            (Some(round), Some(last)) => {
+                let index = usize::try_from(round.max(1) - 1).unwrap_or(0);
+                *self.round_weights.get(index).unwrap_or(last)
+            }
+            _ => 1.0,
+        }
+    }
+}
+
+/// Comme [`score_duel`], avec le barème et la ronde du match : points du vainqueur et bonus de
+/// score exact sont multipliés par le coefficient de la ronde.
+pub fn score_duel_with<P: PartialEq>(
+    scoring: &MatchScoring,
+    round: Option<i32>,
+    winner: &P,
+    state: &MatchState<P>,
+    predicted: Option<(i32, i32)>,
+    actual: Option<(i32, i32)>,
+) -> Score {
+    let weight = scoring.weight(round);
+    let base = scoring.winner_points * weight;
+    let bonus = scoring.exact_score_bonus * weight;
+    let winner_score = match state {
+        MatchState::Pending => return Score::PENDING,
+        MatchState::Void => return Score::VOID,
+        MatchState::Finished { winner: won, .. } => Score::of(
+            if won.as_ref() == Some(winner) {
+                base
+            } else {
+                0.0
+            },
+            base,
+        ),
+    };
+    match (winner_score.outcome, predicted, actual) {
+        (Outcome::Correct, Some(predicted), Some(actual)) if bonus > 0.0 => {
+            let max = base + bonus;
+            Score::of(if predicted == actual { max } else { base }, max)
+        }
+        _ => winner_score,
+    }
+}
+
+/// Comme [`score_ranking`], les points étant multipliés par `weight`.
+pub fn score_ranking_weighted<P: PartialEq>(
+    predicted: &[P],
+    state: &MatchState<P>,
+    weight: f64,
+) -> Score {
+    let score = score_ranking(predicted, state);
+    Score {
+        points: score.points * weight,
+        ..score
+    }
+}
+
+/// Question à réponse numérique (total, nombre…) : `points` si la valeur est exacte. Un zéro
+/// réel est une valeur comme une autre. `None` : la valeur n'est pas encore connue.
+pub fn score_number(picked: f64, actual: Option<f64>, points: f64) -> Score {
+    match actual {
+        None => Score::PENDING,
+        Some(actual) => Score::of(
+            if (picked - actual).abs() < 1e-9 {
+                points
+            } else {
+                0.0
+            },
+            points,
+        ),
+    }
+}
+
+/// Question oui/non : `points` si la réponse est celle qui s'est produite. `None` : pas encore
+/// tranchée.
+pub fn score_boolean(picked: bool, actual: Option<bool>, points: f64) -> Score {
+    match actual {
+        None => Score::PENDING,
+        Some(actual) => Score::of(if picked == actual { points } else { 0.0 }, points),
+    }
+}
+
+/// Question de classement : `points` répartis sur les places de `actual` (du premier au
+/// dernier), chaque participant à sa place exacte en rapportant une part. `None` : classement
+/// pas encore connu ; liste vide : impossible à établir.
+pub fn score_order<P: PartialEq>(picked: &[P], actual: Option<&[P]>, points: f64) -> Score {
+    let actual = match actual {
+        None => return Score::PENDING,
+        Some([]) => return Score::VOID,
+        Some(actual) => actual,
+    };
+    let hits = actual
+        .iter()
+        .enumerate()
+        .filter(|(index, expected)| picked.get(*index) == Some(*expected))
+        .count();
+    Score::of(points * hits as f64 / actual.len() as f64, points)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,5 +473,93 @@ mod tests {
             assert_eq!(Outcome::parse(outcome.as_str()), Some(outcome));
         }
         assert_eq!(Outcome::parse("won"), None);
+    }
+
+    #[test]
+    fn match_scoring_defaults_keep_the_historical_points() {
+        let state = finished(&[(1, Some(1)), (2, Some(2))], Some(1));
+        let default = MatchScoring::default();
+        assert_eq!(
+            score_duel_with(&default, Some(3), &1, &state, Some((2, 0)), Some((2, 0))),
+            score_duel(&1, &state, Some((2, 0)), Some((2, 0)))
+        );
+        assert_eq!(default.weight(None), 1.0);
+    }
+
+    #[test]
+    fn round_weights_scale_winner_points_and_bonus() {
+        let scoring = MatchScoring {
+            winner_points: 10.0,
+            exact_score_bonus: 4.0,
+            round_weights: vec![1.0, 2.0, 3.0],
+        };
+        let state = finished(&[(1, Some(1)), (2, Some(2))], Some(1));
+        let final_round =
+            score_duel_with(&scoring, Some(9), &1, &state, Some((3, 1)), Some((3, 1)));
+        assert_eq!(final_round.points, 42.0); // (10 + 4) × 3, last weight repeats
+        let first = score_duel_with(&scoring, Some(1), &1, &state, Some((3, 1)), Some((3, 0)));
+        assert_eq!((first.outcome, first.points), (Outcome::Partial, 10.0));
+        let wrong = score_duel_with(&scoring, Some(2), &2, &state, None, None);
+        assert_eq!((wrong.outcome, wrong.points), (Outcome::Incorrect, 0.0));
+        assert_eq!(scoring.weight(None), 1.0);
+        let zero = MatchScoring {
+            exact_score_bonus: 0.0,
+            ..scoring
+        };
+        let no_bonus = score_duel_with(&zero, Some(1), &1, &state, Some((3, 1)), Some((3, 1)));
+        assert_eq!(no_bonus.outcome, Outcome::Correct);
+    }
+
+    #[test]
+    fn ranking_weight_scales_points_only() {
+        let state = finished(&[(1, Some(1)), (2, Some(2))], None);
+        let score = score_ranking_weighted(&[1, 2], &state, 2.0);
+        assert_eq!((score.outcome, score.points), (Outcome::Correct, 20.0));
+        assert_eq!(
+            score_ranking_weighted(&[1, 2], &MatchState::Pending, 2.0),
+            Score::PENDING
+        );
+    }
+
+    #[test]
+    fn numeric_answers_keep_a_real_zero() {
+        assert_eq!(score_number(0.0, Some(0.0), 7.0).outcome, Outcome::Correct);
+        assert_eq!(score_number(0.0, Some(0.0), 7.0).points, 7.0);
+        assert_eq!(
+            score_number(3.0, Some(4.0), 7.0).outcome,
+            Outcome::Incorrect
+        );
+        assert_eq!(score_number(3.0, None, 7.0), Score::PENDING);
+    }
+
+    #[test]
+    fn boolean_answers() {
+        assert_eq!(score_boolean(true, Some(true), 5.0).points, 5.0);
+        assert_eq!(
+            score_boolean(false, Some(true), 5.0).outcome,
+            Outcome::Incorrect
+        );
+        assert_eq!(
+            score_boolean(false, Some(false), 5.0).outcome,
+            Outcome::Correct
+        );
+        assert_eq!(score_boolean(true, None, 5.0), Score::PENDING);
+    }
+
+    #[test]
+    fn ordered_answers_share_points_by_exact_position() {
+        let actual = [1, 2, 3, 4];
+        assert_eq!(
+            score_order(&[1, 2, 3, 4], Some(&actual), 8.0).outcome,
+            Outcome::Correct
+        );
+        let partial = score_order(&[1, 2, 4, 3], Some(&actual), 8.0);
+        assert_eq!((partial.outcome, partial.points), (Outcome::Partial, 4.0));
+        assert_eq!(
+            score_order(&[4, 3, 2, 1], Some(&actual), 8.0).outcome,
+            Outcome::Incorrect
+        );
+        assert_eq!(score_order(&[1], None, 8.0), Score::PENDING);
+        assert_eq!(score_order(&[1], Some(&[]), 8.0), Score::VOID);
     }
 }

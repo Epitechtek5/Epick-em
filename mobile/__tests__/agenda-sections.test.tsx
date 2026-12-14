@@ -153,7 +153,7 @@ it('opens the competition and match independently and retains scores, FFA ranks 
   expect(screen.queryByLabelText('Lyon Open, Rocket League')).toBeNull();
   expect(screen.getByText('#3')).toBeOnTheScreen();
   expect(screen.getByText('Echo')).toBeOnTheScreen();
-  expect(screen.getByText('Stage 1')).toBeOnTheScreen();
+  expect(screen.getByText(/Stage 1$/)).toBeOnTheScreen();
   await view.rerender(
     <AgendaMatchCard
       match={fixture('unset', { scheduled_at: null, participants: [] })}

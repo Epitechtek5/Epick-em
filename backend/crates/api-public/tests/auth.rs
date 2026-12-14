@@ -362,7 +362,7 @@ fn expired_token(user_id: uuid::Uuid) -> String {
     jsonwebtoken::encode(
         &jsonwebtoken::Header::default(),
         &claims,
-        &jsonwebtoken::EncodingKey::from_secret(SECRET.as_bytes()),
+        &jsonwebtoken::EncodingKey::from_secret(SECRET.as_bytes()).unwrap(),
     )
     .unwrap()
 }
@@ -435,7 +435,7 @@ async fn unsigned_or_wrongly_signed_tokens_are_rejected() {
     let foreign = jsonwebtoken::encode(
         &jsonwebtoken::Header::default(),
         &claims,
-        &jsonwebtoken::EncodingKey::from_secret(b"un-autre-secret-un-autre-secret!"),
+        &jsonwebtoken::EncodingKey::from_secret(b"un-autre-secret-un-autre-secret!").unwrap(),
     )
     .unwrap();
     let body = json!({ "refresh_token": login["refresh_token"] });

@@ -314,6 +314,7 @@ it('answers an imported tournament Pick’em and shows the official result after
   mockApi((path, options) => {
     if (path === '/tournaments/3f0e4567-e89b-42d3-a456-426614174000')
       return response({ name: 'Imported Open' });
+    if (path.endsWith('/source')) return response({ provider: 'jsonfile' });
     if (
       path.startsWith(
         '/tournaments/3f0e4567-e89b-42d3-a456-426614174000/participants?',
@@ -354,13 +355,14 @@ it('answers an imported tournament Pick’em and shows the official result after
     ]);
   });
   await render(<PickemScreen />);
-  await fireEvent.press(await screen.findByRole('button', { name: 'NAVI' }));
+  expect(await screen.findByText('Imported competition')).toBeOnTheScreen();
+  await fireEvent.press(await screen.findByRole('radio', { name: 'NAVI' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Save answer' }));
-  expect(await screen.findByText('Answer saved.')).toBeOnTheScreen();
+  expect(await screen.findByText('Saved answer')).toBeOnTheScreen();
   resolved = true;
   await act(async () => TestSocket.opened[0].message({ type: 'resync' }));
-  expect(await screen.findByText('Correct answer · NAVI')).toBeOnTheScreen();
-  expect(screen.getByText('Correct · 30 pts')).toBeOnTheScreen();
+  expect(await screen.findByText('Correct answer')).toBeOnTheScreen();
+  expect(screen.getByText('+30 pts')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
 });
 
@@ -884,4 +886,252 @@ it('rechecks revoked access while a prediction write is still waiting for its HT
   } finally {
     jest.useRealTimers();
   }
+});
+
+const pickemQuestion = {
+  id: 'question',
+  params: {},
+  points: 10,
+  opens_at: '2025-01-01T10:00:00Z',
+  locks_at: '2099-01-01T11:00:00Z',
+  locked: false,
+  upcoming: false,
+  expected: 1,
+  my_answer: null,
+  correct_participant_ids: null,
+};
+
+it.each([
+  {
+    question: { ...pickemQuestion, kind: 'yes_no' },
+    label: 'No',
+    request: { yes: false },
+    stored: { value: false },
+  },
+  {
+    question: {
+      ...pickemQuestion,
+      kind: 'most_picked',
+      params: { stat: 'arena' },
+      stat_label: 'Arena',
+      options: [{ key: 'dfh', label: 'DFH Stadium' }],
+    },
+    label: 'DFH Stadium',
+    request: { choice: 'dfh' },
+    stored: { choice: 'dfh' },
+  },
+])(
+  'writes Pick’em choices by their wire value ($label)',
+  async ({ question, request, label, stored }) => {
+    const submitted = jest.fn();
+    mockApi((path, options) => {
+      if (path.endsWith('/pickem')) return response([question]);
+      if (path.includes('/participants?')) return response([]);
+      if (path.endsWith('/answer')) {
+        submitted(JSON.parse(String(options?.body)));
+        return response({
+          id: 'answer',
+          answer: stored,
+          outcome: 'pending',
+          points: 0,
+          updated_at: '',
+        });
+      }
+      return response({ name: 'Lyon Open' });
+    });
+    await render(<PickemScreen />);
+    await fireEvent.press(await screen.findByRole('radio', { name: label }));
+    const selected = screen.getByRole('radio', { name: label });
+    expect(selected.props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save answer' }));
+    expect(submitted).toHaveBeenCalledWith(request);
+  },
+);
+
+it('uses a labelled numeric field, saves zero and shows a corrected award', async () => {
+  let phase: 'open' | 'resolved' | 'corrected' = 'open';
+  let saved: PickemAnswer | null = null;
+  mockApi((path, options) => {
+    if (path.endsWith('/pickem')) {
+      const locked = phase !== 'open';
+      const myAnswer =
+        locked && saved
+          ? {
+              ...saved,
+              outcome: phase === 'corrected' ? 'correct' : 'incorrect',
+              points: phase === 'corrected' ? 10 : 0,
+            }
+          : saved;
+      return response([
+        {
+          ...pickemQuestion,
+          kind: 'total',
+          params: { metric: 'matches' },
+          locked,
+          status: locked ? 'resolved' : 'pending',
+          correct_answer: locked
+            ? { value: phase === 'corrected' ? 0 : 1 }
+            : null,
+          my_answer: myAnswer,
+        },
+      ]);
+    }
+    if (path.includes('/participants?')) return response([]);
+    if (path.endsWith('/answer')) {
+      expect(JSON.parse(String(options?.body))).toEqual({ count: 0 });
+      saved = {
+        id: 'answer',
+        answer: { value: 0 },
+        outcome: 'pending',
+        points: 0,
+        updated_at: '',
+      };
+      return response(saved);
+    }
+    return response({ name: 'Lyon Open' });
+  });
+  await render(<PickemScreen />);
+  const input = await screen.findByLabelText('Total matches');
+  await fireEvent.changeText(input, '-1');
+  expect(screen.getByRole('button', { name: 'Save answer' })).toBeDisabled();
+  await fireEvent.changeText(input, '0');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save answer' }));
+  expect(await screen.findByText('Saved answer')).toBeOnTheScreen();
+
+  phase = 'resolved';
+  await act(async () => TestSocket.opened[0].message({ type: 'resync' }));
+  expect(await screen.findByText('0 pts')).toBeOnTheScreen();
+  expect(
+    screen.queryByText('Points recalculated after a correction.'),
+  ).toBeNull();
+
+  phase = 'corrected';
+  await act(async () => TestSocket.opened[0].message({ type: 'resync' }));
+  expect(
+    await screen.findByText('Points recalculated after a correction.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('+10 pts')).toBeOnTheScreen();
+  expect(screen.getByText('Correct answer')).toBeOnTheScreen();
+});
+
+it('only offers supported imported questions and retains cancelled saved answers', async () => {
+  mockApi((path) => {
+    if (path.endsWith('/pickem'))
+      return response([
+        {
+          ...pickemQuestion,
+          kind: 'most_picked',
+          supported: false,
+          stat_label: 'Map',
+        },
+        {
+          ...pickemQuestion,
+          id: 'cancelled',
+          kind: 'yes_no',
+          supported: false,
+          locked: true,
+          status: 'cancelled',
+          cancellation_reason: 'data_unavailable',
+          my_answer: {
+            id: 'answer',
+            answer: { value: false },
+            outcome: 'void',
+            points: 0,
+            updated_at: '',
+          },
+        },
+      ]);
+    if (path.includes('/participants?')) return response([]);
+    return response({ name: 'Winter Open', source_provider: 'external' });
+  });
+  await render(<PickemScreen />);
+  expect(await screen.findByText('Imported competition')).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      'Cancelled · Game data was unavailable at the end of the tournament.',
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('No')).toBeOnTheScreen();
+  expect(screen.queryByText('Which Map will be picked most often?')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Save answer' })).toBeNull();
+});
+
+it('fills explicitly labelled ranking positions with distinct participants', async () => {
+  const submitted = jest.fn();
+  mockApi((path, options) => {
+    if (path.endsWith('/pickem'))
+      return response([
+        {
+          ...pickemQuestion,
+          kind: 'ranking',
+          expected: 2,
+          params: { size: 2 },
+        },
+      ]);
+    if (path.includes('/participants?'))
+      return response([
+        { id: 'orbit', display_name: 'Orbit' },
+        { id: 'flare', display_name: 'Flare' },
+      ]);
+    if (path.endsWith('/answer')) {
+      const answer = JSON.parse(String(options?.body));
+      submitted(answer);
+      return response({
+        id: 'answer',
+        answer,
+        outcome: 'pending',
+        points: 0,
+        updated_at: '',
+      });
+    }
+    return response({ name: 'Lyon Open', participant_type: 'team' });
+  });
+  await render(<PickemScreen />);
+  await fireEvent.press(
+    await screen.findByLabelText('Position 2: Choose a team'),
+  );
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Orbit' }));
+  expect(screen.getByRole('button', { name: 'Save answer' })).toBeDisabled();
+  await fireEvent.press(screen.getByLabelText('Position 1: Choose a team'));
+  expect(screen.queryByRole('radio', { name: 'Orbit' })).toBeNull();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Flare' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save answer' }));
+  expect(submitted).toHaveBeenCalledWith({
+    participant_ids: ['flare', 'orbit'],
+  });
+});
+it('keeps the previous answer when an open editor loses the server lock', async () => {
+  mockApi((path, options) => {
+    if (path.endsWith('/pickem')) {
+      return response([
+        {
+          ...pickemQuestion,
+          kind: 'yes_no',
+          my_answer: {
+            id: 'existing',
+            answer: { value: false },
+            outcome: 'pending',
+            points: 0,
+            updated_at: '',
+          },
+        },
+      ]);
+    }
+    if (path.includes('/participants?')) return response([]);
+    if (path.endsWith('/answer')) {
+      expect(JSON.parse(String(options?.body))).toEqual({ yes: true });
+      return response({ error: 'pickem_locked' }, 409);
+    }
+    return response({ name: 'Lyon Open' });
+  });
+  await render(<PickemScreen />);
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Yes' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Update' }));
+  expect(
+    await screen.findByText(
+      'The question closed while you were editing. Your previous answer was kept.',
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('No')).toBeOnTheScreen();
+  expect(screen.queryByRole('radio')).toBeNull();
 });

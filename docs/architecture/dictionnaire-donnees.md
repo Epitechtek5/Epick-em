@@ -523,8 +523,8 @@ d'ensemble : [modele-de-donnees.md](modele-de-donnees.md).
 |---|---|---|---|
 | `id` | uuid | non | Clé. Identifiant |
 | `tournament_id` | uuid | non | Tournoi → `tournaments` |
-| `kind` | varchar(32) | non | Modèle : tournament_winner, top_scorer ou step_qualifiers |
-| `params` | jsonb | non | Réglages du modèle (ex. step_id) |
+| `kind` | varchar(32) | non | Modèle : tournament_winner, top_scorer, step_qualifiers, most_picked, total, ranking ou yes_no |
+| `params` | jsonb | non | Réglages du modèle (step_id, stat, metric, size, predicate… voir docs/pickem.md) |
 | `points` | integer | non | Points de la question, de 1 à 100 |
 | `locks_at` | timestamptz | non | Fermeture des réponses |
 | `created_at` | timestamptz | non | Création |
@@ -538,11 +538,34 @@ d'ensemble : [modele-de-donnees.md](modele-de-donnees.md).
 | `question_id` | uuid | non | Question → `pickem_question` |
 | `tournament_id` | uuid | non | Tournoi → `tournaments` |
 | `user_id` | uuid | non | Compte → `users` |
-| `answer` | jsonb | non | Réponse (un ou plusieurs inscrits) |
+| `answer` | jsonb | non | Réponse : un ou plusieurs inscrits, un choix, un nombre ou un oui/non |
 | `outcome` | varchar(16) | non | pending, correct, partial, incorrect ou void |
 | `points` | double precision | non | Points |
 | `created_at` | timestamptz | non | Création |
 | `updated_at` | timestamptz | non | Dernière modification |
+
+### `prediction_config`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `tournament_id` | uuid | non | Tournoi → `tournaments` |
+| `step_id` | uuid | oui | Étape visée ; vide pour le défaut du tournoi. Pas de clé étrangère (étapes importées dans Redis). Unique avec `tournament_id` |
+| `mode` | varchar(16) | non | match, bracket ou combined |
+| `winner_points` | double precision | non | Points du bon vainqueur, de 0 (exclu) à 1000 |
+| `exact_score_bonus` | double precision | non | Bonus de score exact, de 0 à 1000 |
+| `round_weights` | jsonb | non | Coefficient de chaque ronde (tableau de 32 valeurs au plus) |
+| `locks_at` | timestamptz | oui | Fermeture des pronostics de l'étape |
+| `updated_at` | timestamptz | non | Dernière modification |
+
+### `pickem_cancellation`
+
+| Champ | Type | Vide | Rôle |
+|---|---|---|---|
+| `question_id` | uuid | non | Clé. Question → `pickem_question` |
+| `tournament_id` | uuid | non | Tournoi → `tournaments` |
+| `reason` | varchar(32) | non | tournament_cancelled, subject_removed ou data_unavailable |
+| `user_ids` | jsonb | non | Spectateurs qui avaient répondu |
+| `created_at` | timestamptz | non | Création de l'annulation |
 
 ### `pickem_resolution`
 

@@ -4,8 +4,10 @@ import { Link, useParams } from 'react-router'
 
 import { EmptyState, HERO_BACK, PageHero, SectionCard } from '@/components/common/page-blocks'
 import { StateMessage } from '@/components/games/StateMessage'
+import { BracketPredictionsSection } from '@/components/predictions/BracketPredictionsSection'
 import { PickemBuilder, QuestionAdminActions } from '@/components/predictions/PickemBuilder'
 import { PickemQuestionCard } from '@/components/predictions/PickemQuestionCard'
+import { PredictionConfigSection } from '@/components/predictions/PredictionConfigSection'
 import { LiveBadge } from '@/components/predictions/PredictionBadges'
 import { TournamentPredictionNav } from '@/components/predictions/TournamentPredictionNav'
 import { Button } from '@/components/ui/button'
@@ -13,9 +15,9 @@ import { Icon } from '@/components/ui/icon'
 import { listQuestions } from '@/features/predictions/api'
 import { predictionErrorKey } from '@/features/predictions/errors'
 import { PICKEM_EVENTS } from '@/features/predictions/events'
-import { questionLabelKey } from '@/features/predictions/labels'
+import { questionHeading } from '@/features/predictions/headings'
 import { answerIds } from '@/features/predictions/status'
-import type { PickemQuestion } from '@/features/predictions/types'
+import type { PickemQuestionView } from '@/features/predictions/types'
 import { listSteps } from '@/features/steps/api'
 import { isUuid } from '@/features/teams/validation'
 import { getTournament } from '@/features/tournaments/api'
@@ -34,10 +36,12 @@ const OUT = new Set(['pending', 'rejected', 'waitlisted', 'withdrawn', 'disquali
 // spectateurs, résultats, et construction par les administrateurs.
 export default function PickemPage() {
   const { tournamentId = '' } = useParams()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { isAdmin } = useAuth()
   const valid = isUuid(tournamentId)
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; key: MessageKey } | null>(null)
+  // Réglage des pronostics changé : les tableaux proposés sont relus.
+  const [configVersion, setConfigVersion] = useState(0)
 
   const { state, reload, refresh } = useAsyncResource(
     async (signal) => {
@@ -72,12 +76,10 @@ export default function PickemPage() {
     [people.participants],
   )
   const nameOf = (id: string) => people.identity(id).name
-  const headingOf = (question: PickemQuestion) => {
-    const step = data?.steps.find((candidate) => candidate.id === question.params.step_id)
-    return question.kind === 'step_qualifiers' && step
-      ? t('predictions.question.stepQualifiersAt', { step: step.position })
-      : t(questionLabelKey(question.kind))
-  }
+  const headingOf = (question: PickemQuestionView) =>
+    questionHeading({ t, lang }, question, {
+      stepPosition: data?.steps.find((candidate) => candidate.id === question.params.step_id)?.position,
+    })
 
   return (
     <div className="grid w-full max-w-5xl gap-6 self-start">
@@ -108,6 +110,7 @@ export default function PickemPage() {
         </StateMessage>
       ) : null}
 
+      {valid ? <BracketPredictionsSection tournamentId={tournamentId} version={configVersion} /> : null}
       {data ? (
         <SectionCard
           id="pickem-questions-title"
@@ -157,6 +160,9 @@ export default function PickemPage() {
         </SectionCard>
       ) : null}
       {data && isAdmin ? <PickemBuilder tournament={data.tournament} onChanged={refresh} /> : null}
+      {data && isAdmin ? (
+        <PredictionConfigSection tournament={data.tournament} steps={data.steps} onChanged={() => setConfigVersion((v) => v + 1)} />
+      ) : null}
     </div>
   )
 }

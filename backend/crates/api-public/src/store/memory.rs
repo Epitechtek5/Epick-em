@@ -298,6 +298,69 @@ impl MemoryStore {
         write()
     }
 
+    pub(super) fn with_bracket_prediction_gate<T>(
+        &self,
+        input: &super::BracketPredictionInput,
+        write: impl FnOnce() -> Result<T, StoreError>,
+    ) -> Result<T, StoreError> {
+        let state = self.state();
+        let now = now_rfc3339();
+        if input.locks_at.as_ref().is_some_and(|at| at <= &now)
+            || input
+                .picks
+                .iter()
+                .any(|(id, _)| state.prediction_locks.contains(id))
+        {
+            return Err(StoreError::PredictionLocked);
+        }
+        let tournament = state
+            .tournaments
+            .iter()
+            .find(|tournament| tournament.id == input.tournament_id)
+            .ok_or(StoreError::PredictionLocked)?;
+        if matches!(
+            tournament.status,
+            TournamentStatus::Finished | TournamentStatus::Cancelled
+        ) {
+            return Err(StoreError::PredictionLocked);
+        }
+        if !input.imported {
+            let step = state
+                .steps
+                .iter()
+                .find(|step| step.id == input.step_id && step.tournament_id == tournament.id)
+                .ok_or(StoreError::PredictionLocked)?;
+            if step.status == StepStatus::Finished {
+                return Err(StoreError::PredictionLocked);
+            }
+            let current: HashMap<_, _> = state
+                .matches
+                .iter()
+                .filter(|found| {
+                    found.step_id == step.id && !state.archived_matches.contains(&found.id)
+                })
+                .map(|found| (found.id, found))
+                .collect();
+            if current.len() != input.match_revisions.len()
+                || input.match_revisions.iter().any(|(id, updated)| {
+                    current
+                        .get(id)
+                        .is_none_or(|found| &found.updated_at != updated)
+                })
+                || input.picks.iter().any(|(id, _)| {
+                    current
+                        .get(id)
+                        .is_none_or(|found| crate::predictions::is_locked(found, tournament, &now))
+                })
+            {
+                return Err(StoreError::PredictionLocked);
+            }
+        }
+        let result = write();
+        drop(state);
+        result
+    }
+
     pub(super) fn with_pickem_gate<T>(
         &self,
         tournament_id: Uuid,
