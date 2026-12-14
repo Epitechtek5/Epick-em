@@ -26,3 +26,10 @@ __pycache__/
 
 # Vault Ansible chiffré : local, jamais dans le dépôt (voir docs/exploitation/deploiement.md)
 deploy/ansible/group_vars/epickem/vault.yml
+
+# Terraform : état, plugins et variables locales (l'état est distant, voir docs/exploitation/terraform.md)
+.terraform/
+*.tfstate*
+*.tfplan
+terraform.tfvars
+backend.hcl

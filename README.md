@@ -12,7 +12,7 @@ Plateforme de tournois et de pronostics (Pick'em) : web, mobile et API.
 
 *Captures réelles du site, prises le 30 novembre 2026 sur `make demo`.*
 
-**En ligne :** l'adresse prévue est `epickem.eu`, mais elle **n'est pas encore opérationnelle** (vérifiée le 30 novembre 2026 : réponse 404 et certificat par défaut de Traefik ; suivi : [#192](https://github.com/Epitechtek5/Epick-em/issues/192)). Utilisez la démo locale.
+**En ligne :** **[https://epickem.eu](https://epickem.eu)**, mis à jour automatiquement à chaque merge sur `main` dont la CI est verte (HTTPS, retour arrière testé le 7 décembre 2026). Une seule instance, la production, sans données de démonstration ([déploiement](docs/exploitation/deploiement.md#un-seul-environnement)) : les comptes de démo ci-dessous ne valent qu'en local.
 
 Sur le web et sur mobile, les spectateurs peuvent pronostiquer un match, répondre au Pick’em d’un tournoi et consulter les classements mis à jour en direct. Le tableau de bord de projection plein écran et le simulateur restent à livrer.
 
@@ -57,7 +57,7 @@ Le workflow [`ci.yml`](.github/workflows/ci.yml) détecte les composants modifi�
 
 ## Déploiement
 
-Chaque merge sur `main` dont la CI est verte est déployé automatiquement sur la démo en ligne, puis, après approbation, en production (k3s + Helm, workflow [`cd.yml`](.github/workflows/cd.yml)). Mise en place du serveur, secrets, retour arrière : [`docs/exploitation/deploiement.md`](docs/exploitation/deploiement.md).
+Chaque merge sur `main` dont la CI est verte est déployé automatiquement en production (k3s + Helm, workflow [`cd.yml`](.github/workflows/cd.yml)). Mise en place du serveur, secrets, retour arrière : [`docs/exploitation/deploiement.md`](docs/exploitation/deploiement.md).
 
 ## Versions
 

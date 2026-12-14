@@ -1,10 +1,9 @@
 # Valeurs par défaut du chart. Aucun secret ici (voir ADR-007) : ils viennent du Secret
 # Kubernetes `secrets.existingSecret`, créé hors du chart (Ansible ou CI, depuis des secrets
-# protégés). Un environnement = un namespace + un fichier de valeurs (values-demo.yaml,
-# values-production.yaml) : configuration, identifiants et bases séparés.
+# protégés). Un environnement = un namespace + un fichier de valeurs (values-production.yaml).
 
-# Nom de l'environnement (`demo`, `production`) : étiquette des ressources.
-environment: demo
+# Nom de l'environnement : étiquette des ressources.
+environment: production
 
 image:
   registry: ghcr.io
@@ -16,6 +15,8 @@ image:
 
 # Origine publique du site (liens des e-mails) ; l'ingress sert ce même hôte.
 publicUrl: https://epickem.example.org
+# Expéditeur des e-mails (Resend) : une adresse du domaine vérifié de la clé RESEND_API_KEY.
+mailFrom: "Epick'em <no-reply@epickem.example.org>"
 
 ingress:
   enabled: true
