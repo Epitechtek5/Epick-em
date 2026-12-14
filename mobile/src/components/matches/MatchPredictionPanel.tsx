@@ -8,6 +8,7 @@ import {
 } from '@/components/predictions/PredictionCards';
 import type { PredictionParticipant } from '@/features/predictions/participant';
 import { formatTournamentDate } from '@/features/tournaments/presentation';
+import { FriendPicks } from '@/components/predictions/FriendPicks';
 import { MatchPredictionHero } from '@/components/predictions/MatchPredictionHero';
 import type { TournamentStep, StepMatchType } from '@/features/steps/types';
 import { Button } from '@/components/ui/button';
@@ -567,6 +568,16 @@ export function MatchPredictionPanel({
           </View>
         ) : null}
       </PredictionCard>
+      <FriendPicks
+        subject={{
+          kind: 'match',
+          tournamentId,
+          tournamentName: match.context?.tournament_name ?? t('matches.detail'),
+          id: match.id,
+          players: participants.map(identity),
+          deadline,
+        }}
+      />
     </View>
   );
 }

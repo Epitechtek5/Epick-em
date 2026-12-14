@@ -1086,15 +1086,16 @@
       "link": "Share a link"
     },
     "ttl": {
-      "default": "Server default",
       "24": "24 hours",
-      "168": "7 days"
+      "168": "7 days",
+      "default": "Server default"
     },
     "types": {
       "all": "All types",
       "team": "Team",
       "tournament_team": "Tournament team",
-      "tournament": "Tournament"
+      "tournament": "Tournament",
+      "group": "Private group"
     },
     "statuses": {
       "all": "All statuses",
@@ -1134,7 +1135,10 @@
     "dismiss": "Dismiss notification",
     "badgeLabel": "Invitations, {{count}} pending invitations or new responses",
     "newResponses": "View new responses ({{count}})",
-    "markRead": "Mark responses as read"
+    "markRead": "Mark responses as read",
+    "joinGroup": "Join",
+    "later": "Later",
+    "openGroup": "Open group"
   },
   "matchGames": {
     "format": "Match format",
@@ -1509,5 +1513,49 @@
       "step_qualifiers": "Who will qualify for the next stage?",
       "stepQualifiersAt": "Who will qualify from stage {{step}}?"
     }
+  },
+  "spectators": {
+    "title": "Rankings",
+    "global": "Global",
+    "season": "Season",
+    "group": "Group",
+    "groups": "My groups",
+    "members_one": "Private group · {{count}} member",
+    "members_other": "Private group · {{count}} members",
+    "awards": "Rewards",
+    "points": "My points",
+    "unavailable": "Group unavailable",
+    "unranked": "Unranked",
+    "leave": "Leave group",
+    "confirm": "Leave this group?",
+    "warning": "You will need another invitation to return.",
+    "emptySeason": "No seasons yet",
+    "emptyTournament": "No tournaments yet",
+    "badges": "Streak badges",
+    "streak": "Correct picks in a row",
+    "level": "{{count}} in a row",
+    "earned": "Earned",
+    "locked": "Not earned",
+    "revoked": "Revoked",
+    "titleAward": "Title",
+    "best": "Best predictor",
+    "removed": "Title revoked after correction",
+    "history": "History",
+    "result": "Result",
+    "correction": "Correction",
+    "cancelled": "Cancelled",
+    "emptyHistory": "No points recorded",
+    "match": "Match",
+    "question": "Pick’em",
+    "noAwards": "No rewards yet"
+  },
+  "friendPicks": {
+    "match": "Group predictions",
+    "question": "Group answers",
+    "afterLock": "Visible after lock",
+    "empty": "No picks yet",
+    "noGroups": "No groups yet",
+    "group": "Group",
+    "you": "You"
   }
 }
