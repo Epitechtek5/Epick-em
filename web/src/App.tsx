@@ -8,6 +8,7 @@ import { SourceWriteGuard, TournamentSourceLayout } from '@/components/external/
 import { AppShell } from '@/components/layout/AppShell'
 import { GOOGLE_CALLBACK_PATH, GOOGLE_SHARED_CALLBACK_PATH } from '@/lib/auth/google-flow'
 import AccessibilityPage from '@/pages/AccessibilityPage'
+import BracketPredictionPage from '@/pages/BracketPredictionPage'
 import AccountPage from '@/pages/AccountPage'
 import EnrollEmailPage from '@/pages/EnrollEmailPage'
 import ExternalImportPage from '@/pages/ExternalImportPage'
@@ -119,6 +120,7 @@ export default function App() {
             {/* Équipes de tournoi : l'UUID du tournoi vient de l'URL. */}
             <Route path="/tournaments/:tournamentId/steps/:stepId" element={<StepDetailsPage />} />
             <Route path="/tournaments/:tournamentId/steps/:stepId/bracket" element={<StepBracketPage />} />
+            <Route path="/tournaments/:tournamentId/steps/:stepId/bracket-prediction" element={<BracketPredictionPage />} />
             <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId" element={<MatchDetailsPage />} />
             <Route path="/tournaments/:tournamentId/steps/:stepId/matches/:matchId/games/:number" element={<MatchGamePage />} />
             <Route path="/tournaments/:tournamentId/teams" element={<TournamentTeamsPage />} />

@@ -1,16 +1,14 @@
 name: CD
 
 # Déploiement continu (ADR-005) : chaque merge sur main dont la CI est verte et dont les images
-# ont été publiées par « Release » part sur la démo en ligne, puis — après approbation dans
-# l'environnement GitHub `production` — en production. Même SHA, mêmes images, deux namespaces.
+# ont été publiées par « Release » part en production (seul environnement en ligne, epickem.eu).
 #
-# Configuration (Settings → Environments) — tant qu'elle manque, le job s'arrête proprement :
-#   demo, production : secret KUBECONFIG (accès au cluster k3s, voir docs/exploitation/deploiement.md),
-#                      variable PUBLIC_HOST (ex. demo.epickem.example.org).
-#   production       : reviewers requis (validation humaine avant la mise en production).
+# Configuration (Settings → Environments → production) — tant qu'elle manque, le job s'arrête
+# proprement : secret KUBECONFIG (accès au cluster k3s, voir docs/exploitation/deploiement.md),
+# variable PUBLIC_HOST (ex. epickem.eu) ; facultatif : DEPLOY_SSH_KEY + SSH_HOST (tunnel SSH).
 #
-# Retour arrière : « Run workflow » avec l'environnement et le SHA d'une version déjà publiée,
-# case « rollback » cochée ; un échec de mise à jour est annulé automatiquement (helm --atomic).
+# Retour arrière : « Run workflow » avec le SHA d'une version déjà publiée, case « rollback »
+# cochée ; un échec de mise à jour est annulé automatiquement (helm --atomic).
 on:
   workflow_run:
     workflows: [Release]
@@ -18,10 +16,6 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      environment:
-        type: choice
-        options: [demo, production]
-        default: demo
       sha:
         description: SHA complet à déployer (vide = dernier commit de main)
         type: string
@@ -82,23 +76,8 @@ jobs:
             docker manifest inspect "$repo/$image:$SHA" >/dev/null || { echo "Image absente : $image:$SHA"; exit 1; }
           done
 
-  demo:
-    needs: prepare
-    if: github.event_name == 'workflow_run' || inputs.environment == 'demo'
-    uses: ./.github/workflows/deploy-environment.yml
-    with:
-      environment: demo
-      sha: ${{ needs.prepare.outputs.sha }}
-      rollback: ${{ inputs.rollback || false }}
-    secrets: inherit
-
   production:
-    # Après une démo réussie (même SHA), ou sur demande explicite.
-    needs: [prepare, demo]
-    if: >-
-      !cancelled() && needs.prepare.result == 'success' &&
-      ((github.event_name == 'workflow_run' && needs.demo.result == 'success' && needs.demo.outputs.deployed == 'true') ||
-       inputs.environment == 'production')
+    needs: prepare
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: production

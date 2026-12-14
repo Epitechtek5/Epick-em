@@ -1,5 +1,6 @@
 import type { Match } from '@/features/matches/types'
-import type { AnswerInput, DuelScore, Prediction, PredictionHistory } from './types'
+import { describeAnswer } from './pickem'
+import type { DuelScore, Prediction, PredictionHistory, StoredAnswer } from './types'
 
 export type PredictionStatus = 'open' | 'locked' | 'resolved'
 export const PREDICTION_STATUSES: readonly PredictionStatus[] = ['open', 'locked', 'resolved']
@@ -22,9 +23,9 @@ export function picksOf(prediction: Pick<Prediction, 'winner_id' | 'ranking'>): 
   return prediction.winner_id ? [prediction.winner_id] : (prediction.ranking ?? [])
 }
 
-export function answerIds(answer: AnswerInput | undefined): string[] {
-  if (!answer) return []
-  return 'participant_ids' in answer ? answer.participant_ids : [answer.participant_id]
+// Inscrits d'une réponse ; aucun pour une option, un nombre ou oui/non.
+export function answerIds(answer: StoredAnswer | undefined): string[] {
+  return describeAnswer(answer).participantIds ?? []
 }
 
 export const formatScore = (score: DuelScore) => `${score.winner_games}–${score.loser_games}`

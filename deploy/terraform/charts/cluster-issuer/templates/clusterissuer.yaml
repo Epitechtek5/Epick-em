@@ -4,8 +4,8 @@ metadata:
   name: letsencrypt
 spec:
   acme:
-    email: {{ acme_email | mandatory('acme_email : adresse de contact Let\'s Encrypt requise') }}
-    server: {{ acme_server }}
+    email: {{ required "email : adresse de contact Let's Encrypt requise" .Values.email | quote }}
+    server: {{ .Values.server | quote }}
     privateKeySecretRef:
       name: letsencrypt-account
     solvers:

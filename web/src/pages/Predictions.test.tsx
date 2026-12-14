@@ -259,13 +259,13 @@ describe('Pick’em', () => {
     const locks = within(builder).getByLabelText('Fermeture des réponses')
     await user.clear(locks)
     await user.type(locks, '2099-01-01T10:00')
-    await user.click(within(builder).getByRole('button', { name: 'Ajouter la question' }))
+    await user.click(within(builder).getByRole('button', { name: 'Publier la question' }))
     expect(within(builder).getByText('Saisissez un nombre entier de 1 à 100.')).toBeInTheDocument()
     expect(points).toHaveFocus()
     await user.clear(points)
     await user.type(points, '50')
-    await user.click(within(builder).getByRole('button', { name: 'Ajouter la question' }))
-    expect(await within(builder).findByText('Question ajoutée.')).toBeInTheDocument()
+    await user.click(within(builder).getByRole('button', { name: 'Publier la question' }))
+    expect(await within(builder).findByText('Question publiée.')).toBeInTheDocument()
     expect(writes()[0].body).toEqual({
       kind: 'step_qualifiers',
       params: { step_id: STEP_POOLS.id },
