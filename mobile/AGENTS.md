@@ -19,6 +19,7 @@ This file defines the development standards for the Epick'em mobile application.
 - Use the existing checkout at `C:/Users/Bapti/projects/Epick-em` and the designated issue branch. Do not create worktrees or clones. Preserve existing local work when preparing the branch.
 - Show screen mockups for new or changed interactions and wait for explicit approval. Revise the mockups when requested and implement the approved design. Return for approval if a required design change arises.
 - Add the unit tests needed for the behavior change. Test the acceptance scenarios on an Android Studio emulator, capture screenshots of the actual app, and include them in the final report.
+- For every mobile implementation, include a manual walkthrough in the final reply covering every new or changed feature. Give prerequisites, the starting screen, numbered actions using actual UI labels, and the expected result of each step. Identify any required test data, roles or external actions.
 - Run the applicable CI checks locally and distinguish their results from GitHub Actions results for the same revision.
 - Leave commits and pushes to the user. End with the exact staging, signed commit and push commands to run from the existing checkout.
 

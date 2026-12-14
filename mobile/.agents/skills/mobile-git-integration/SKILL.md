@@ -9,6 +9,7 @@ description: "Resolve stacked PR conflicts without losing backend or mobile chan
 - Preserve unpublished work and signing key identity; do not reset --hard, blindly select ours/theirs or force-push.
 - Prefer a normal merge for published branches, resolve each conflict by intent; ensure inherited Games/Stats/Teams work isn't duplicated.
 - Use the existing issue checkout and branch. Follow [Mobile issue workflow](../../../AGENTS.md#mobile-issue-workflow) for checkout and delivery rules.
+- When delivering an implementation, include the manual walkthrough from the mobile issue workflow in the final reply before the Git commands.
 - Regenerate lockfile only after resolving manifest conflicts; test `npm ci` and SDK compatibility.
 - Verify rename/modify conflicts due to `src/screens/<domain>` organization, routes and tests.
 - Verify no conflict markers, `git diff --check`, focused checks and signed commits (`git verify-commit`).
