@@ -135,7 +135,8 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const { colorScheme } = useColorScheme();
   const palette = colors[colorScheme === 'dark' ? 'dark' : 'light'];
-  const { count } = useInvitationActivity();
+  const { count: total, unread = 0 } = useInvitationActivity();
+  const count = total - unread;
   const tour = useTour();
   const load = useCallback(async (token: string) => {
     const from = new Date();

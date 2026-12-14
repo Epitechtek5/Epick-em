@@ -161,6 +161,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
   auth('user');
   jest.mocked(useMatchContext).mockReturnValue(resource());
+  jest.mocked(useGameResource).mockReturnValue({ ...resource(), data: false });
   process.env.EXPO_PUBLIC_API_URL = 'http://localhost/api';
   globalThis.fetch = jest.fn();
 });
@@ -231,6 +232,7 @@ it('shows the server winner, points and a neutral missing identity to readers', 
     .mocked(useMatchContext)
     .mockReturnValue(resource({ ...context, match: finished }));
   await render(<MatchDetailsScreen />);
+  expect(screen.getByRole('button', { name: 'Follow' })).toBeOnTheScreen();
   expect(screen.getByText('#1  Falcons')).toBeTruthy();
   expect(
     screen.getByText('#2  ' + i18n.t('steps.unknownParticipant')),

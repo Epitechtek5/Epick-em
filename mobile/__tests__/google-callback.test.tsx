@@ -14,6 +14,9 @@ import { consumeGoogle, startGoogle } from '../src/features/auth/google';
 import { apiRequest, authenticatedRequest, ApiError } from '../src/lib/api';
 import { InvitationActivityProvider } from '../src/features/invitations/activity';
 
+jest.mock('../src/features/notifications/inbox', () => ({
+  alertSnapshot: jest.fn(async () => ({ items: [], total: 0 })),
+}));
 jest.mock('../src/features/invitations/api', () => ({
   listInvitations: jest.fn(async () => ({ items: [], total: 0 })),
 }));

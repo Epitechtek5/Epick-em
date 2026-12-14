@@ -5,7 +5,7 @@ import ArrowLeft01Icon from '@hugeicons/core-free-icons/ArrowLeft01Icon';
 import SwordsIcon from '@hugeicons/core-free-icons/SwordsIcon';
 import HelpCircleIcon from '@hugeicons/core-free-icons/HelpCircleIcon';
 import Home01Icon from '@hugeicons/core-free-icons/Home01Icon';
-import Mail01Icon from '@hugeicons/core-free-icons/Mail01Icon';
+import { ActivityBell } from '@/components/ActivityBell';
 import CrosshairIcon from '@hugeicons/core-free-icons/CrosshairIcon';
 import TrophyIcon from '@hugeicons/core-free-icons/TrophyIcon';
 import UserCircleIcon from '@hugeicons/core-free-icons/UserCircleIcon';
@@ -16,7 +16,6 @@ import { Icon } from '@/components/ui/icon';
 import { TabIcon } from '@/components/ui/tab-icon';
 import { TourAnchor } from '@/features/guide/Tour';
 import { Text } from '@/components/ui/text';
-import { useInvitationActivity } from '@/features/invitations/activity';
 import { useTranslation } from '@/i18n';
 import { colors as themeColors } from '@/theme/colors';
 
@@ -59,7 +58,6 @@ function BrandTitle() {
 
 export default function TabsLayout() {
   const { t } = useTranslation();
-  const { count } = useInvitationActivity();
   const { dark } = useTheme();
   const insets = useSafeAreaInsets();
   const palette = dark ? themeColors.dark : themeColors.light;
@@ -101,25 +99,7 @@ export default function TabsLayout() {
                 <Icon icon={HelpCircleIcon} size={17} />
               </Button>
             </TourAnchor>
-            <Button
-              size="icon"
-              className="h-12 w-12"
-              variant="ghost"
-              accessibilityLabel={t('invitations.badgeLabel', { count })}
-              onPress={() => router.push('/(authenticated)/invitations')}
-            >
-              <Icon icon={Mail01Icon} size={18} />
-              {count > 0 && (
-                <View
-                  pointerEvents="none"
-                  className="absolute right-0.5 top-1 min-w-4 items-center rounded-full bg-primary px-1"
-                >
-                  <Text className="text-[10px] font-bold leading-4 text-primary-foreground">
-                    {count > 99 ? '99+' : count}
-                  </Text>
-                </View>
-              )}
-            </Button>
+            <ActivityBell />
           </View>
         ),
       }}

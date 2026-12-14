@@ -16,6 +16,7 @@ import { listTournaments } from '@/features/tournaments/api';
 import { useInvitationActivity } from '@/features/invitations/activity';
 import { competitionTarget } from '@/features/invitations/navigation';
 import AgendaScreen, { localDay } from '@/screens/agenda/AgendaScreen';
+import { MatchLink } from '@/components/tournaments/TournamentLinks';
 import HomeScreen from '@/screens/agenda/HomeScreen';
 import i18n from '@/i18n';
 import { configureSessionRequest } from '@/lib/api';
@@ -90,6 +91,13 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
   jest.mocked(useAuth).mockReturnValue(session);
   jest.mocked(useInvitationActivity).mockReturnValue({
+    alerts: [],
+    invitations: [],
+    unread: 0,
+    failed: false,
+    loaded: true,
+    banner: null,
+    read: jest.fn(),
     count: 2,
     responses: 0,
     notice: null,
@@ -626,3 +634,25 @@ it('exposes an independent match route, tournament route and four server-side st
   expect(listGames).not.toHaveBeenCalled();
   expect(listTournaments).not.toHaveBeenCalled();
 });
+
+it.each(['ongoing', 'scheduled'] as const)(
+  'opens the %s match shortcut for this tournament, prioritizing live games',
+  async (status) => {
+    jest
+      .mocked(listAgenda)
+      .mockImplementation(async (_token, query) =>
+        query?.status === status
+          ? { items: [{ ...match, status }], next_cursor: null }
+          : empty,
+      );
+    await render(<MatchLink tournamentId={tournament.id} />);
+    await fireEvent.press(await screen.findByText('Falcons – Lynx'));
+    expect(router.push).toHaveBeenLastCalledWith(route);
+    const query = { tournament_id: tournament.id, limit: 1 };
+    expect(listAgenda).toHaveBeenCalledWith('token', {
+      ...query,
+      status: 'ongoing',
+    });
+    expect(listAgenda).toHaveBeenLastCalledWith('token', { ...query, status });
+  },
+);

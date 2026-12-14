@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { MatchFollowButton } from '@/components/matches/MatchFollowButton';
 import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/features/auth/session';
@@ -136,7 +137,9 @@ beforeEach(async () => {
         },
       ];
     if (path === '/predictions?include_context=true')
-      return [{ match_id: 'match', context: { match_number: 7 } }];
+      return [
+        { match_id: 'match', context: { match_number: 7, step_id: groupId } },
+      ];
     if (path === '/tournaments/' + tournamentId + '/pickem')
       return [{ id: 'question', kind: 'tournament_winner', params: {} }];
     throw new Error('Unexpected request ' + path);
@@ -360,4 +363,95 @@ it('finds an off-page rank and reads full history using its server cursor', asyn
   request.mockResolvedValueOnce(Array(100).fill(cup)).mockResolvedValueOnce([]);
   expect(await tournamentOptions('session')).toHaveLength(100);
   expect(() => api.group('../outside')).toThrow();
+});
+
+it('follows and unfollows only the selected match and waits for acknowledgement', async () => {
+  const followPath =
+    '/tournaments/' + tournamentId + '/matches/' + other + '/follow';
+  request.mockResolvedValueOnce([
+    { tournament_id: tournamentId, match_id: null },
+    { tournament_id: tournamentId, match_id: groupId },
+  ]);
+  await render(
+    <MatchFollowButton tournamentId={tournamentId} matchId={other} />,
+  );
+  const button = await screen.findByRole('button', { name: 'Follow' });
+  expect(request).toHaveBeenCalledWith(
+    '/me/follows',
+    expect.objectContaining({
+      method: 'GET',
+      headers: expect.objectContaining({ Authorization: 'Bearer session' }),
+    }),
+  );
+  request.mockResolvedValueOnce(undefined);
+  await fireEvent.press(button);
+  expect(request).toHaveBeenLastCalledWith(
+    followPath,
+    expect.objectContaining({ method: 'PUT' }),
+  );
+  request.mockRejectedValueOnce(new ApiError(403, 'Denied'));
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Following' }),
+  );
+  expect(await screen.findByRole('alert')).toBeOnTheScreen();
+  request.mockResolvedValueOnce(undefined);
+  await fireEvent.press(screen.getByRole('button', { name: 'Following' }));
+  expect(request).toHaveBeenLastCalledWith(
+    followPath,
+    expect.objectContaining({ method: 'DELETE' }),
+  );
+  expect(await screen.findByText('Follow')).toBeOnTheScreen();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('restores a match follow and allows retry when the initial read fails', async () => {
+  request
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([{ tournament_id: tournamentId, match_id: other }]);
+  await render(
+    <MatchFollowButton tournamentId={tournamentId} matchId={other} />,
+  );
+  await fireEvent.press(await screen.findByText(i18n.t('common.retry')));
+  expect(await screen.findByText('Following')).toBeOnTheScreen();
+});
+
+it('pins the exact ledger event and opens its question or tournament rank', async () => {
+  mockParams = { tournamentId, ledgerId: '2' };
+  await render(<ScoreHistoryScreen />);
+  const entry = await screen.findByRole('button', { selected: true });
+  expect(entry).toHaveTextContent(/\+4 pts$/);
+  expect(screen.getAllByText('+4 pts')).toHaveLength(1);
+  expect(screen.getByText('-10 pts')).toBeOnTheScreen();
+  await fireEvent.press(entry);
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(authenticated)/tournaments/[tournamentId]/pickem',
+    params: { tournamentId, questionId: 'question' },
+  });
+  await fireEvent.press(screen.getByText('My rank'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(authenticated)/tournaments/[tournamentId]/leaderboard',
+    params: { tournamentId },
+  });
+});
+
+it('does not silently select an unrelated ledger event', async () => {
+  mockParams = { tournamentId, ledgerId: '42' };
+  await render(<ScoreHistoryScreen />);
+  expect(
+    await screen.findByText('This points change is no longer available.'),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { selected: true })).toBeNull();
+});
+
+it('returns from the most recent points change to its match', async () => {
+  mockParams = { tournamentId, matchId: 'match' };
+  await render(<ScoreHistoryScreen />);
+  const entry = await screen.findByRole('button', { selected: true });
+  expect(entry).toHaveTextContent(/-10 pts$/);
+  await fireEvent.press(entry);
+  expect(router.push).toHaveBeenCalledWith({
+    pathname:
+      '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]',
+    params: { tournamentId, stepId: groupId, matchId: 'match' },
+  });
 });

@@ -4,6 +4,7 @@ import { SpectatorLinks } from '@/components/matches/SpectatorLinks';
 import { Icon } from '@/components/ui/icon';
 import { SegmentBar } from '@/components/ui/navigation';
 import { TourAnchor } from '@/features/guide/Tour';
+import { MatchFollowButton } from '@/components/matches/MatchFollowButton';
 import { MatchActivityPanel } from '@/components/matches/MatchActivityPanel';
 import { MatchGames } from '@/components/matches/MatchGames';
 import { MatchPredictionPanel } from '@/components/matches/MatchPredictionPanel';
@@ -190,7 +191,18 @@ export default function MatchDetailsScreen() {
 
       {!showPredictionHero ? navigation : null}
       {!showPredictionHero ? (
-        <MatchScoreboard match={match} data={data} live={!!state.live} />
+        <MatchScoreboard
+          match={match}
+          data={data}
+          live={!!state.live}
+          follow={
+            <MatchFollowButton
+              key={id}
+              tournamentId={tournamentId}
+              matchId={id}
+            />
+          }
+        />
       ) : null}
       {section === 'score' && !showPredictionHero && links}
       {section === 'games' && !source && (

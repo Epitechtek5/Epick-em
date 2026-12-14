@@ -232,3 +232,14 @@ For a cold start with saved credentials, delay the API response beyond eight sec
 For a connected match prediction, clear the trace, save once and wait for its WebSocket notification. The expected trace is one PUT and one pair of GETs (personal prediction and aggregate), including when the notification arrives before the PUT response. A disconnected subscription reads immediately; a missing notification triggers reconciliation after 1.5 seconds. Later events, including another spectator's write, still refresh the panel.
 
 The Jest suites `query-cache`, `session-client`, `match-context`, `predictions-screens` and `tournament-catalog-and-scoring` verify request counts, concurrency, refresh, authorization changes, scoped live updates, and catalog attribution.
+
+## Spectator activity and tournament discovery (#254)
+
+Use two signed-in test accounts in turn, a visible solo tournament with a scheduled duel and a team tournament accepting registrations. Enable at least one channel for each spectator category on the server. Deny notification permission on the device for the first pass.
+
+1. Open Tournaments, search by title and game, filter by status and switch between all and personal registrations. Check the featured tournament, the compact cards and read-only source attribution.
+2. Open a tournament, expand dates, rules and stages, then check the bracket, Pick’em, rank and group shortcuts. Open Participants, search and expand a player. On the team tournament, compare the registered count with capacity, filter pending and waitlisted teams and expand the roster. Register an eligible owned team, then cancel withdrawal at the confirmation prompt.
+3. Follow a scheduled match, reopen it to check persistence, unfollow and follow again. Leave it unanswered. Inside the server reminder window, wait for the worker and foreground reconciliation. Open Activity from the bell. The reminder appears once, including without push permission. Tap Predict to open that match and decrement the unread count once.
+4. Have the organizer finish a followed match and resolve a correct prediction. Open the result and the points alert separately. Confirm the exact match, highlighted history entry and points change, including negative corrections. Check a Pick’em reminder and a cancelled question with its reason.
+5. Keep a pending invitation while marking alerts read. The invitation must remain counted. Resume after a remote read, retry offline, sign out and change accounts. Verify the badge and content belong to the active account only.
+6. On a signed physical build with delivery configured (#212), repeat taps in the foreground, after backgrounding and after terminating the app. Expect one navigation after session restoration. Confirm launcher badge support on the device. Expo Go does not validate remote delivery.

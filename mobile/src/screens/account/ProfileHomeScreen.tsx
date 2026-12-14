@@ -18,7 +18,8 @@ import { useInvitationActivity } from '@/features/invitations/activity';
 
 export default function ProfileHomeScreen() {
   const { user } = useAuth();
-  const { count } = useInvitationActivity();
+  const { count: total, unread = 0 } = useInvitationActivity();
+  const count = total - unread;
   const copy = useGuideCopy();
   const { t } = useTranslation();
   const rows: [string, Href, IconSvgElement][] = [

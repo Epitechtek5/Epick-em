@@ -16,7 +16,9 @@ export function MatchScoreboard({
   match,
   data,
   live,
+  follow,
 }: {
+  follow?: React.ReactNode;
   match: Match;
   live?: boolean;
   data: MatchContext;
@@ -44,7 +46,7 @@ export function MatchScoreboard({
     <View className="overflow-hidden rounded-2xl border border-border bg-card">
       {data.step.match_type === 'duel' && match.participants.length === 2 ? (
         <>
-          <LiveDuel match={match} data={data} live={!!live} />
+          <LiveDuel match={match} data={data} live={!!live} follow={follow} />
           <Text className="px-3 pt-2 text-xs text-muted-foreground">
             {[
               ...metadata.filter(
@@ -68,6 +70,7 @@ export function MatchScoreboard({
                 {t('predictions.live')}
               </Text>
             )}
+            {follow}
             <StatusBadge
               status={match.status}
               label={t('matches.status.' + match.status)}
