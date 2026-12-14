@@ -140,6 +140,15 @@ Android runtime verification on 2026-11-24 used the real generic JSON-file conne
 
 Validation passed: 459 mobile tests in 60 suites, lint, TypeScript, formatting, Expo compatibility/configuration, strict dependency audits (zero vulnerabilities), Android/iOS JavaScript exports, and the Android Release APK build. The external API suite passed eleven tests plus its separately enabled PostgreSQL/Redis integration test, now exercising background acceptance and eventual projection. The updated APK preserved the signed-in Google account and opened the existing live start.gg tournament and its phases. A fresh interactive Google login remains a manual verification step.
 
+## Live spectator journey (#250)
+
+Use a signed-in spectator, a second member of the same private group, an organizer, a tournament with a live elimination stage and an open Pick’em question, and a separate imported tournament with scores.
+
+1. Open Tournaments → tournament → Bracket. Select a scheduled match and save a prediction. Open Pick’em, save an answer, and go back. Verify the same match and saved selection are present.
+2. Open My rank and Group. Verify both use the same tournament, including group picks. Return to the bracket and leave it open while the organizer reports a result. Check the winner and the next round without reloading. Correct the result and verify the adjusted points in Group.
+3. With the app backgrounded, change the result and resume. Repeat with connectivity interrupted and restored. Verify the latest result and selected stage, without a manual refresh.
+4. Open an imported competition and change its provider results. Trigger a sync and verify updated matches and standings. With a screen reader focused on a match, check that a score update is announced without moving focus.
+
 ## Spectator rankings and rewards (#242)
 
 1. Prepare two spectators with resolved picks, a private group, a third non-member and a season containing the tournament. Invite the spectators through the existing invitation service.

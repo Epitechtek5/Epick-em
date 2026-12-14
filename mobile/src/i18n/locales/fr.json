@@ -708,6 +708,7 @@
     "noGames": "Aucun jeu disponible."
   },
   "matches": {
+    "liveUpdated": "Résultats du tournoi mis à jour.",
     "title": "Voir les matchs",
     "detail": "Détails du match",
     "create": "Programmer un match",
@@ -1515,6 +1516,11 @@
     }
   },
   "spectators": {
+    "synced": "À jour",
+    "myRank": "Mon rang",
+    "offline": "Hors ligne",
+    "connecting": "Connexion…",
+    "predict": "Pronostiquer",
     "title": "Classements",
     "global": "Général",
     "season": "Saison",

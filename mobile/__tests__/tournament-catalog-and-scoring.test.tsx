@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
+import * as live from '@/features/predictions/live';
 import { ApiError } from '@/lib/api';
 import { getGame, listGames } from '../src/features/games/api';
 import { listGameStats } from '../src/features/stats/api';
@@ -160,6 +161,39 @@ it('creates, edits and removes a scoring rule and keeps validation failures visi
     confirm!.onPress!();
   });
   expect(api.deleteScoringRule).toHaveBeenCalledWith('token', id, 'rule');
+});
+
+it('retains standings through an outage, retries current points and clears them after a revoked permission', async () => {
+  const updates = jest.spyOn(live, 'useLiveUpdates').mockReturnValue(true);
+  const rank = {
+    rank: 1,
+    participant_id: 'p1',
+    display_name: 'Alice',
+    user_id: null,
+    tournament_team_id: null,
+    points: 10,
+  };
+  jest
+    .mocked(api.getPlayerRanking)
+    .mockResolvedValueOnce([rank])
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([{ ...rank, points: 12 }])
+    .mockRejectedValueOnce(new ApiError(403, 'forbidden'));
+  jest.mocked(api.getTeamRanking).mockResolvedValue([]);
+  await render(<TournamentRankingScreen />);
+  expect(await screen.findByText('10 points')).toBeOnTheScreen();
+  expect(updates.mock.lastCall?.[0]).toBe('tournament:' + id);
+  const update = async () =>
+    act(async () => {
+      await updates.mock.lastCall![2]();
+    });
+  await update();
+  expect(screen.getByText('10 points')).toBeOnTheScreen();
+  await press(i18n.t('common.retry'));
+  expect(await screen.findByText('12 points')).toBeOnTheScreen();
+  await update();
+  expect(screen.queryByText('12 points')).toBeNull();
+  expect(screen.getByText(i18n.t('errors.forbidden'))).toBeOnTheScreen();
 });
 
 it('keeps individual ranks when a user lookup fails and displays the aggregate team ranking', async () => {

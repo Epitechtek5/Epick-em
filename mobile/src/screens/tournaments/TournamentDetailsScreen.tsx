@@ -4,10 +4,8 @@ import ExternalCompetitionScreen from './ExternalCompetitionScreen';
 import { TournamentBracketPreview } from '@/components/predictions/TournamentBracketPreview';
 import { TournamentBracket } from '@/components/tournaments/TournamentBracket';
 import { SegmentBar, MenuRow } from '@/components/ui/navigation';
-import HierarchySquare01Icon from '@hugeicons/core-free-icons/HierarchySquare01Icon';
+import { SpectatorLinks } from '@/components/matches/SpectatorLinks';
 import Layers01Icon from '@hugeicons/core-free-icons/Layers01Icon';
-import RankingIcon from '@hugeicons/core-free-icons/RankingIcon';
-import Target02Icon from '@hugeicons/core-free-icons/Target02Icon';
 import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
@@ -286,8 +284,6 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
     participants: '/(authenticated)/tournaments/[tournamentId]/participants',
     scoring: '/(authenticated)/tournaments/[tournamentId]/scoring',
     steps: '/(authenticated)/tournaments/[tournamentId]/steps',
-    pickem: '/(authenticated)/tournaments/[tournamentId]/pickem',
-    leaderboard: '/(authenticated)/tournaments/[tournamentId]/leaderboard',
     teams: '/(authenticated)/tournaments/[tournamentId]/teams',
     edit: '/(authenticated)/tournaments/[tournamentId]/edit',
     management: '/(authenticated)/tournaments/[tournamentId]/management',
@@ -374,11 +370,7 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
         participants={data.participants}
       />
 
-      <MenuRow
-        icon={HierarchySquare01Icon}
-        label={t('navigation.openTree')}
-        onPress={openTree}
-      />
+      <SpectatorLinks tournamentId={tournamentId} openTree={openTree} />
 
       <InfoCard
         icon={Calendar03Icon}
@@ -559,18 +551,6 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
           tint="sky"
           label={t('steps.title')}
           onPress={() => open('steps')}
-        />
-        <MenuRow
-          icon={Target02Icon}
-          tint="green"
-          label={t('predictions.pickem')}
-          onPress={() => open('pickem')}
-        />
-        <MenuRow
-          icon={RankingIcon}
-          tint="amber"
-          label={t('predictions.leaderboard')}
-          onPress={() => open('leaderboard')}
         />
       </View>
 

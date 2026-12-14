@@ -708,6 +708,7 @@
     "noGames": "No games available."
   },
   "matches": {
+    "liveUpdated": "Tournament results updated.",
     "title": "View matches",
     "detail": "Match details",
     "create": "Schedule a match",
@@ -1515,6 +1516,11 @@
     }
   },
   "spectators": {
+    "synced": "Up to date",
+    "myRank": "My rank",
+    "offline": "Offline",
+    "connecting": "Connecting…",
+    "predict": "Predict",
     "title": "Rankings",
     "global": "Global",
     "season": "Season",

@@ -708,6 +708,7 @@
     "noGames": "No hay juegos disponibles."
   },
   "matches": {
+    "liveUpdated": "Resultados del torneo actualizados.",
     "title": "Ver partidos",
     "detail": "Detalles del partido",
     "create": "Programar un partido",
@@ -1515,6 +1516,11 @@
     }
   },
   "spectators": {
+    "synced": "Al día",
+    "myRank": "Mi puesto",
+    "offline": "Sin conexión",
+    "connecting": "Conectando…",
+    "predict": "Pronosticar",
     "title": "Clasificaciones",
     "global": "Global",
     "season": "Temporada",

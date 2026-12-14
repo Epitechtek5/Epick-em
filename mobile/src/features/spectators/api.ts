@@ -75,7 +75,13 @@ export function spectatorsApi(token: string) {
         after = cursor;
       }
     },
-    async rankings(scope: Scope, id: string, page: number, userId: string) {
+    async rankings(
+      scope: Scope,
+      id: string,
+      page: number,
+      userId: string,
+      tournamentId?: string,
+    ) {
       function read(limit: number, offset: number) {
         if (scope === 'global' || scope === 'tournament')
           return predictionsApi(token).leaderboard(
@@ -92,7 +98,10 @@ export function spectatorsApi(token: string) {
             '/leaderboard?limit=' +
             limit +
             '&offset=' +
-            offset,
+            offset +
+            (scope === 'group' && tournamentId
+              ? '&tournament_id=' + teamId(tournamentId)
+              : ''),
         );
       }
       const rows = await read(PAGE_SIZE + 1, page * PAGE_SIZE);

@@ -255,7 +255,7 @@ it('links the owner to tournament sections and requires confirmation for lifecyc
     ['teams.tournamentTeams', 'teams'],
     ['tournaments.management.title', 'management'],
     ['predictions.pickem', 'pickem'],
-    ['predictions.leaderboard', 'leaderboard'],
+    ['spectators.myRank', 'leaderboard'],
   ]) {
     await press(i18n.t(label));
     expect(router.push).toHaveBeenLastCalledWith({

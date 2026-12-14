@@ -103,6 +103,23 @@ it.each([
   },
 );
 
+it('retains the open stage when a live result moves the competition on', async () => {
+  jest.mocked(useGameResource).mockReturnValue(resource([stage, active]));
+  const view = await render(<TournamentBracket tournamentId={tournament.id} />);
+  expect(screen.getByText('bracket stage-b')).toBeOnTheScreen();
+  jest.mocked(useGameResource).mockReturnValue(
+    resource([
+      { ...stage, status: 'ongoing' },
+      { ...active, status: 'finished' },
+    ]),
+  );
+  await view.rerender(<TournamentBracket tournamentId={tournament.id} />);
+  expect(screen.getByText('bracket stage-b')).toBeOnTheScreen();
+  jest.mocked(useGameResource).mockReturnValue(resource([stage]));
+  await view.rerender(<TournamentBracket tournamentId={tournament.id} />);
+  expect(screen.getByText('bracket stage-a')).toBeOnTheScreen();
+});
+
 it('offers a retry when bracket data cannot be loaded', async () => {
   const state = resource(null, 'errors.network');
   jest.mocked(useGameResource).mockReturnValue(state);
@@ -131,6 +148,8 @@ it('opens the bracket from a shared tournament link and switches back to the ove
   await fireEvent.press(screen.getByText('Overview'));
   expect(screen.getByText('Rocket League')).toBeOnTheScreen();
   jest.mocked(useGameResource).mockReturnValue(resource([stage]));
-  await fireEvent.press(screen.getByText('View bracket'));
+  await fireEvent.press(
+    screen.getByRole('button', { name: i18n.t('navigation.tree') }),
+  );
   expect(await screen.findByText('bracket stage-a')).toBeOnTheScreen();
 });

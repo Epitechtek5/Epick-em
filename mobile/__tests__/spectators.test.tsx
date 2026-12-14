@@ -18,6 +18,7 @@ import i18n from '@/i18n';
 
 let mockParams: Record<string, string> = {};
 let mockRefresh: () => unknown;
+let mockTopic: unknown;
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useLocalSearchParams: () => mockParams,
@@ -31,6 +32,7 @@ jest.mock('@/features/predictions/live', () => ({
     _events: unknown,
     refresh: () => unknown,
   ) => {
+    mockTopic = _topic;
     mockRefresh = refresh;
     return true;
   },
@@ -84,6 +86,13 @@ beforeEach(async () => {
         { id: other, name: 'Autumn' },
         { id: tournamentId, name: 'Winter' },
       ];
+    if (path === '/tournaments/' + tournamentId) return cup;
+    if (path === '/agenda?tournament_id=' + tournamentId)
+      return {
+        items: [
+          { id: 'm', participants: [{ name: 'Falcons' }, { name: 'Wolves' }] },
+        ],
+      };
     if (path.startsWith('/tournaments?'))
       return [cup, { id: other, name: 'Summer Cup' }];
     if (path.includes('/leaderboard?'))
@@ -182,6 +191,68 @@ it('selects tournament, season and private ranks and reconciles corrections and 
   expect(screen.queryByText('Challengers')).toBeNull();
   expect(screen.queryByText('Camille (you)')).toBeNull();
 });
+it('keeps live private standings, points and friend picks in the opened tournament', async () => {
+  mockParams = { scope: 'group', tournamentId };
+  await render(<LeaderboardScreen />);
+  await screen.findByText('Challengers · Arena Cup');
+  const path =
+    '/groups/' +
+    groupId +
+    '/leaderboard?limit=21&offset=0&tournament_id=' +
+    tournamentId;
+  expect(request).toHaveBeenCalledWith(
+    path,
+    expect.objectContaining({ cache: 'no-store' }),
+  );
+  expect(mockTopic).toBe('tournament:' + tournamentId);
+  corrected = true;
+  await act(async () => {
+    await mockRefresh();
+  });
+  expect(screen.getByLabelText('#2, Camille, 20 pts')).toBeOnTheScreen();
+  const adjustment = screen.getByText('My points · -20 pts');
+  expect(adjustment).toHaveProp('accessibilityLiveRegion', 'polite');
+  await fireEvent.press(adjustment);
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(authenticated)/score-history',
+    params: { tournamentId },
+  });
+  await fireEvent.press(screen.getByText('Rewards'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(authenticated)/awards',
+    params: { tournamentId },
+  });
+  await fireEvent.press(screen.getByText('Tournament'));
+  await screen.findByText('Arena Cup');
+  await fireEvent.press(screen.getByText('Group'));
+  await screen.findByText('Challengers · Arena Cup');
+  await fireEvent.press(screen.getByText('Group predictions'));
+  await screen.findByText('Falcons – Wolves');
+  expect(request).not.toHaveBeenCalledWith(
+    expect.stringMatching(/^\/tournaments\?/),
+    expect.anything(),
+  );
+});
+
+it('applies the tournament filter while looking up an off-page group rank', async () => {
+  request
+    .mockResolvedValueOnce(Array(21).fill({ ...row, user_id: other }))
+    .mockResolvedValueOnce([{ ...row, rank: 22 }]);
+  const api = spectatorsApi('session');
+  const board = await api.rankings('group', groupId, 0, me, tournamentId);
+  expect(board.mine?.rank).toEqual(22);
+  expect(request).toHaveBeenLastCalledWith(
+    '/groups/' +
+      groupId +
+      '/leaderboard?limit=100&offset=21&tournament_id=' +
+      tournamentId,
+    expect.objectContaining({ cache: 'no-store' }),
+  );
+  await expect(
+    api.rankings('group', groupId, 0, me, '../other'),
+  ).rejects.toThrow('Invalid UUID');
+});
+
 it('keeps a foreign group inaccessible even when another membership exists', async () => {
   mockParams = { scope: 'group', groupId: other };
   await render(<LeaderboardScreen />);
