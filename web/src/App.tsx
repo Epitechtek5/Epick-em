@@ -19,6 +19,8 @@ import GameEditorPage from '@/pages/GameEditorPage'
 import GameTransferPage from '@/pages/GameTransferPage'
 import GamesPage from '@/pages/GamesPage'
 import GoogleCallbackPage from '@/pages/GoogleCallbackPage'
+import GroupDetailsPage from '@/pages/GroupDetailsPage'
+import GroupsPage from '@/pages/GroupsPage'
 import HomePage from '@/pages/HomePage'
 import LeaderboardPage from '@/pages/LeaderboardPage'
 import LoginPage from '@/pages/LoginPage'
@@ -34,6 +36,7 @@ import PublicTournamentPage from '@/pages/PublicTournamentPage'
 import PublicTournamentsPage from '@/pages/PublicTournamentsPage'
 import RegisterPage from '@/pages/RegisterPage'
 import ResetPasswordPage from '@/pages/ResetPasswordPage'
+import RewardsPage from '@/pages/RewardsPage'
 import SecondFactorPage from '@/pages/SecondFactorPage'
 import StatEditorPage from '@/pages/StatEditorPage'
 import StatTransferPage from '@/pages/StatTransferPage'
@@ -88,6 +91,10 @@ export default function App() {
           {/* Pronostics, Pick'em et classements des spectateurs : tout compte connecté. */}
           <Route path="/predictions" element={<MyPredictionsPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+          {/* Groupes privés (membres seulement), récompenses et historique des points. */}
+          <Route path="/groups" element={<GroupsPage />} />
+          <Route path="/groups/:id" element={<GroupDetailsPage />} />
+          <Route path="/rewards" element={<RewardsPage />} />
           <Route path="/tournaments/:tournamentId/pickem" element={<PickemPage />} />
           <Route path="/tournaments/:tournamentId/leaderboard" element={<TournamentLeaderboardPage />} />
           <Route path="/games" element={<GamesPage />} />

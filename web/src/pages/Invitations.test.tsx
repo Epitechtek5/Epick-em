@@ -147,6 +147,15 @@ describe('Boîte des invitations', () => {
     expect(within(list).getByText('En attente')).toBeInTheDocument()
   })
 
+  it('une invitation à un groupe privé ne révèle pas son nom avant d’être acceptée', async () => {
+    signInAs('user')
+    server({ incoming: [invitation({ type: 'group', resource_id: '7a7a7a7a-7a7a-47a7-8a7a-7a7a7a7a7a7a', role: null })] })
+    renderApp('/invitations')
+    const list = await screen.findByRole('list', { name: 'Invitations reçues' })
+    expect(await within(list).findByRole('heading', { level: 3, name: 'Groupe privé' })).toBeInTheDocument()
+    expect(within(list).queryByRole('link', { name: 'Groupe privé' })).not.toBeInTheDocument()
+  })
+
   it('l’invité accepte une invitation en attente et la liste est relue', async () => {
     signInAs('user')
     const user = userEvent.setup()

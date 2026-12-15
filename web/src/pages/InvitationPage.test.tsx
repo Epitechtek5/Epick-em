@@ -47,3 +47,16 @@ it('does not offer acceptance for an unavailable link', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Cette invitation est indisponible')
   expect(screen.queryByRole('button', { name: 'Accepter l’invitation' })).not.toBeInTheDocument()
 })
+
+it('accepts a private group link and opens the group', async () => {
+  signInAs()
+  mockFetch(
+    jsonResponse(200, { ...preview, type: 'group', resource_name: 'Les potes' }),
+    jsonResponse(200, { type: 'group', resource_id: id }),
+  )
+  renderApp(`/invite/${secret}`)
+  expect(await screen.findByText(/en acceptant, ils rejoignent le groupe/)).toBeInTheDocument()
+  expect(screen.getByText('Groupe privé')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Accepter l’invitation' }))
+  expect(await screen.findByRole('link', { name: 'Ouvrir le groupe' })).toHaveAttribute('href', `/groups/${id}`)
+})
