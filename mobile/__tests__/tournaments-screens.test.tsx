@@ -69,7 +69,10 @@ it('shows a paginated catalog and navigates to the selected tournament', async (
   expect(screen.getByText('Counter-Strike')).toBeTruthy();
   expect(screen.getByText('Draft')).toBeTruthy();
   expect(screen.getByText('Solo')).toBeTruthy();
-  expect(screen.queryByText('Create tournament')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Create tournament'));
+  expect(router.push).toHaveBeenCalledWith(
+    '/(authenticated)/tournaments/create',
+  );
   fireEvent.press(screen.getByLabelText('Open Open'));
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/(authenticated)/tournaments/[tournamentId]',
@@ -93,7 +96,23 @@ it('hides lifecycle and delete controls from regular users', async () => {
     setData: jest.fn(),
   });
   await render(<TournamentDetailsScreen />);
-  fireEvent.press(screen.getByText('Tournament stages'));
+  expect(screen.queryByText('Tournament stages')).toBeNull();
+  expect(
+    screen.queryByText(i18n.t('tournaments.detailsSections.administration')),
+  ).toBeNull();
+  jest.mocked(useGameResource).mockReturnValueOnce({
+    data: [],
+    loading: false,
+    refreshing: false,
+    error: '',
+    reload: jest.fn(),
+    setData: jest.fn(),
+  });
+  await fireEvent.press(
+    screen.getByText(i18n.t('navigation.tournamentStages')),
+  );
+  expect(screen.getByText(i18n.t('steps.empty'))).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Tournament stages'));
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/(authenticated)/tournaments/[tournamentId]/steps',
     params: { tournamentId: id },
@@ -149,6 +168,12 @@ it('shows a registered team member their enrollment without owner actions', asyn
     setData: jest.fn(),
   });
   await render(<TournamentDetailsScreen />);
+  expect(screen.getByText('1 / 32 · Team')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Participants'));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/(authenticated)/tournaments/[tournamentId]/participants',
+    params: { tournamentId: id },
+  });
   expect(screen.getByText('View my registration')).toBeTruthy();
   fireEvent.press(screen.getByText('View my registration'));
   expect(router.push).toHaveBeenCalledWith({
@@ -337,6 +362,19 @@ it('displays the owner name instead of their identifier', async () => {
     setData: jest.fn(),
   });
   await render(<TournamentDetailsScreen />);
+  const dates = screen.getByRole('button', {
+    name: i18n.t('navigation.tournamentDates'),
+    expanded: false,
+  });
+  expect(screen.queryByText(i18n.t('tournaments.fields.startDate'))).toBeNull();
+  await fireEvent.press(dates);
+  expect(
+    screen.getByText(i18n.t('tournaments.fields.startDate')),
+  ).toBeOnTheScreen();
+  await fireEvent.press(dates);
+  expect(screen.queryByText(i18n.t('tournaments.fields.endDate'))).toBeNull();
+  expect(screen.queryByText('Tournament owner')).toBeNull();
+  await fireEvent.press(screen.getByText(i18n.t('navigation.tournamentRules')));
   expect(screen.getByText('Tournament owner')).toBeTruthy();
   expect(screen.queryByText('owner-identifier')).toBeNull();
 });

@@ -1130,6 +1130,7 @@ mod tests {
     fn tournament(max_participants: i32) -> Tournament {
         use crate::store::{ParticipantType, TeamScoringMode};
         Tournament {
+            picture_url: None,
             id: Uuid::nil(),
             game_id: Uuid::nil(),
             name: "T".into(),

@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import GameController01Icon from '@hugeicons/core-free-icons/GameController01Icon';
 import ArrowDown01Icon from '@hugeicons/core-free-icons/ArrowDown01Icon';
 import { Button } from '@/components/ui/button';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
@@ -28,11 +29,13 @@ export function GameFilterSelect({
   onSelect,
   includeAllGames = true,
   label,
+  inline = false,
 }: {
   selectedGame: Game | null;
   onSelect: (game: Game | null) => void;
   includeAllGames?: boolean;
   label?: string;
+  inline?: boolean;
 }) {
   const { t } = useTranslation();
   const { token } = useAuth();
@@ -110,12 +113,16 @@ export function GameFilterSelect({
   return (
     <>
       <View className="gap-2">
-        <Text className="text-sm font-medium">
-          {label ?? t('teams.filterByGame')}
-        </Text>
+        {!inline ? (
+          <Text className="text-sm font-medium">
+            {label ?? t('teams.filterByGame')}
+          </Text>
+        ) : null}
         <Button
-          className="w-full justify-between"
-          variant="outline"
+          className={
+            inline ? 'w-full justify-between px-0' : 'w-full justify-between'
+          }
+          variant={inline ? 'ghost' : 'outline'}
           accessibilityLabel={t(
             includeAllGames ? 'teams.filterSelection' : 'teams.gameSelection',
             {
@@ -127,7 +134,20 @@ export function GameFilterSelect({
           accessibilityState={{ expanded: open }}
           onPress={showOptions}
         >
-          <Text className="min-w-0 flex-1 text-left" numberOfLines={1}>
+          {inline ? (
+            <>
+              <Icon icon={GameController01Icon} tone="primary" />
+              <Text className="font-semibold">{label}</Text>
+            </>
+          ) : null}
+          <Text
+            className={
+              inline
+                ? 'min-w-0 flex-1 text-right text-sm text-muted-foreground'
+                : 'min-w-0 flex-1 text-left'
+            }
+            numberOfLines={1}
+          >
             {selectedGame?.name ??
               t(includeAllGames ? 'teams.allGames' : 'teams.selectGame')}
           </Text>

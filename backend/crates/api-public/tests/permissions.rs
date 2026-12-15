@@ -123,15 +123,6 @@ async fn every_admin_route_refuses_an_ordinary_account() {
         ("POST", "/stats/import".into(), None),
         ("GET", "/teams/export".into(), None),
         ("POST", "/teams/import".into(), None),
-        (
-            "POST",
-            "/tournaments".into(),
-            Some(json!({
-                "game_id": a, "name": "Open", "start_date": "2026-11-14T18:00:00Z",
-                "end_date": "2026-11-15T18:00:00Z", "participant_type": "solo",
-                "max_participants": 4,
-            })),
-        ),
         ("PATCH", format!("/tournaments/{t}"), Some(json!({}))),
         (
             "POST",

@@ -6,13 +6,24 @@ Référence des routes de `api-public` (décisions : [ADR-009](adr/009-authentif
 
 Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécification sur `/openapi.json`, sans authentification. Pour ajouter un endpoint : annoter le handler avec `#[utoipa::path]`, puis l'enregistrer avec `routes!(handler)` dans le `routes()` de son module (détails en tête de `openapi.rs`). Les types TS du web et du mobile en sont générés, voir [`openapi/README.md`](../openapi/README.md).
 
+## Images
+
+Les profils, équipes, équipes de tournoi et tournois exposent une référence locale dans `picture_url` lorsqu'une image est disponible. Les jeux exposent la liste ordonnée de ces références dans `images`. Les fichiers sont stockés dans PostgreSQL en `bytea`. Le préfixe `data:` et la représentation base64 servent uniquement au transport JSON. Les anciennes URL peuvent encore apparaître sur les enregistrements existants. L’API ne télécharge aucun fichier distant.
+
+- `GET /pictures/defaults` renvoie les huit images proposées à l’inscription et dans les formulaires, sous forme de tableau de `{ id, data_url }`, sans authentification.
+- `PUT /pictures/{kind}/{id}` reçoit soit `{"preset":"1"}`, soit `{"data_url":"data:image/png;base64,…"}`. Les formats statiques PNG, JPEG et WebP sont acceptés jusqu’à 2 Mio et 4096 pixels par côté. Le serveur vérifie le contenu et le format déclaré. À l’inscription, le champ facultatif `picture` accepte le même objet dans la transaction de création du compte.
+- `GET /pictures/{kind}/{id}` renvoie `200` et `{ data_url }`, ou `204` en l’absence de fichier. `DELETE` retire l’image. Les écritures réussies renvoient `204`.
+- Les opérations demandent un JWT et respectent la visibilité du tournoi. L’écriture est réservée au compte concerné ou à un administrateur pour `users`, au propriétaire pour `teams` et `tournament-teams`, aux gestionnaires pour `tournaments` et aux administrateurs pour `games`. Les tournois externes sont en lecture seule. La route anonyme `GET /public/pictures/tournaments/{id}` vérifie la même visibilité que le détail public.
+- Pour `games`, le paramètre `?slot=0` à `?slot=9` sélectionne une position fixe. La position par défaut est 0. La première écriture remplace toute galerie historique d’URL. Supprimer une position ne renumérote pas les autres.
+- Les exports JSON et CSV de métadonnées conservent leurs colonnes de compatibilité vides. Ils ne transportent ni les fichiers ni leurs références locales. Les champs d’image doivent rester vides à l’import.
+
 ## Routes
 
 | Route | Authentification | Corps | Réponse |
 |---|---|---|---|
 | `GET /health` | aucune | — | `200` `ok` |
 | `GET /hello` | aucune | — | `200` `Hello, world!` |
-| `POST /register` | aucune | `{ username, password, email? }` | `201` `{ id, username }` |
+| `POST /register` | aucune | `{ username, password, email, language?, picture? }` | `201` `{ id, username }` |
 | `POST /login` | aucune | `{ username, password }` | `200` jetons (voir ci-dessous) |
 | `POST /refresh` | JWT, **expiré toléré** | `{ refresh_token }` | `200` nouveaux jetons |
 | `POST /logout` | JWT valide | `{ refresh_token }` | `204` |
@@ -38,14 +49,14 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /me/push-tokens` | JWT valide | `{ token, platform }` | `201` `{ id, platform }` |
 | `DELETE /me/push-tokens` | JWT valide | `{ token }` | `204` |
 | `GET /me` | JWT valide | — | `200` `{ id, username, role, email, picture_url }` (compte courant uniquement) |
-| `PATCH /user/{id}/update` | JWT valide, **administrateur** | `{ username?, password?, role?, email?, picture_url? }` | `200` `{ id, username, role }` |
+| `PATCH /user/{id}/update` | JWT valide, **administrateur** | `{ username?, password?, role?, email? }` | `200` `{ id, username, role }` |
 | `DELETE /user/{id}/delete` | JWT valide, **administrateur** | — | `204` |
-| `PATCH /me/update` | JWT valide | `{ username?, password?, email?, picture_url? }` (`role` refusé ; `picture_url` vide = effacer) | `200` `{ id, username, role, email }` |
+| `PATCH /me/update` | JWT valide | `{ username?, password?, email? }` (`role` refusé) | `200` `{ id, username, role, email }` |
 | `DELETE /me/delete` | JWT valide | — | `204` |
 | `GET /games` | JWT valide | `?limit` (1 à 100, 50 par défaut), `?offset` | `200` `[{ id, name, description, images }]`, par ordre alphabétique |
 | `GET /games/{id}` | JWT valide | — | `200` `{ id, name, description, images }` |
-| `POST /games` | JWT valide, **administrateur** | `{ name, description?, images? }` | `201` `{ id, name, description, images }` |
-| `PATCH /games/{id}` | JWT valide, **administrateur** | `{ name?, description?, images? }` | `200` `{ id, name, description, images }` |
+| `POST /games` | JWT valide, **administrateur** | `{ name, description? }` | `201` `{ id, name, description, images }` |
+| `PATCH /games/{id}` | JWT valide, **administrateur** | `{ name?, description? }` | `200` `{ id, name, description, images }` |
 | `DELETE /games/{id}` | JWT valide, **administrateur** | — | `204` |
 | `GET /games/export` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` | `200` fichier `games.json` / `games.csv` |
 | `POST /games/import` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` `{ created, updated }` |
@@ -65,17 +76,17 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `GET /teams/export` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` | `200` fichier `teams.json` / `teams.csv` |
 | `POST /teams/import` | JWT valide, **administrateur** | `?format=json` (défaut) ou `csv` ; contenu du fichier en corps (256 Kio max) | `200` `{ created, updated }` |
 | `GET /teams/{id}` | JWT valide | — | `200` l'équipe |
-| `POST /teams` | JWT valide | `{ game_id, name, tag?, picture_url? }` | `201` l'équipe ; l'appelant en est le propriétaire et le premier membre |
-| `PATCH /teams/{id}` | JWT valide, **propriétaire** | `{ name?, tag?, picture_url? }` (chaîne vide : efface `tag` / `picture_url`) | `200` l'équipe |
+| `POST /teams` | JWT valide | `{ game_id, name, tag? }` | `201` l'équipe ; l'appelant en est le propriétaire et le premier membre |
+| `PATCH /teams/{id}` | JWT valide, **propriétaire** | `{ name?, tag? }` (chaîne vide : efface `tag`) | `200` l'équipe |
 | `DELETE /teams/{id}` | JWT valide, **propriétaire** | — | `204` ; supprime les membres, garde les équipes de tournoi copiées |
 | `GET /teams/{id}/members` | JWT valide | — | `200` `[{ user_id, role, joined_at, left_at }]`, anciens membres compris |
 | `POST /teams/{id}/members` | JWT valide, **administrateur** | `{ user_id, role }` (`member` ou `substitute`) | `201` le membre ; `409` s'il est déjà membre actif |
 | `PATCH /teams/{id}/members/{user_id}` | JWT valide, **propriétaire** | `{ role }` (`member` ou `substitute`) | `200` le membre |
 | `DELETE /teams/{id}/members/{user_id}` | JWT valide, **propriétaire** | — | `204` ; la ligne est gardée avec `left_at` |
 | `GET /tournaments/{tournament_id}/teams` | JWT valide | `?limit`, `?offset` | `200` `[{ id, tournament_id, team_id, name, tag, picture_url, owner_id, created_at }]` |
-| `POST /tournaments/{tournament_id}/teams` | JWT valide | `{ team_id, member_ids? }` (copie d'une équipe globale dont l'appelant est propriétaire) ou `{ name, tag?, picture_url? }` (de zéro) | `201` l'équipe de tournoi ; `409` si l'équipe globale est déjà inscrite ou si un joueur est déjà dans une équipe du tournoi |
+| `POST /tournaments/{tournament_id}/teams` | JWT valide | `{ team_id, member_ids? }` (copie d'une équipe globale dont l'appelant est propriétaire) ou `{ name, tag? }` (de zéro) | `201` l'équipe de tournoi ; `409` si l'équipe globale est déjà inscrite ou si un joueur est déjà dans une équipe du tournoi |
 | `GET /tournament-teams/{id}` | JWT valide | — | `200` l'équipe de tournoi |
-| `PATCH /tournament-teams/{id}` | JWT valide, **propriétaire** | `{ name?, tag?, picture_url? }` | `200` l'équipe de tournoi |
+| `PATCH /tournament-teams/{id}` | JWT valide, **propriétaire** | `{ name?, tag? }` | `200` l'équipe de tournoi |
 | `DELETE /tournament-teams/{id}` | JWT valide, **propriétaire** | — | `204` |
 | `GET /tournament-teams/{id}/members` | JWT valide | — | `200` `[{ user_id, role }]` |
 | `POST /tournament-teams/{id}/members` | JWT valide, **administrateur** | `{ user_id, role }` (`member` ou `substitute`) | `201` le membre ; `409` s'il est déjà dans une équipe du tournoi |
@@ -87,7 +98,7 @@ Swagger UI est servi sur `/docs` (`/api/docs/` via nginx ou Vite) et la spécifi
 | `POST /tournaments/import/apply` | JWT valide, **administrateur** | `{ preview_id, confirm_destructive? }` | `200` `{ created, updated }` ; `409` `import_preview_stale` ou `import_confirmation_required` ; `410` `import_preview_expired` |
 | `GET /tournaments` | JWT valide | `?game_id`, `?status`, `?mine`, `?limit`, `?offset` | `200` `[Tournament]`, avec `game_name`, `source_provider` et, pour `mine=true`, `viewer_registered`. Les inscriptions actives du joueur et de ses équipes sont filtrées avant pagination |
 | `GET /tournaments/{id}` | JWT valide | — | `200` le tournoi |
-| `POST /tournaments` | JWT valide, **administrateur** | `{ game_id, name, description?, start_date, end_date, registration_open_at?, registration_close_at?, participant_type, team_size?, max_participants, team_scoring_mode?, team_scoring_n? }` | `201` le tournoi, au statut `draft` |
+| `POST /tournaments` | JWT valide, **utilisateur ou administrateur** (le créateur devient propriétaire) | `{ game_id, name, description?, start_date, end_date, registration_open_at?, registration_close_at?, participant_type, team_size?, max_participants, team_scoring_mode?, team_scoring_n? }` | `201` le tournoi, au statut `draft` |
 | `PATCH /tournaments/{id}` | JWT valide, **administrateur** | champs de la création sauf `game_id` et `participant_type` ; `null` efface une valeur facultative | `200` le tournoi ; `409` si la capacité ou le score d'équipe change alors que le tournoi est `ongoing` ou `finished` |
 | `DELETE /tournaments/{id}` | JWT valide, **administrateur** | — | `204` ; supprime équipes, barème et inscrits ; `409` si le tournoi est `ongoing` |
 | `POST /tournaments/{id}/status` | JWT valide, **administrateur** | `{ status }` | `200` le tournoi ; `409` si la transition est impossible, `400` si le démarrage est impossible |
@@ -207,14 +218,14 @@ Décisions : [ADR-011](adr/011-connexion-google-et-double-authentification.md).
 
 - **Mot de passe oublié :** l'adresse e-mail est facultative, unique sans tenir compte de la casse, et stockée en minuscules ; elle se renseigne à l'inscription ou avec `PATCH /me/update`. `/forgot-password` envoie par Resend un lien `<PUBLIC_URL>/reset-password?token=<jeton>` et répond `204` que l'adresse corresponde à un compte ou non (pas d'énumération des comptes ; seule une adresse mal formée donne `400`). Le jeton (256 bits d'aléa, empreinte SHA-256 en base) est à usage unique et valable 15 minutes ; une nouvelle demande invalide les précédentes. `/reset-password` change le mot de passe (mêmes règles qu'à l'inscription) et révoque tous les jetons de rafraîchissement du compte ; un jeton inconnu, expiré ou déjà utilisé donne `400 invalid_reset_token`. Une panne de Resend est journalisée sans changer la réponse.
 
-- **Jeux :** nom de 1 à 64 caractères (espaces autour retirés), unique sans tenir compte de la casse ; description de 2000 caractères au maximum ; 10 images au maximum, chacune une URL `http(s)` sans espace de 2048 caractères au maximum. `PATCH` remplace les champs fournis (`images` est remplacé en entier).
+- **Jeux :** nom de 1 à 64 caractères (espaces autour retirés), unique sans tenir compte de la casse ; description de 2000 caractères au maximum ; 10 images au maximum, gérées via `/pictures/games/{id}`.
 
 ### Import et export des jeux
 
 Un seul format pour les deux sens : un fichier exporté se réimporte sans perte.
 
 - **JSON :** `{ "version": 1, "games": [{ "name", "description", "images": [], "stats": [] }] }` ; `description`, `images` et `stats` sont facultatifs à l'import, les autres clés sont refusées.
-- **CSV :** en-tête `name,description,images,stats` ; `images` sépare les URLs par une espace ; `stats` contient le tableau JSON des statistiques (vide accepté).
+- **CSV :** en-tête `name,description,images,stats` ; `images` reste vide ; `stats` contient le tableau JSON des statistiques (vide accepté).
 - **Import :** un jeu dont le nom (sans tenir compte de la casse) existe déjà met à jour ce jeu, sinon il est créé. Le fichier est validé en entier (mêmes règles que `POST /games`, noms distincts dans le fichier) avant toute écriture, puis les jeux sont écrits en une transaction ; un fichier invalide renvoie `400` avec `errors.file` (dix problèmes au plus).
 - **Statistiques :** ce niveau les traite comme des valeurs opaques. Leur validation, leur export et leur import sont délégués au trait `game_io::GameStats`, branché par défaut sur `stat_io::StoreStats` (`AppState::with_stats` permet d'en changer). Chaque jeu embarque `[{ "name", "key", "type", "scope"?, "options"? }]` (`scope` absent = `participant`, `options` : `[{ "key", "label" }]`) ; importer un jeu crée ou met à jour (par clé) ces statistiques et **remplace** celles qui lui sont liées.
 
@@ -226,7 +237,7 @@ Même principe, portée `stat` et `stat - game` uniquement.
 - **CSV :** en-tête `name,key,type,games` ; `games` contient le tableau JSON des noms de jeux (vide accepté).
 - **Import :** une statistique dont la clé existe déjà met à jour cette statistique (nom, type) et **remplace** ses jeux liés, sinon elle est créée. Le fichier est validé en entier avant toute écriture (mêmes règles que `POST /stats`, clés distinctes, jeux existants et distincts, et comme pour `PATCH /stats/{id}` une statistique numérique ne devient pas `select`/`mvp` ni l'inverse — règle appliquée aussi aux statistiques embarquées dans l'import des jeux) ; un fichier invalide renvoie `400` avec `errors.file` (dix problèmes au plus).
 
-- **Équipes :** nom de 1 à 64 caractères, unique par jeu sans tenir compte de la casse ; tag de 1 à 8 caractères ; photo : URL `http(s)` de 2048 caractères au maximum. Seul le **propriétaire** (l'appelant de `POST /teams`) modifie ou supprime l'équipe et gère ses membres, les administrateurs n'ont pas ce droit. Le propriétaire est membre `owner` : son rôle est fixe, il ne peut pas être retiré et `owner` n'est pas attribuable.
+- **Équipes :** nom de 1 à 64 caractères, unique par jeu sans tenir compte de la casse ; tag de 1 à 8 caractères ; photo gérée via `/pictures/teams/{id}`. Seul le **propriétaire** (l'appelant de `POST /teams`) modifie ou supprime l'équipe et gère ses membres, les administrateurs n'ont pas ce droit. Le propriétaire est membre `owner` : son rôle est fixe, il ne peut pas être retiré et `owner` n'est pas attribuable.
 - **Équipes de tournoi :** créées de zéro ou par **copie** d'une équipe globale (nom, tag, photo, propriétaire et membres actifs, éventuellement restreints par `member_ids`, qui doivent être membres actifs). La copie est indépendante : aucune modification ne se propage de l'une à l'autre, et supprimer l'équipe globale garde la copie (`team_id` devient `null`). Une équipe globale s'inscrit une seule fois par tournoi, un joueur n'est que dans une équipe par tournoi. Le tournoi doit exister et être en `draft` ou `registration`, et l'équipe globale copiée doit être du jeu du tournoi.
 
 ### Tournois

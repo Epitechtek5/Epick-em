@@ -10,7 +10,7 @@ pub struct Game {
     #[schema(example = "League of Legends")]
     pub name: String,
     pub description: String,
-    /// URLs des images ; la première sert de visuel principal.
+    /// Références des images ; la première sert de visuel principal.
     pub images: Vec<String>,
 }
 

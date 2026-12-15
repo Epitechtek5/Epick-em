@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/pictures/Picture';
+import { type PictureChoice, pictureBody } from '@/features/pictures/api';
 import { GoogleSignInButton } from '@/components/google-sign-in-button';
 import { AuthScreen } from '@/components/auth-screen';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -33,6 +35,7 @@ const INITIAL_FORM: RegisterForm = {
 export default function RegisterScreen() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const [picture, setPicture] = useState<PictureChoice>();
   const [form, setForm] = useState<RegisterForm>(INITIAL_FORM);
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [serverError, setServerError] = useState('');
@@ -58,6 +61,7 @@ export default function RegisterScreen() {
     try {
       const email = normalizeEmail(form.email);
       await register({
+        ...(picture ? { picture: pictureBody(picture) } : {}),
         username: normalizeUsername(form.username),
         password: form.password,
         email,
@@ -185,6 +189,12 @@ export default function RegisterScreen() {
 
         {serverError ? <FormMessage>{t(serverError)}</FormMessage> : null}
 
+        <PicturePicker
+          kind="users"
+          disabled={isSubmitting}
+          value={picture}
+          onChange={setPicture}
+        />
         <Button
           onPress={handleSubmit}
           disabled={isSubmitting}

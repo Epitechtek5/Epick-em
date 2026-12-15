@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { StageLinks } from '@/components/tournaments/TournamentLinks';
+import { router, useLocalSearchParams } from 'expo-router';
 import { TournamentBracket } from '@/components/tournaments/TournamentBracket';
 import TournamentDetailsScreen from '@/screens/tournaments/TournamentDetailsScreen';
 import { useGameResource } from '@/features/games/use-game-resource';
@@ -152,4 +153,32 @@ it('opens the bracket from a shared tournament link and switches back to the ove
     screen.getByRole('button', { name: i18n.t('navigation.tree') }),
   );
   expect(await screen.findByText('bracket stage-a')).toBeOnTheScreen();
+});
+
+it('retries the stage list and opens the exact stage from its overview link', async () => {
+  const failed = resource(null, 'errors.network');
+  jest.mocked(useGameResource).mockReturnValue(failed);
+  const links = <StageLinks tournamentId={tournament.id} onPress={jest.fn()} />;
+  const view = await render(links);
+  await fireEvent.press(screen.getByText('Retry'));
+  expect(failed.reload).toHaveBeenCalledWith(true);
+  jest.mocked(listSteps).mockResolvedValue([stage]);
+  const load = jest.mocked(useGameResource).mock.calls[0][0];
+  await expect(load('token')).resolves.toEqual([stage]);
+  expect(listSteps).toHaveBeenCalledWith('token', tournament.id);
+  jest.mocked(useGameResource).mockReturnValue(resource([stage]));
+  await view.rerender(
+    <StageLinks tournamentId={tournament.id} onPress={jest.fn()} />,
+  );
+  await fireEvent.press(
+    screen.getByText(
+      i18n.t('steps.position', { position: 1 }) +
+        ' · ' +
+        i18n.t('steps.format.single_elim'),
+    ),
+  );
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]',
+    params: { tournamentId: tournament.id, stepId: stage.id },
+  });
 });

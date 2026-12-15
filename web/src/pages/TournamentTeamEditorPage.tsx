@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/PicturePicker'
+import { usePictureEditor } from '@/features/pictures'
 import { ArrowLeft01Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -37,6 +39,7 @@ export default function TournamentTeamEditorPage() {
     [id],
   )
   const team = state.status === 'success' ? state.data : null
+  const picture = usePictureEditor('tournament-teams', team?.picture_url)
 
   const [busy, setBusy] = useState(false)
   const [serverErrors, setServerErrors] = useState<TeamFieldErrors>()
@@ -54,20 +57,20 @@ export default function TournamentTeamEditorPage() {
     try {
       if (team) {
         const changes = changedTeamFields(teamValues(team), values)
-        if (Object.keys(changes).length === 0) {
+        if (!picture.changed && Object.keys(changes).length === 0) {
           setUnchanged(true)
           return
         }
-        const saved = await updateTournamentTeam(team.id, changes)
+        const saved = Object.keys(changes).length === 0 ? team : await updateTournamentTeam(team.id, changes)
         navigate(`/tournament-teams/${saved.id}`, {
           replace: true,
-          state: { notice: { key: 'tournamentTeams.updated', params: { name: saved.name } } },
+          state: { notice: { key: await picture.save(saved.id, 'tournamentTeams.updated'), params: { name: saved.name } } },
         })
       } else if (tournamentId) {
         const created = await createTournamentTeam(tournamentId, trimmedInput(values))
         navigate(`/tournament-teams/${created.id}`, {
           replace: true,
-          state: { notice: { key: 'tournamentTeams.created', params: { name: created.name } } },
+          state: { notice: { key: await picture.save(created.id, 'tournamentTeams.created'), params: { name: created.name } } },
         })
       }
     } catch (error) {
@@ -145,7 +148,8 @@ export default function TournamentTeamEditorPage() {
           initial={team ? teamValues(team) : undefined}
           clearHint={Boolean(team)}
           submitLabel={team ? t('common.save') : t('tournamentTeams.create')}
-          busy={busy}
+          picture={<PicturePicker {...picture.props} disabled={busy || picture.reading} />}
+          busy={busy || picture.reading}
           serverErrors={serverErrors}
           formError={formError}
           onSubmit={submit}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ArrowUpRight01Icon from '@hugeicons/core-free-icons/ArrowUpRight01Icon';
 import ChampionIcon from '@hugeicons/core-free-icons/ChampionIcon';
@@ -13,6 +13,7 @@ import { FriendPicks } from '@/components/predictions/FriendPicks';
 import { PickemAnswerEditor } from '@/components/predictions/PickemAnswerEditor';
 import {
   PredictionCard,
+  PredictionHero,
   PredictionSaved,
   type PredictionParticipant,
 } from '@/components/predictions/PredictionCards';
@@ -150,7 +151,10 @@ function useCorrections(questions?: PickemQuestion[]) {
 }
 
 export default function PickemScreen() {
-  const { tournamentId } = useLocalSearchParams<{ tournamentId: string }>();
+  const { tournamentId, questionId } = useLocalSearchParams<{
+    tournamentId: string;
+    questionId?: string;
+  }>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const refreshPath = '/tournaments/' + tournamentId + '/pickem';
@@ -213,11 +217,12 @@ export default function PickemScreen() {
 
   const choices =
     data?.identities?.participants.map((participant) => participant.id) ?? [];
-  const visible = questions?.filter(
-    (question) =>
-      isAvailable(question) ||
-      question.my_answer ||
-      questionStatus(question) !== 'pending',
+  const visible = questions?.filter((question) =>
+    questionId
+      ? question.id === questionId
+      : isAvailable(question) ||
+        question.my_answer ||
+        questionStatus(question) !== 'pending',
   );
   const isTeam = data?.tournament.participant_type === 'team';
   const subtitle = [
@@ -258,24 +263,36 @@ export default function PickemScreen() {
       ListHeaderComponent={
         data ? (
           <View className="gap-2">
-            <View className="flex-row items-center gap-2.5">
-              <View className="h-11 w-11 items-center justify-center rounded-xl bg-accent">
-                <Icon icon={ChampionIcon} tone="primary" size={23} />
+            {!questionId && (
+              <View className="flex-row items-center gap-2.5">
+                <View className="h-11 w-11 items-center justify-center rounded-xl bg-accent">
+                  <Icon icon={ChampionIcon} tone="primary" size={23} />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text
+                    accessibilityRole="header"
+                    className="text-2xl font-bold tracking-tight"
+                  >
+                    {data.tournament.name}
+                  </Text>
+                  <Text variant="muted" className="text-xs">
+                    {subtitle}
+                  </Text>
+                </View>
               </View>
-              <View className="min-w-0 flex-1">
-                <Text
-                  accessibilityRole="header"
-                  className="text-2xl font-bold tracking-tight"
-                >
-                  {data.tournament.name}
-                </Text>
-                <Text variant="muted" className="text-xs">
-                  {subtitle}
-                </Text>
-              </View>
-            </View>
+            )}
             {error ? <FormMessage>{t(error)}</FormMessage> : null}
           </View>
+        ) : undefined
+      }
+      ListFooterComponent={
+        questionId && data ? (
+          <Button
+            variant="link"
+            onPress={() => router.setParams({ questionId: undefined })}
+          >
+            <Text>{t('spectators.allQuestions')}</Text>
+          </Button>
         ) : undefined
       }
       ListEmptyComponent={
@@ -283,13 +300,19 @@ export default function PickemScreen() {
           loading={loading}
           error={Boolean(error)}
           message={t(
-            error || (loading ? 'common.loading' : 'predictions.emptyPickem'),
+            error ||
+              (loading
+                ? 'common.loading'
+                : questionId
+                  ? 'spectators.missingQuestion'
+                  : 'predictions.emptyPickem'),
           )}
           onRetry={error ? () => void reload(true, true) : undefined}
         />
       }
       renderItem={({ item }) => (
         <QuestionCard
+          focused={Boolean(questionId)}
           question={item}
           tournamentId={tournamentId}
           tournamentName={data?.tournament.name ?? ''}
@@ -319,6 +342,7 @@ export default function PickemScreen() {
 }
 
 interface QuestionCardProps {
+  focused: boolean;
   question: PickemQuestion;
   tournamentId: string;
   tournamentName: string;
@@ -332,6 +356,7 @@ interface QuestionCardProps {
 }
 
 function QuestionCard({
+  focused,
   question,
   tournamentId,
   tournamentName,
@@ -429,14 +454,24 @@ function QuestionCard({
 
   return (
     <PredictionCard
+      hero={
+        focused && (
+          <PredictionHero
+            eyebrow={tournamentName + ' · ' + t('predictions.pickem')}
+            title={heading}
+          />
+        )
+      }
       icon={icons[question.kind]}
       scope={scope}
       detail={detail}
       points={pointsLabel}
     >
-      <Text accessibilityRole="header" className="text-base font-bold">
-        {heading}
-      </Text>
+      {!focused && (
+        <Text accessibilityRole="header" className="text-base font-bold">
+          {heading}
+        </Text>
+      )}
       {error ? (
         <View className="rounded-lg bg-red-50 px-3 py-2 dark:bg-red-950">
           <Text
@@ -464,6 +499,9 @@ function QuestionCard({
           )}
         </Text>
       ) : null}
+      {focused && status === 'cancelled' && saved && (
+        <Text variant="muted">{t('spectators.voidAnswer')}</Text>
+      )}
       {canEdit ? (
         <PickemAnswerEditor
           draft={draft}

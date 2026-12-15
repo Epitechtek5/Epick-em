@@ -68,7 +68,11 @@ export function SpectatorLinks({
             (action ? 'active:bg-accent' : 'bg-primary/10')
           }
         >
-          <Icon icon={icon} tone={action ? 'muted-foreground' : 'primary'} />
+          <Icon
+            icon={icon}
+            size={openTree ? 23 : 20}
+            tone={openTree || !action ? 'primary' : 'muted-foreground'}
+          />
           <Text
             className={
               'text-center text-xs font-semibold ' +

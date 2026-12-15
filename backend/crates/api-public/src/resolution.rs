@@ -951,6 +951,7 @@ mod tests {
     fn tournament(status: TournamentStatus) -> Tournament {
         use crate::store::{ParticipantType, TeamScoringMode};
         Tournament {
+            picture_url: None,
             id: Uuid::nil(),
             game_id: Uuid::nil(),
             name: "T".into(),

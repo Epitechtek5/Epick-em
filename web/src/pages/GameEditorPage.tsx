@@ -1,3 +1,4 @@
+import { galleryChanged, saveGallery, type GalleryItem } from '@/features/games/gallery'
 import { ArrowLeft01Icon, GameController01Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -42,32 +43,39 @@ export default function GameEditorPage() {
 
   const cancel = () => navigate(editing ? `/games/${id}` : '/games')
 
-  async function submit(values: GameValues) {
+  async function submit(values: GameValues, images: GalleryItem[]) {
     setBusy(true)
     setServerErrors(undefined)
     setFormError(null)
     setUnchanged(false)
+    async function saveImages(gameId: string, previous: string[], success: MessageKey) {
+      try {
+        await saveGallery(gameId, previous, images)
+        return success
+      } catch {
+        return 'pictures.partial'
+      }
+    }
     try {
       if (editing && state.status === 'success' && state.data) {
         const changes = changedGameFields(state.data, values)
-        if (Object.keys(changes).length === 0) {
+        if (Object.keys(changes).length === 0 && !galleryChanged(state.data.images, images)) {
           setUnchanged(true)
           return
         }
-        const saved = await updateGame(state.data.id, changes)
+        const saved = Object.keys(changes).length === 0 ? state.data : await updateGame(state.data.id, changes)
         navigate(`/games/${saved.id}`, {
           replace: true,
-          state: { notice: { key: 'games.updated', params: { name: saved.name } } },
+          state: { notice: { key: await saveImages(saved.id, state.data.images, 'games.updated'), params: { name: saved.name } } },
         })
       } else {
         const created = await createGame({
           name: values.name.trim(),
           description: values.description,
-          images: values.images,
         })
         navigate(`/games/${created.id}`, {
           replace: true,
-          state: { notice: { key: 'games.created', params: { name: created.name } } },
+          state: { notice: { key: await saveImages(created.id, [], 'games.created'), params: { name: created.name } } },
         })
       }
     } catch (error) {

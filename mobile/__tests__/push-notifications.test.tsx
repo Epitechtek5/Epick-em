@@ -1,4 +1,5 @@
-import { render, waitFor } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
+import { authenticatedRequest } from '../src/lib/api';
 import { isRunningInExpoGo } from 'expo';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -15,6 +16,10 @@ import { useAuth } from '../src/features/auth/session';
 import { usePreferences } from '../src/features/preferences/provider';
 import * as settingsApi from '../src/features/preferences/api';
 
+jest.mock('../src/lib/api', () => ({
+  ...jest.requireActual('../src/lib/api'),
+  authenticatedRequest: jest.fn(),
+}));
 jest.mock('expo', () => ({
   ...jest.requireActual('expo'),
   isRunningInExpoGo: jest.fn(),
@@ -248,4 +253,59 @@ it('registers a rotated token and detaches the listener at unmount', async () =>
   ).toHaveBeenCalled();
   listener({ type: 'android', data: 'later' });
   expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledTimes(2);
+});
+
+it('waits for the restored account before resolving a cold points notification and ignores a duplicate tap', async () => {
+  const payload = {
+    ledger_id: 12,
+    tournament_id: user.id,
+    tournament_name: 'Arena Cup',
+  };
+  const kind = 'prediction.points';
+  const response = {
+    notification: {
+      request: {
+        identifier: 'cold-points',
+        content: { data: { ...payload, kind } },
+      },
+    },
+  } as unknown as Notifications.NotificationResponse;
+  jest
+    .mocked(Notifications.getLastNotificationResponseAsync)
+    .mockResolvedValueOnce(response);
+  jest
+    .mocked(authenticatedRequest)
+    .mockResolvedValueOnce([{ id: user.id, kind, payload, read_at: null }])
+    .mockResolvedValueOnce(undefined);
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ user: null, initializing: true } as ReturnType<
+      typeof useAuth
+    >);
+  const view = await render(<PushNotificationsProvider />);
+  expect(router.push).not.toHaveBeenCalled();
+  expect(authenticatedRequest).not.toHaveBeenCalled();
+  jest.mocked(useAuth).mockReturnValue({
+    user,
+    token: 'access',
+    initializing: false,
+  } as ReturnType<typeof useAuth>);
+  await view.rerender(<PushNotificationsProvider />);
+  await waitFor(() =>
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(authenticated)/score-history',
+      params: { tournamentId: user.id, ledgerId: '12' },
+    }),
+  );
+  expect(authenticatedRequest).toHaveBeenLastCalledWith(
+    '/me/notifications/' + user.id + '/read',
+    expect.objectContaining({ method: 'POST' }),
+  );
+  const listener = jest
+    .mocked(Notifications.addNotificationResponseReceivedListener)
+    .mock.calls.at(-1)?.[0];
+  await act(async () => {
+    listener?.(response);
+  });
+  expect(router.push).toHaveBeenCalledTimes(1);
 });

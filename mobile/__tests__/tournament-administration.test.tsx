@@ -1,3 +1,4 @@
+import * as pictures from '../src/features/pictures/api';
 import {
   candidate,
   enter,
@@ -62,23 +63,31 @@ beforeEach(setupTournamentScreen);
 it('creates an invitation-only team tournament with a required registration question', async () => {
   jest.mocked(api.createTournament).mockResolvedValue(tournament);
   await render(<CreateTournamentScreen />);
-  await press('Save changes');
+  await press('Continue');
   expect(await screen.findByText('Select a game.')).toBeTruthy();
   expect(api.createTournament).not.toHaveBeenCalled();
   await press('Choose chess');
   await enter('Name', '  Winter open ');
+  await press('Description and rules');
+  await press('Mode and visibility');
   await enter('Description', ' A team event ');
   await press('Hybrid');
   await enter('Location', ' Paris ');
   await press('Invitation only');
   await enter('Rules', ' Fair play ');
+  await press('Continue');
   await enter('Start date', '2027-01-02T10:00:00Z');
   await enter('End date', '2027-01-03T11:00:00Z');
+  await press('Advanced scheduling');
   await enter('Registration opens', '2026-12-01T10:00:00Z');
   await enter('Registration closes', '2026-12-31T10:00:00Z');
   await enter('Check-in opens', '2027-01-02T08:00:00Z');
   await enter('Check-in closes', '2027-01-02T09:00:00Z');
+  await press('Continue');
   await press('Team');
+  await press('Capacity');
+  await press(i18n.t('tournaments.status.registration'));
+  await press('Custom form');
   await enter('Minimum starters', '2');
   await enter('Maximum starters', '4');
   await enter('Maximum substitutes', '1');
@@ -93,7 +102,7 @@ it('creates an invitation-only team tournament with a required registration ques
   await press('Choice');
   await enter('Options (comma-separated)', 'Gold, Silver, ');
   await press('Yes');
-  await press('Save changes');
+  await press('Create tournament');
   expect(api.createTournament).toHaveBeenCalledWith('token', {
     name: 'Winter open',
     description: 'A team event',
@@ -140,6 +149,8 @@ it('lets the owner retry a failed edit and sends only the scoring changes', asyn
     .mockResolvedValue(tournament);
   await render(<EditTournamentScreen />);
   expect(await screen.findByText('Game: Chess')).toBeTruthy();
+  await press('Participants');
+  await press(i18n.t('tournaments.editor.scoring'));
   await press('Save changes');
   expect(await screen.findByText('No changes to save.')).toBeTruthy();
   await press('Top N players');
@@ -157,18 +168,87 @@ it('lets the owner retry a failed edit and sends only the scoring changes', asyn
   );
 });
 
-it.each([CreateTournamentScreen, EditTournamentScreen])(
-  'denies the editor to a regular non-owner',
-  async (Editor) => {
-    jest.mocked(useAuth).mockReturnValue(session);
-    jest
-      .mocked(api.listTournamentRoles)
-      .mockResolvedValue({ owner_id: candidate.id, roles: [] });
-    await render(<Editor />);
-    expect(await screen.findByText(i18n.t('errors.forbidden'))).toBeTruthy();
-    expect(screen.queryByText('Save changes')).toBeNull();
-  },
-);
+it('lets a regular user create a draft', async () => {
+  jest.mocked(useAuth).mockReturnValue(session);
+  jest.mocked(api.createTournament).mockResolvedValue(tournament);
+  await render(<CreateTournamentScreen />);
+  await press('Choose chess');
+  await enter('Name', 'My first tournament');
+  await press('Continue');
+  await enter('Start date', '2027-01-02T10:00:00Z');
+  await enter('End date', '2027-01-03T11:00:00Z');
+  await press('Continue');
+  await press('Tournament');
+  expect(screen.getByLabelText('Name').props.value).toBe('My first tournament');
+  await press('Participants');
+  await press('Create tournament');
+  expect(api.createTournament).toHaveBeenCalledWith(
+    'token',
+    expect.objectContaining({ name: 'My first tournament' }),
+  );
+});
+it('retries a failed picture upload without creating another tournament', async () => {
+  jest.mocked(useAuth).mockReturnValue(session);
+  const draft = {
+    ...tournament,
+    name: 'New cup',
+    start_date: '2027-01-02T10:00:00Z',
+  };
+  jest
+    .mocked(api.createTournament)
+    .mockImplementation(async (_, input) => ({ ...draft, ...input }));
+  const gallery = jest
+    .spyOn(pictures, 'listPictures')
+    .mockResolvedValue([{ id: '2', data_url: 'data:image/png;base64,abc' }]);
+  const upload = jest
+    .spyOn(pictures, 'savePicture')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue(undefined);
+  try {
+    await render(<CreateTournamentScreen />);
+    await press('Choose chess');
+    await enter('Name', 'New cup');
+    await press(i18n.t('pictures.gallery'));
+    await fireEvent.press(
+      await screen.findByLabelText(i18n.t('pictures.preset', { id: '2' })),
+    );
+    await press('Continue');
+    await enter('Start date', '2027-01-02T10:00:00Z');
+    await enter('End date', '2027-01-03T11:00:00Z');
+    await press('Continue');
+    await press('Create tournament');
+    expect(await screen.findByText(i18n.t('pictures.saveFailed'))).toBeTruthy();
+    await press('Save changes');
+    expect(api.createTournament).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload).toHaveBeenLastCalledWith(
+      'token',
+      'tournaments',
+      id,
+      expect.objectContaining({ preset: '2' }),
+    );
+  } finally {
+    gallery.mockRestore();
+    upload.mockRestore();
+  }
+});
+it('keeps observers out of tournament creation', async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    ...session,
+    user: { ...session.user, role: 'watcher' },
+  });
+  await render(<CreateTournamentScreen />);
+  expect(screen.getByText(i18n.t('errors.forbidden'))).toBeTruthy();
+});
+it('denies editing another owner’s tournament', async () => {
+  jest.mocked(useAuth).mockReturnValue(session);
+  jest
+    .mocked(api.listTournamentRoles)
+    .mockResolvedValue({ owner_id: candidate.id, roles: [] });
+  await render(<EditTournamentScreen />);
+  expect(await screen.findByText(i18n.t('errors.forbidden'))).toBeTruthy();
+  expect(screen.queryByText('Save changes')).toBeNull();
+});
 
 it('filters role candidates and confirms an ownership transfer before submitting it', async () => {
   jest

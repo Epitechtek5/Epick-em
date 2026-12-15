@@ -137,6 +137,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     [userId, apply, showNotifications],
   )
 
+  const setPictureUrl = useCallback((url: string | null) => {
+    if (userId) setPicture({ userId, url })
+  }, [userId])
+
   const value = useMemo<SettingsValue>(
     () => ({
       status,
@@ -160,11 +164,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         })
         save({ notifications: { [category]: { [channel]: enabled } } })
       },
-      setPictureUrl(url: string | null) {
-        if (userId) setPicture({ userId, url })
-      },
+      setPictureUrl,
     }),
-    [userId, status, notifications, pending, saveError, pictureUrl, setLang, save, showNotifications],
+    [setPictureUrl, status, notifications, pending, saveError, pictureUrl, setLang, save, showNotifications],
   )
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>

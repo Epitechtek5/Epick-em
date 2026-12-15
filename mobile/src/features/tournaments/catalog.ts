@@ -54,7 +54,9 @@ export function filterTournaments(
   const name = filters.name.trim().toLocaleLowerCase();
   return tournaments.filter(
     (tournament) =>
-      (!name || tournament.name.toLocaleLowerCase().includes(name)) &&
+      (!name ||
+        tournament.name.toLocaleLowerCase().includes(name) ||
+        tournament.game_name?.toLocaleLowerCase().includes(name)) &&
       (!filters.participantType ||
         tournament.participant_type === filters.participantType) &&
       inRange(

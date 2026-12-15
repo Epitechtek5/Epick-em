@@ -20,6 +20,7 @@ function server(on?: (path: string, init: RequestInit) => Response | undefined) 
     if (custom) return custom
     const user = userResponse(path)
     if (user) return user
+    if (path === `/pictures/teams/${TEAM_MINE.id}` && init.method === 'DELETE') return jsonResponse(204)
     if (path.startsWith('/games?')) return jsonResponse(200, [GAME_A, GAME_B])
     if (path.startsWith('/games/')) return jsonResponse(200, GAME_A)
     if (path === '/teams' && init.method === 'POST') {
@@ -59,7 +60,7 @@ describe('TeamEditorPage', () => {
     expect(await screen.findByText('alice (vous)')).toBeInTheDocument()
   })
 
-  it('valide localement sans requête (nom, tag, photo, jeu) et lie les erreurs aux champs', async () => {
+  it('valide localement sans requête (nom, tag, jeu) et lie les erreurs aux champs', async () => {
     signInAs('user')
     const user = userEvent.setup()
     const fetchMock = server()
@@ -67,7 +68,6 @@ describe('TeamEditorPage', () => {
     await screen.findByLabelText('Jeu')
 
     await user.type(screen.getByLabelText('Tag (facultatif)'), 'TROPLONGTAG')
-    await user.type(screen.getByLabelText('URL de la photo de profil (facultatif)'), 'ftp://x')
     await user.click(screen.getByRole('button', { name: 'Créer une équipe' }))
 
     expect(await screen.findByText('Corrigez les erreurs suivantes :')).toBeInTheDocument()
@@ -75,7 +75,6 @@ describe('TeamEditorPage', () => {
     expect(screen.getByLabelText('Nom')).toHaveAccessibleDescription(/Saisissez un nom de 1 à 64 caractères/)
     expect(screen.getByLabelText('Tag (facultatif)')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Jeu')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('URL de la photo de profil (facultatif)')).toHaveAttribute('aria-invalid', 'true')
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
 
@@ -94,7 +93,7 @@ describe('TeamEditorPage', () => {
     expect(screen.getByLabelText('Nom')).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('le propriétaire modifie et efface le tag et la photo (chaînes vides)', async () => {
+  it('le propriétaire modifie et efface le tag et la photo', async () => {
     signInAs('user')
     const user = userEvent.setup()
     const fetchMock = server()
@@ -103,11 +102,12 @@ describe('TeamEditorPage', () => {
     const tag = await screen.findByLabelText('Tag (facultatif)')
     expect(screen.queryByLabelText('Jeu')).not.toBeInTheDocument()
     await user.clear(tag)
-    await user.clear(screen.getByLabelText('URL de la photo de profil (facultatif)'))
+    await user.click(screen.getByRole('button', { name: 'Retirer l’image' }))
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
     expect(await screen.findByText('L’équipe Karmine Corp a été mise à jour.')).toBeInTheDocument()
-    expect(posted(fetchMock, 'PATCH')).toEqual({ tag: '', picture_url: '' })
+    expect(posted(fetchMock, 'PATCH')).toEqual({ tag: '' })
+    expect(fetchMock.mock.calls.some(([url, init]) => url === `/api/pictures/teams/${TEAM_MINE.id}` && init.method === 'DELETE')).toBe(true)
   })
 
   it('n\'envoie rien sans modification', async () => {

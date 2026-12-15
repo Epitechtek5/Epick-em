@@ -10,7 +10,6 @@ export interface Game {
 export interface GameInput {
   name: string
   description?: string
-  images?: string[]
 }
 
 export type GameChanges = Partial<GameInput>
@@ -24,9 +23,8 @@ export interface ImportReport {
 export interface GameValues {
   name: string
   description: string
-  images: string[]
 }
 
 export type GameField = keyof GameValues
 // Les valeurs sont des clés de traduction (games.validation.*).
-export type GameFieldErrors = Partial<Record<GameField, 'games.validation.name' | 'games.validation.description' | 'games.validation.images'>>
+export type GameFieldErrors = Partial<Record<GameField, 'games.validation.name' | 'games.validation.description'>>

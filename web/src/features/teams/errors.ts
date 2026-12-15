@@ -19,7 +19,6 @@ const CODES: Record<string, MessageKey> = {
 const FIELDS: Array<[string, MessageKey]> = [
   ['name', 'teams.validation.name'],
   ['tag', 'teams.validation.tag'],
-  ['picture_url', 'teams.validation.picture'],
   ['game_id', 'teams.validation.game'],
   ['user_id', 'teams.errors.userInvalid'],
   ['role', 'teams.errors.ownerRole'],
@@ -53,11 +52,10 @@ export function teamErrorKey(error: unknown, context: 'default' | 'file' = 'defa
 export function teamFieldErrors(error: unknown): TeamFieldErrors | null {
   if (isTeamNameTaken(error)) return { name: 'teams.errors.nameTaken' }
   if (!(error instanceof ApiError) || error.status !== 400) return null
-  const found = getFieldErrors(error.body, ['name', 'tag', 'picture_url', 'game_id'])
+  const found = getFieldErrors(error.body, ['name', 'tag', 'game_id'])
   const errors: TeamFieldErrors = {}
   if (found.name) errors.name = 'teams.validation.name'
   if (found.tag) errors.tag = 'teams.validation.tag'
-  if (found.picture_url) errors.picture_url = 'teams.validation.picture'
   if (found.game_id) errors.game_id = 'teams.validation.game'
   return Object.keys(errors).length > 0 ? errors : null
 }

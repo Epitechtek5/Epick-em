@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { jsonResponse, mockFetch, renderApp } from '@/test/render'
+import { jsonResponse, mockFetch, renderApp, routeFetch } from '@/test/render'
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -95,6 +95,22 @@ describe('RegisterPage', () => {
       password: 'secret123',
       language: 'fr',
     })
+  })
+
+  it('joint le modèle choisi à la création du compte sans envoyer de jeton', async () => {
+    const fetchMock = routeFetch((path) => path === '/pictures/defaults'
+      ? jsonResponse(200, [{ id: '2', data_url: 'data:image/png;base64,QQ==' }])
+      : jsonResponse(201), { pictures: true })
+    const user = userEvent.setup()
+    renderApp('/register')
+    await fillForm(user)
+    await user.click(await screen.findByRole('button', { name: 'Image par défaut 1' }))
+    await submit(user)
+    await screen.findByRole('heading', { level: 1, name: 'Connexion' })
+    const [url, init] = fetchMock.mock.calls[1]
+    expect(url).toBe('/api/register')
+    expect(JSON.parse(String(init.body)).picture).toEqual({ preset: '2' })
+    expect(init.headers.Authorization).toBeUndefined()
   })
 
   it('409 username_taken : erreur sur le nom d’utilisateur', async () => {

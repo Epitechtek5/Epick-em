@@ -318,6 +318,7 @@ async fn role_audit(
 
 /// Comptes invités à un tournoi `invitation_only` (organisateurs).
 #[utoipa::path(
+    operation_id = "list_tournament_invitations",
     get,
     path = "/tournaments/{id}/invitations",
     tag = "tournament-roles",

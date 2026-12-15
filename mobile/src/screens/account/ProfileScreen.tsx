@@ -1,3 +1,8 @@
+import {
+  savePicture,
+  picturePath,
+  type PictureChoice,
+} from '@/features/pictures/api';
 import { SecuritySection } from '@/components/security-section';
 import { useTranslation } from '@/i18n';
 import { useCallback, useState } from 'react';
@@ -58,8 +63,23 @@ export default function ProfileScreen() {
     }
   }
 
-  async function saveProfile(changes: UpdateAccountRequest) {
-    if (!token) throw new Error('errors.unauthorized');
+  async function saveProfile(
+    changes: UpdateAccountRequest,
+    picture?: PictureChoice,
+  ) {
+    if (!token || !user) throw new Error('errors.unauthorized');
+    if (picture !== undefined) {
+      try {
+        await savePicture(token, 'users', user.id, picture);
+      } catch {
+        throw new Error('pictures.error');
+      }
+      updateCurrentUser({
+        ...user,
+        picture_url: picture ? picturePath('users', user.id) : null,
+      });
+      if (!Object.keys(changes).length) return;
+    }
 
     try {
       const updated = await updateMe(token, changes);

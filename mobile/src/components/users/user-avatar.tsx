@@ -1,3 +1,4 @@
+import { usePicture } from '@/components/pictures/Picture';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import UserCircleIcon from '@hugeicons/core-free-icons/UserCircleIcon';
@@ -9,7 +10,7 @@ const SIZES = {
 } as const;
 
 export function UserAvatar({
-  uri,
+  uri: source,
   name,
   size = 'md',
 }: {
@@ -17,9 +18,14 @@ export function UserAvatar({
   name: string;
   size?: keyof typeof SIZES;
 }) {
+  const uri = usePicture(source);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const sizing = SIZES[size];
-  if (!uri || failedUri === uri || !/^https?:\/\//i.test(uri)) {
+  if (
+    !uri ||
+    failedUri === uri ||
+    (!uri.startsWith('data:image/') && !/^https?:\/\//i.test(uri))
+  ) {
     return (
       <View
         className={`${sizing.frame} items-center justify-center bg-muted`}

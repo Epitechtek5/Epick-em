@@ -46,21 +46,19 @@ export interface TournamentTeamMember {
 export interface TeamValues {
   name: string
   tag: string
-  picture_url: string
 }
 
 export interface TeamInput {
   game_id: string
   name: string
   tag?: string
-  picture_url?: string
 }
 
-// PATCH : une chaîne vide efface le tag ou la photo.
+// PATCH : une chaîne vide efface le tag.
 export type TeamChanges = Partial<TeamValues>
 
 export type TournamentTeamCreate =
-  | { name: string; tag?: string; picture_url?: string }
+  | { name: string; tag?: string }
   | { team_id: string; member_ids?: string[] }
 
 export type TeamFormat = FileFormat
@@ -74,7 +72,6 @@ export type TeamField = keyof TeamValues | 'game_id'
 export type TeamFieldError =
   | 'teams.validation.name'
   | 'teams.validation.tag'
-  | 'teams.validation.picture'
   | 'teams.validation.game'
   | 'teams.errors.nameTaken'
 export type TeamFieldErrors = Partial<Record<TeamField, TeamFieldError>>

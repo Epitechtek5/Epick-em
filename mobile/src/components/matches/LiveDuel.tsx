@@ -15,7 +15,9 @@ export function LiveDuel({
   data,
   live,
   open,
+  follow,
 }: {
+  follow?: React.ReactNode;
   match: Match;
   data: MatchContext;
   live: boolean;
@@ -108,6 +110,7 @@ export function LiveDuel({
                 )
               : t('spectators.connecting')}
         </Text>
+        {follow}
       </View>
       <View className="flex-row items-center justify-between gap-1">
         {side(0)}

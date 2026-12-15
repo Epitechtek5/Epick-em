@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Target01Icon from '@hugeicons/core-free-icons/Target01Icon';
 import Award01Icon from '@hugeicons/core-free-icons/Award01Icon';
 import TransactionHistoryIcon from '@hugeicons/core-free-icons/TransactionHistoryIcon';
 import { ArenaBackground } from '@/components/agenda/HomeMatchHero';
+import { Button } from '@/components/ui/button';
 import { MenuRow } from '@/components/ui/navigation';
 import { ScreenState } from '@/components/ui/feedback';
 import { Icon } from '@/components/ui/icon';
@@ -19,7 +20,11 @@ import { useTranslation } from '@/i18n';
 
 const events = ['leaderboard.updated', 'pickem.resolved', 'tournament.deleted'];
 export default function ScoreHistoryScreen() {
-  const { tournamentId } = useLocalSearchParams<{ tournamentId?: string }>();
+  const { tournamentId, ledgerId, matchId } = useLocalSearchParams<{
+    tournamentId?: string;
+    ledgerId?: string;
+    matchId?: string;
+  }>();
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const userId = user?.id;
@@ -44,6 +49,7 @@ export default function ScoreHistoryScreen() {
       return {
         entries,
         points: board.mine?.points,
+        rank: board.mine?.rank,
         tournaments: new Map(tournaments.map((item) => [item.id, item.name])),
         matches: new Map(picks.map((item) => [item.match_id, item.context])),
         questions: new Map(questions.map((item) => [item.id, item])),
@@ -60,6 +66,15 @@ export default function ScoreHistoryScreen() {
     events,
     () => reload(false, true),
   );
+  const entries = data?.entries ?? [];
+  const focused = Boolean(ledgerId || matchId);
+  const selected = focused
+    ? entries.find((entry) =>
+        ledgerId
+          ? String(entry.id) === ledgerId
+          : entry.source === 'prediction' && entry.subject_id === matchId,
+      )
+    : undefined;
   const pts = (value: number) =>
     t('predictions.points', { points: value.toLocaleString(i18n.language) });
   return (
@@ -72,7 +87,11 @@ export default function ScoreHistoryScreen() {
           onRefresh={() => void reload(true, true)}
         />
       }
-      data={data?.entries ?? []}
+      data={
+        selected
+          ? [selected, ...entries.filter((entry) => entry !== selected)]
+          : entries
+      }
       keyExtractor={(item) => String(item.id)}
       ListHeaderComponent={
         <View className="gap-4">
@@ -92,18 +111,43 @@ export default function ScoreHistoryScreen() {
                 {data?.points == null ? '—' : pts(data.points)}
               </Text>
             </View>
+            {focused && data?.rank != null ? (
+              <Text className="text-sm text-violet-100">
+                {t('spectators.title')} · #{data.rank}
+              </Text>
+            ) : null}
           </View>
-          <MenuRow
-            tint="amber"
-            icon={Award01Icon}
-            label={t('spectators.awards')}
-            onPress={() =>
-              router.push({
-                pathname: '/(authenticated)/awards',
-                params: tournamentId ? { tournamentId } : {},
-              })
-            }
-          />
+          {focused && tournamentId ? (
+            <Button
+              className="rounded-xl"
+              onPress={() =>
+                router.push({
+                  pathname:
+                    '/(authenticated)/tournaments/[tournamentId]/leaderboard',
+                  params: { tournamentId },
+                })
+              }
+            >
+              <Text>{t('spectators.myRank')}</Text>
+            </Button>
+          ) : (
+            <MenuRow
+              tint="amber"
+              icon={Award01Icon}
+              label={t('spectators.awards')}
+              onPress={() =>
+                router.push({
+                  pathname: '/(authenticated)/awards',
+                  params: tournamentId ? { tournamentId } : {},
+                })
+              }
+            />
+          )}
+          {focused && data && !selected && (
+            <Text accessibilityRole="alert" className="text-destructive">
+              {t('spectators.missingEntry')}
+            </Text>
+          )}
           <Text accessibilityRole="header" className="text-xl font-bold">
             {t('spectators.history')}
           </Text>
@@ -140,10 +184,42 @@ export default function ScoreHistoryScreen() {
           label += ' · ' + Object.values(match.names).join(', ');
         if (question)
           label = pickemLabels(question, tournament, undefined, t).heading;
+        const highlighted = selected === item;
+        const stepId = match?.step_id;
+        const canOpen = Boolean(question || stepId);
         return (
-          <View
+          <Pressable
             accessible
-            className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3"
+            accessibilityRole={canOpen ? 'button' : undefined}
+            accessibilityState={{ selected: highlighted }}
+            disabled={!canOpen}
+            onPress={() => {
+              if (stepId)
+                router.push({
+                  pathname:
+                    '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]',
+                  params: {
+                    tournamentId: item.tournament_id,
+                    stepId,
+                    matchId: item.subject_id,
+                  },
+                });
+              else if (question)
+                router.push({
+                  pathname:
+                    '/(authenticated)/tournaments/[tournamentId]/pickem',
+                  params: {
+                    tournamentId: item.tournament_id,
+                    questionId: item.subject_id,
+                  },
+                });
+            }}
+            className={
+              'flex-row items-center gap-3 rounded-2xl border p-3 ' +
+              (highlighted
+                ? 'border-primary bg-accent'
+                : 'border-border bg-card')
+            }
           >
             <View
               className={
@@ -182,7 +258,7 @@ export default function ScoreHistoryScreen() {
               {delta > 0 ? '+' : ''}
               {pts(delta)}
             </Text>
-          </View>
+          </Pressable>
         );
       }}
     />

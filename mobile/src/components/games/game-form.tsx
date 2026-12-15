@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/pictures/Picture';
+import { changedGallery } from '@/features/games/pictures';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import Add01Icon from '@hugeicons/core-free-icons/Add01Icon';
@@ -16,7 +18,7 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import type { GameFieldErrors, GameValues } from '@/features/games/types';
+import type { GameFieldErrors, GameValues, Game } from '@/features/games/types';
 import { validateGame } from '@/features/games/validation';
 import { gameErrorKey, gameFieldErrors } from '@/features/games/errors';
 import { useTranslation } from '@/i18n';
@@ -25,11 +27,11 @@ export function GameForm({
   initial,
   onSave,
 }: {
-  initial: GameValues;
+  initial: Omit<Game, 'id'>;
   onSave: (values: GameValues) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState<GameValues>(initial);
   const [fields, setFields] = useState<GameFieldErrors>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -51,6 +53,16 @@ export function GameForm({
   async function submit() {
     if (pending.current) return;
     const invalid = validateGame(values);
+    if (
+      changedGallery(initial.images, values.images) &&
+      values.images.some(
+        (image) =>
+          typeof image === 'string' &&
+          image &&
+          !image.startsWith('/pictures/games/'),
+      )
+    )
+      invalid.images = 'pictures.replaceLegacy';
     setFields(invalid);
     setError('');
     if (Object.keys(invalid).length) return;
@@ -116,24 +128,20 @@ export function GameForm({
               <Text variant="small">
                 {t('games.imageNumber', { number: index + 1 })}
               </Text>
-              <Input
-                accessibilityLabel={t('games.imageNumber', {
-                  number: index + 1,
-                })}
-                value={uri}
-                onChangeText={(value) =>
+              <PicturePicker
+                kind="games"
+                removable={false}
+                disabled={saving}
+                existing={typeof uri === 'string' ? uri : null}
+                value={typeof uri === 'string' ? undefined : uri}
+                onChange={(choice) =>
                   update(
                     'images',
-                    values.images.map((image, imageIndex) =>
-                      imageIndex === index ? value : image,
+                    values.images.map((image, i) =>
+                      index === i ? (choice ?? '') : image,
                     ),
                   )
                 }
-                editable={!saving}
-                invalid={Boolean(fields.images)}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
               />
               <View className="flex-row justify-end gap-2">
                 <Button
