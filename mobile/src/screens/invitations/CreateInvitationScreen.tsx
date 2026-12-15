@@ -82,6 +82,7 @@ function Create({
         .includes(search.trim().toLocaleLowerCase()),
   );
   const target = resource.data;
+  const hasTeamRole = type === 'team' || type === 'tournament_team';
   const allowed =
     target &&
     (type === 'tournament'
@@ -113,7 +114,7 @@ function Create({
         ...(mode === 'user'
           ? { recipient_id: recipient }
           : { max_uses: Number(uses) }),
-        ...(type !== 'tournament' ? { role } : {}),
+        ...(hasTeamRole ? { role } : {}),
         ...(ttl !== 'default' ? { expires_in_hours: Number(ttl) } : {}),
       });
       if (active.current) setCreated(result);
@@ -321,7 +322,7 @@ function Create({
               />
             </View>
           )}
-          {type !== 'tournament' ? (
+          {hasTeamRole ? (
             <StepOptionSelect
               label={t('invitations.role')}
               value={role}

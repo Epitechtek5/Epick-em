@@ -1,4 +1,6 @@
 import type { IconSvgElement } from '@hugeicons/react-native';
+import TrophyIcon from '@hugeicons/core-free-icons/TrophyIcon';
+import Award01Icon from '@hugeicons/core-free-icons/Award01Icon';
 import UserCircleIcon from '@hugeicons/core-free-icons/UserCircleIcon';
 import Mail01Icon from '@hugeicons/core-free-icons/Mail01Icon';
 import HelpCircleIcon from '@hugeicons/core-free-icons/HelpCircleIcon';
@@ -20,6 +22,9 @@ export default function ProfileHomeScreen() {
   const copy = useGuideCopy();
   const { t } = useTranslation();
   const rows: [string, Href, IconSvgElement][] = [
+    [t('spectators.title'), '/(authenticated)/leaderboard', TrophyIcon],
+    [t('spectators.groups'), '/(authenticated)/groups', UserGroupIcon],
+    [t('spectators.awards'), '/(authenticated)/awards', Award01Icon],
     [copy.teams, '/(authenticated)/my-teams', UserGroupIcon],
     [copy.inbox, '/(authenticated)/invitations', Mail01Icon],
     [copy.account, '/(authenticated)/account', Settings01Icon],
@@ -53,7 +58,7 @@ export default function ProfileHomeScreen() {
             icon={icon}
             onPress={() => router.push(href)}
             tint={
-              label === copy.inbox
+              label === copy.inbox || icon === TrophyIcon
                 ? 'amber'
                 : label === copy.help
                   ? 'sky'

@@ -140,6 +140,14 @@ Android runtime verification on 2026-11-24 used the real generic JSON-file conne
 
 Validation passed: 459 mobile tests in 60 suites, lint, TypeScript, formatting, Expo compatibility/configuration, strict dependency audits (zero vulnerabilities), Android/iOS JavaScript exports, and the Android Release APK build. The external API suite passed eleven tests plus its separately enabled PostgreSQL/Redis integration test, now exercising background acceptance and eventual projection. The updated APK preserved the signed-in Google account and opened the existing live start.gg tournament and its phases. A fresh interactive Google login remains a manual verification step.
 
+## Spectator rankings and rewards (#242)
+
+1. Prepare two spectators with resolved picks, a private group, a third non-member and a season containing the tournament. Invite the spectators through the existing invitation service.
+2. On Android, accept the invitation from Profile → Invitations. Compare the personal rank, podium and totals in Global, Tournament, Season and Group. Verify that tied players retain the server rank.
+3. From My groups, open a match before and after lock and a closed Pick’em question. Only closed choices should identify members. Check that the non-member cannot open the private standings and that signing out closes authenticated views.
+4. Correct a result that changes the leader and breaks a streak. Check the live point delta, the old and new points in My points, and the revoked badge with TalkBack. Repeat with the app backgrounded and verify reconciliation on resume.
+5. Confirm leaving the group, return to its previous screen and verify that the standings and named choices have disappeared. The owner cannot leave.
+
 ## Mobile predictions and Pick’em (#238)
 
 Use an isolated demo database and the Android development build described in
