@@ -38,7 +38,7 @@ function readStatus(raw: string | null): TournamentStatus | '' {
 export default function TournamentsPage() {
   const { t } = useI18n()
   useDocumentTitle(t('tournaments.title'))
-  const { isAdmin } = useAuth()
+  const { isAdmin, role } = useAuth()
   const notice = readNotice(useLocation().state)
   const [params, setParams] = useSearchParams()
   const page = readPage(params.get('page'))
@@ -139,11 +139,13 @@ export default function TournamentsPage() {
                   <Icon icon={Task01Icon} />
                   {t('tournaments.templates.link')}
                 </Link>
-                <Link to="/tournaments/new" className={cn(buttonVariants(), 'bg-white text-violet-800 hover:bg-violet-50')}>
-                  <Icon icon={Add01Icon} />
-                  {t('tournaments.create')}
-                </Link>
               </>
+            ) : null}
+            {isAdmin || role === 'user' ? (
+              <Link to="/tournaments/new" className={cn(buttonVariants(), 'bg-white text-violet-800 hover:bg-violet-50')}>
+                <Icon icon={Add01Icon} />
+                {t('tournaments.create')}
+              </Link>
             ) : null}
           </div>
         </div>

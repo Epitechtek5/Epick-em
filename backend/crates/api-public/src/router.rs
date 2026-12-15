@@ -26,6 +26,7 @@ fn api_routes(cfg: &mut ServiceConfig) {
     cfg.service(health)
         .service(hello)
         .configure(crate::auth::routes)
+        .configure(crate::pictures::routes)
         .configure(crate::password_reset::routes)
         .configure(crate::verification::routes)
         .configure(crate::security::routes)
@@ -87,7 +88,11 @@ pub fn app(
         .app_data(web::Data::new(state))
         .app_data(web::PayloadConfig::new(5 * 1024 * 1024))
         // Corps JSON, identifiant ou paramètres invalides : même format d'erreur que les handlers.
-        .app_data(web::JsonConfig::default().error_handler(|err, _| ApiError::from(err).into()))
+        .app_data(
+            web::JsonConfig::default()
+                .limit(2_800_000)
+                .error_handler(|err, _| ApiError::from(err).into()),
+        )
         .app_data(web::PathConfig::default().error_handler(|_, _| ApiError::NotFound.into()))
         .app_data(
             web::QueryConfig::default()
@@ -144,6 +149,7 @@ mod tests {
     fn spec_matches_route_policy() {
         let spec = openapi();
         assert!(!spec.paths.paths.is_empty());
+        let mut operation_ids = std::collections::HashSet::new();
         for (path, item) in &spec.paths.paths {
             let operations = [
                 ("GET", &item.get),
@@ -154,6 +160,11 @@ mod tests {
             ];
             for (method, op) in operations {
                 let Some(op) = op else { continue };
+                let operation_id = op.operation_id.as_deref().expect("operation ID");
+                assert!(
+                    operation_ids.insert(operation_id),
+                    "Duplicate OpenAPI operation ID {operation_id}"
+                );
                 let protected = route_policy(path) != RoutePolicy::Public;
                 let documented = op.security.as_ref().is_some_and(|s| !s.is_empty());
                 assert_eq!(

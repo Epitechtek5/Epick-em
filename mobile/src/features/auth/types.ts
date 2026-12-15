@@ -1,4 +1,6 @@
+import type { PictureInput } from '@/features/pictures/api';
 export interface RegisterRequest {
+  picture?: PictureInput;
   username: string;
   password: string;
   email: string;

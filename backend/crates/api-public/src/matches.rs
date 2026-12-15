@@ -145,7 +145,7 @@ struct ResultEntry {
 }
 
 #[derive(Deserialize, ToSchema)]
-struct StatusRequest {
+struct MatchStatusRequest {
     /// `ongoing`, `finished` ou `cancelled`.
     status: MatchStatus,
 }
@@ -742,6 +742,7 @@ async fn save_results(
 /// vainqueur (`win`) est placé dans le match suivant (`next_match_id`). Quand tous les matchs de
 /// tous les groupes de l'étape sont terminés ou annulés, l'étape est clôturée (`step_closed`).
 #[utoipa::path(
+    operation_id = "set_match_status",
     post,
     path = "/tournaments/{id}/steps/{step_id}/matches/{match_id}/status",
     tag = "matches",
@@ -751,7 +752,7 @@ async fn save_results(
         ("step_id" = Uuid, Path, description = "Identifiant de l'étape"),
         ("match_id" = Uuid, Path, description = "Identifiant du match"),
     ),
-    request_body = StatusRequest,
+    request_body = MatchStatusRequest,
     responses(
         (status = 200, description = "Match mis à jour, avec l'étape clôturée s'il y a lieu", body = MatchOutcome),
         (status = 400, description = "Participants ou résultats incompatibles avec ce statut", body = ErrorResponse),
@@ -766,7 +767,7 @@ async fn set_status(
     state: web::Data<AppState>,
     claims: web::ReqData<Claims>,
     path: web::Path<(Uuid, Uuid, Uuid)>,
-    body: web::Json<StatusRequest>,
+    body: web::Json<MatchStatusRequest>,
 ) -> Result<HttpResponse, ApiError> {
     let (tournament_id, step_id, match_id) = path.into_inner();
     let tournament = find_tournament(&state, tournament_id).await?;

@@ -22,10 +22,11 @@ interface ServerOptions {
   settings?: Partial<UserSettings>
   failLoad?: number
   failPatch?: boolean
+  failPicture?: boolean
 }
 
 // Serveur simulé : GET/PATCH /me/settings (fusion partielle comme api-public) et
-// GET /me, PATCH /me/update pour la photo.
+// GET /me, PUT/DELETE /pictures/users/{id}.
 function serve(options: ServerOptions = {}) {
   const state = {
     settings: {
@@ -62,14 +63,14 @@ function serve(options: ServerOptions = {}) {
     }
     if (path === '/account/security') return jsonResponse(200, SECURITY)
     if (path === '/me' && method === 'GET') return jsonResponse(200, state.profile)
-    if (path === '/me/update' && method === 'PATCH') {
-      const body = JSON.parse(String(init.body)) as { picture_url: string }
-      state.profileUpdates.push(body)
-      state.profile = { ...state.profile, picture_url: body.picture_url || null }
-      return jsonResponse(200, state.profile)
+    if (path === '/pictures/defaults') return jsonResponse(200, [{ id: '1', data_url: 'data:image/png;base64,QQ==' }])
+    if (path === `/pictures/users/${PROFILE.id}`) {
+      if (options.failPicture) return jsonResponse(400, { errors: { picture: 'Invalid image' } })
+      state.profileUpdates.push(method === 'DELETE' ? null : JSON.parse(String(init.body)))
+      return jsonResponse(204)
     }
     return jsonResponse(404, { error: 'not_found' })
-  })
+  }, { pictures: true })
   return { state, fetchMock }
 }
 
@@ -224,50 +225,47 @@ describe('photo de profil', () => {
     const user = userEvent.setup()
     openAccount()
 
-    const field = await screen.findByLabelText('Adresse de la photo')
-    expect(field).toHaveValue('')
-    expect(screen.queryByRole('button', { name: 'Retirer la photo' })).not.toBeInTheDocument()
-
-    await user.type(field, 'https://img.example/alice.png')
-    await user.click(screen.getByRole('button', { name: 'Enregistrer la photo' }))
-
+    await user.click(await screen.findByRole('button', { name: 'Image par défaut 1' }))
+    const save = screen.getByRole('button', { name: 'Enregistrer la photo' })
+    await user.click(save)
     expect(await screen.findByText('Photo de profil enregistrée.')).toBeInTheDocument()
-    // Avatar de l'en-tête : dans le lien « Mon compte ».
     const header = screen.getByRole('link', { name: 'Mon compte' })
-    await waitFor(() =>
-      expect(header.querySelector('img[src="https://img.example/alice.png"]')).not.toBeNull(),
-    )
+    expect(header.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,QQ==')
 
-    await user.clear(field)
-    await user.type(field, 'https://img.example/alice-2.png')
-    await user.click(screen.getByRole('button', { name: 'Enregistrer la photo' }))
-    await waitFor(() =>
-      expect(header.querySelector('img[src="https://img.example/alice-2.png"]')).not.toBeNull(),
-    )
+    const field = screen.getByLabelText('Importer')
+    await user.upload(field, new File(['B'], 'avatar.webp', { type: 'image/webp' }))
+    await waitFor(() => expect(save).toBeEnabled())
+    await user.click(save)
+    await waitFor(() => expect(header.querySelector('img')).toHaveAttribute('src', 'data:image/webp;base64,Qg=='))
 
-    await user.click(screen.getByRole('button', { name: 'Retirer la photo' }))
-
+    await user.click(screen.getByRole('button', { name: 'Retirer l’image' }))
+    await user.click(save)
     expect(await screen.findByText('Photo de profil retirée.')).toBeInTheDocument()
-    expect(field).toHaveValue('')
-    expect(header.querySelector('img[src^="https://img.example"]')).toBeNull()
+    expect(header.querySelector('img')).toBeNull()
     expect(within(header).getByText('AL')).toBeInTheDocument()
-    expect(state.profileUpdates).toEqual([
-      { picture_url: 'https://img.example/alice.png' },
-      { picture_url: 'https://img.example/alice-2.png' },
-      { picture_url: '' },
-    ])
+    expect(state.profileUpdates).toEqual([{ preset: '1' }, { data_url: 'data:image/webp;base64,Qg==' }, null])
   })
 
-  it('refuse une adresse invalide sans appeler le serveur', async () => {
+  it('conserve le choix pour réessayer après un refus du serveur', async () => {
+    const { state } = serve({ failPicture: true })
+    const user = userEvent.setup()
+    openAccount()
+    const preset = await screen.findByRole('button', { name: 'Image par défaut 1' })
+    await user.click(preset)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la photo' }))
+    expect(await screen.findByText(/Image non enregistrée/)).toBeInTheDocument()
+    expect(preset).toHaveAttribute('aria-pressed', 'true')
+    expect(state.profileUpdates).toEqual([])
+  })
+
+  it('refuse une photo de plus de 2 Mio sans envoi', async () => {
     const { state } = serve()
     const user = userEvent.setup()
     openAccount()
-
-    await user.type(await screen.findByLabelText('Adresse de la photo'), 'ftp://img.example/a b.png')
-    await user.click(screen.getByRole('button', { name: 'Enregistrer la photo' }))
-
-    expect(await screen.findByText(/Saisissez une adresse http\(s\) valide/, { selector: 'p' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Adresse de la photo')).toHaveAttribute('aria-invalid', 'true')
+    const file = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' })
+    await user.upload(await screen.findByLabelText('Importer'), file)
+    expect(await screen.findByText(/Choisissez une image fixe/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enregistrer la photo' })).toBeDisabled()
     expect(state.profileUpdates).toEqual([])
   })
 })

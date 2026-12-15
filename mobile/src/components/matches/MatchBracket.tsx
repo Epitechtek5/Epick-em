@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -53,9 +53,13 @@ function boundedTranslation(
 export function MatchBracket({
   context,
   open,
+  actions,
+  selectedId,
 }: {
   context: Pick<MatchContext, 'matches' | 'names'> &
     Partial<Pick<MatchContext, 'groups'>>;
+  actions?: ReactNode;
+  selectedId?: string;
   open: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -260,47 +264,50 @@ export function MatchBracket({
 
   return (
     <View className="min-h-0 flex-1 gap-2">
-      <View className="flex-row items-center justify-end gap-1">
-        <Button
-          variant="outline"
-          size="icon"
-          accessibilityLabel={t('matches.zoomOut')}
-          testID="bracket-zoom-out"
-          onPress={() => changeZoom(-0.2)}
-        >
-          <Icon icon={ZoomOutIcon} />
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="min-w-16 px-2"
-          accessibilityLabel={t('matches.resetZoom')}
-          testID="bracket-reset-zoom"
-          onPress={resetZoom}
-        >
-          <Text>{zoomPercent}%</Text>
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          accessibilityLabel={t('matches.zoomIn')}
-          disabled={zoomPercent >= MAX_ZOOM * 100}
-          testID="bracket-zoom-in"
-          onPress={() => changeZoom(0.2)}
-        >
-          <Icon icon={ZoomInIcon} />
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="px-2"
-          accessibilityLabel={t('matches.fitToScreen')}
-          testID="bracket-fit"
-          onPress={() => fitGraph()}
-        >
-          <Icon icon={FitToScreenIcon} />
-          <Text>{t('matches.fit')}</Text>
-        </Button>
+      <View className="flex-row flex-wrap items-center justify-between gap-1">
+        {actions}
+        <View className="ml-auto flex-row items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon"
+            accessibilityLabel={t('matches.zoomOut')}
+            testID="bracket-zoom-out"
+            onPress={() => changeZoom(-0.2)}
+          >
+            <Icon icon={ZoomOutIcon} />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-w-16 px-2"
+            accessibilityLabel={t('matches.resetZoom')}
+            testID="bracket-reset-zoom"
+            onPress={resetZoom}
+          >
+            <Text>{zoomPercent}%</Text>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            accessibilityLabel={t('matches.zoomIn')}
+            disabled={zoomPercent >= MAX_ZOOM * 100}
+            testID="bracket-zoom-in"
+            onPress={() => changeZoom(0.2)}
+          >
+            <Icon icon={ZoomInIcon} />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="px-2"
+            accessibilityLabel={t('matches.fitToScreen')}
+            testID="bracket-fit"
+            onPress={() => fitGraph()}
+          >
+            <Icon icon={FitToScreenIcon} />
+            {!actions && <Text>{t('matches.fit')}</Text>}
+          </Button>
+        </View>
       </View>
 
       {showRegionNavigation ? (
@@ -402,6 +409,7 @@ export function MatchBracket({
                 <BracketMatchCard
                   match={match}
                   context={context}
+                  selected={selectedId === match.id}
                   onPress={() => open(match.id)}
                 />
               </View>

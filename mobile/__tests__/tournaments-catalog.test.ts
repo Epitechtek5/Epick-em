@@ -47,6 +47,13 @@ const base: Tournament = {
 
 beforeEach(() => jest.clearAllMocks());
 
+it('searches catalog game names without fetching individual games', () => {
+  const match = { ...base, id: 'rocket', game_name: 'Rocket League' };
+  expect(filterTournaments([base, match], { name: ' ROCKET ' })).toEqual([
+    match,
+  ]);
+});
+
 it('applies case-insensitive search, participant and complete date ranges', () => {
   const other = {
     ...base,

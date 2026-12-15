@@ -82,7 +82,6 @@ it('creates, edits and deletes a global team with the shared Bearer transport', 
     game_id: other,
     name: 'Vitality',
     tag: 'VIT',
-    picture_url: 'https://example.org/team.png',
   });
   expect(fetch).toHaveBeenLastCalledWith(
     `${base}/teams`,
@@ -92,7 +91,6 @@ it('creates, edits and deletes a global team with the shared Bearer transport', 
         game_id: other,
         name: 'Vitality',
         tag: 'VIT',
-        picture_url: 'https://example.org/team.png',
       }),
     }),
   );
@@ -164,12 +162,12 @@ it('creates independent tournament teams and copies only selected global members
     `${base}/tournaments/${id}/teams?limit=20&offset=20`,
     expect.anything(),
   );
-  await updateTournamentTeam('token', id, { picture_url: '' });
+  await updateTournamentTeam('token', id, { tag: '' });
   expect(fetch).toHaveBeenLastCalledWith(
     `${base}/tournament-teams/${id}`,
     expect.objectContaining({
       method: 'PATCH',
-      body: '{"picture_url":""}',
+      body: '{"tag":""}',
     }),
   );
   jest.mocked(fetch).mockResolvedValue(response(204));

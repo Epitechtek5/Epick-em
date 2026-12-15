@@ -7,7 +7,7 @@ import {
   ViewIcon,
 } from '@hugeicons/core-free-icons'
 
-import { GameImage } from '@/components/games/GameImage'
+import { TournamentCover } from './TournamentCover'
 import { Icon } from '@/components/ui/icon'
 import { formatDateRange, formatDateTime, teamFormatMessage } from '@/features/tournaments/format'
 import { participantTypeLabelKey } from '@/features/tournaments/labels'
@@ -20,6 +20,7 @@ interface TournamentPreviewProps {
   values: TournamentValues
   status: TournamentStatus
   // Jeu résolu (nom et image), absent tant qu'aucun jeu n'est choisi.
+  picture?: string | null
   game?: { name: string; image?: string }
   // Création : le jeu fait partie des champs obligatoires.
   creating: boolean
@@ -27,7 +28,7 @@ interface TournamentPreviewProps {
 
 // Aperçu en direct de la carte du catalogue et des champs obligatoires remplis. Purement
 // informatif : la validation et les messages d'erreur restent ceux du formulaire.
-export function TournamentPreview({ values, status, game, creating }: TournamentPreviewProps) {
+export function TournamentPreview({ values, status, game, picture, creating }: TournamentPreviewProps) {
   const { t, lang } = useI18n()
   const team = values.participant_type === 'team'
   const name = values.name.trim()
@@ -62,8 +63,8 @@ export function TournamentPreview({ values, status, game, creating }: Tournament
 
       <div className="overflow-hidden rounded-2xl bg-card text-card-foreground shadow-sm ring-1 ring-foreground/10">
         <div className="relative">
-          <GameImage src={game?.image} name={game?.name ?? ''} className="aspect-[16/7]" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 to-black/0" aria-hidden="true" />
+          <TournamentCover source={picture} name={name} gameImage={game?.image} gameName={game?.name ?? ''} />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-black/0 to-black/0" aria-hidden="true" />
           <TournamentStatusBadge status={status} className="absolute top-3 left-3 shadow-sm" />
         </div>
         <div className="grid gap-3 p-4">

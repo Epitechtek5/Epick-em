@@ -83,7 +83,7 @@ struct ChannelPatch {
 /// Modification partielle des réglages : seuls les champs fournis changent.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-struct UpdateSettingsRequest {
+struct UpdateUserSettingsRequest {
     language: Option<Language>,
     theme: Option<Theme>,
     /// Préférences par catégorie (`tournaments`, `teams`, `matches`, `predictions`, `pickem`,
@@ -124,7 +124,7 @@ async fn get_settings(
     path = "/me/settings",
     tag = "settings",
     security(("bearer" = [])),
-    request_body = UpdateSettingsRequest,
+    request_body = UpdateUserSettingsRequest,
     responses(
         (status = 200, description = "Réglages après modification", body = UserSettings),
         (status = 400, description = "Requête invalide", body = ErrorResponse),
@@ -136,9 +136,9 @@ async fn get_settings(
 async fn update_settings(
     state: web::Data<AppState>,
     claims: web::ReqData<Claims>,
-    body: web::Json<UpdateSettingsRequest>,
+    body: web::Json<UpdateUserSettingsRequest>,
 ) -> Result<HttpResponse, ApiError> {
-    let UpdateSettingsRequest {
+    let UpdateUserSettingsRequest {
         language,
         theme,
         notifications,

@@ -21,7 +21,13 @@ import { listSteps } from '@/features/steps/api';
 import { useTranslation } from '@/i18n';
 import { FriendResults, PicksDialog, type FriendSubject } from './FriendPicks';
 
-export function GroupPicks({ groupId }: { groupId: string }) {
+export function GroupPicks({
+  groupId,
+  tournament,
+}: {
+  groupId: string;
+  tournament?: NamedScope;
+}) {
   const { t } = useTranslation();
   const { token, user } = useAuth();
   const [kind, setKind] = useState<PickKind>();
@@ -46,7 +52,15 @@ export function GroupPicks({ groupId }: { groupId: string }) {
           back={() => (subject ? setSubject(undefined) : setKind(undefined))}
         >
           <View className={subject ? 'hidden' : 'flex-1'}>
-            <PickBrowser kind={kind} onSelect={setSubject} />
+            {tournament ? (
+              <PickList
+                tournament={tournament}
+                kind={kind}
+                onSelect={setSubject}
+              />
+            ) : (
+              <PickBrowser kind={kind} onSelect={setSubject} />
+            )}
           </View>
           {subject && <FriendResults groupId={groupId} subject={subject} />}
         </PicksDialog>

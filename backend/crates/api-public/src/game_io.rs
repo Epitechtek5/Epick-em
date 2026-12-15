@@ -3,7 +3,7 @@
 //! Le même format sert aux deux sens : un fichier exporté se réimporte sans perte.
 //!
 //! - JSON : `{ "version": 1, "games": [{ "name", "description", "images": [], "stats": [] }] }` ;
-//! - CSV : en-tête `name,description,images,stats` ; `images` sépare les URLs par une espace
+//! - CSV : en-tête `name,description,images,stats` ; `images` reste vide
 //!   (une URL n'en contient jamais) et `stats` contient le tableau JSON des statistiques.
 //!
 //! Règle de composition : les statistiques sont des valeurs opaques pour ce niveau. Il ne
@@ -164,7 +164,8 @@ pub(crate) async fn export_games(
         games.push(ExportedGame {
             name: game.name,
             description: game.description,
-            images: game.images,
+            // Local binary objects do not belong in portable metadata exports.
+            images: Vec::new(),
             stats,
         });
     }

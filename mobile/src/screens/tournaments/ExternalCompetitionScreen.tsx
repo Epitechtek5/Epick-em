@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useResultAnnouncement } from '@/features/tournaments/live';
 import { useTournamentSource } from '@/features/tournaments/source-context';
 import type {
   ExternalEvent,
@@ -33,6 +34,23 @@ export default function ExternalCompetitionScreen({
         event?.entrants.map((item) => [item.external_id, item.name]) ?? [],
       ),
     [event],
+  );
+  useResultAnnouncement(
+    [tournamentId, event?.external_id, tab].join(':'),
+    tab === 'standings'
+      ? JSON.stringify(event?.standings)
+      : tab === 'matches'
+        ? JSON.stringify(
+            event?.matches.map(
+              ({ external_id, state, slots, winner_entrant_id }) => [
+                external_id,
+                state,
+                slots,
+                winner_entrant_id,
+              ],
+            ),
+          )
+        : undefined,
   );
   if (!source || !event) return <ScreenState message={t('external.noData')} />;
   // Canonical arrays are kept separate by event; source identifiers are not global.

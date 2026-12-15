@@ -105,7 +105,7 @@ export async function listTournamentTeams(
   })
 }
 
-// De zéro (name/tag/picture_url) ou par copie d'une équipe globale possédée (team_id, et
+// De zéro (name/tag) ou par copie d'une équipe globale possédée (team_id, et
 // member_ids pour ne garder qu'une partie des membres actifs ; le propriétaire est toujours gardé).
 export async function createTournamentTeam(tournamentId: string, input: TournamentTeamCreate) {
   const body =

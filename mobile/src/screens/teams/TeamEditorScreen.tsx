@@ -1,3 +1,4 @@
+import { savePicture, type PictureChoice } from '@/features/pictures/api';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -20,7 +21,7 @@ import { changedTeamFields, ownsTeam } from '@/features/teams/validation';
 import type { Team, TeamValues, TournamentTeam } from '@/features/teams/types';
 import { useTranslation } from '@/i18n';
 
-const EMPTY: TeamValues = { name: '', tag: '', picture_url: '' };
+const EMPTY: TeamValues = { name: '', tag: '' };
 
 type EditorMode =
   'global-create' | 'global-edit' | 'tournament-create' | 'tournament-edit';
@@ -35,6 +36,8 @@ function TeamEditor({ mode }: { mode: EditorMode }) {
   const [selectedGame, setSelectedGame] = useState<Game | null>(null);
   const [message, setMessage] = useState('');
   const isGlobal = mode.startsWith('global');
+  const kind = isGlobal ? 'teams' : 'tournament-teams';
+  const [saved, setSaved] = useState<{ id: string; values: TeamValues }>();
   const editing = mode.endsWith('edit');
   const loadTeam = useCallback(
     async (accessToken: string): Promise<Team | TournamentTeam | null> => {
@@ -65,72 +68,65 @@ function TeamEditor({ mode }: { mode: EditorMode }) {
     ? {
         name: team.name,
         tag: team.tag ?? '',
-        picture_url: team.picture_url ?? '',
       }
     : EMPTY;
 
-  async function save(values: TeamValues) {
+  async function save(values: TeamValues, picture?: PictureChoice) {
     if (!token) return;
+    setMessage('');
+    let teamId = saved?.id ?? team?.id;
+    const input = {
+      name: values.name.trim(),
+      tag: values.tag.trim() || undefined,
+    };
     try {
-      if (editing && team) {
-        const changes = changedTeamFields(initial, values);
-        if (Object.keys(changes).length === 0) {
+      if (teamId) {
+        const changes = changedTeamFields(saved?.values ?? initial, values);
+        if (Object.keys(changes).length) {
+          if (isGlobal) await updateTeam(token, teamId, changes);
+          else await updateTournamentTeam(token, teamId, changes);
+        } else if (picture === undefined && !saved) {
           setMessage(t('form.noChanges'));
           return;
         }
-        if (isGlobal) await updateTeam(token, team.id, changes);
-        else await updateTournamentTeam(token, team.id, changes);
-        router.replace(
-          isGlobal
-            ? {
-                pathname: '/(authenticated)/teams/[id]',
-                params: { id: team.id },
-              }
-            : {
-                pathname: '/(authenticated)/tournament-teams/[id]',
-                params: { id: team.id },
-              },
-        );
-        return;
-      }
-      const input = {
-        name: values.name.trim(),
-        tag: values.tag.trim() || undefined,
-        picture_url: values.picture_url.trim() || undefined,
-      };
-      if (isGlobal) {
+      } else if (isGlobal) {
         if (!selectedGame) {
           setMessage(t('teams.validation.game'));
           return;
         }
-        const created = await createTeam(token, {
-          ...input,
-          game_id: selectedGame.id,
-        });
-        router.replace({
-          pathname: '/(authenticated)/teams/[id]',
-          params: { id: created.id },
-        });
+        teamId = (
+          await createTeam(token, { ...input, game_id: selectedGame.id })
+        ).id;
       } else if (tournamentId) {
-        const created = await createTournamentTeam(token, tournamentId, input);
-        router.replace({
-          pathname: '/(authenticated)/tournament-teams/[id]',
-          params: { id: created.id },
-        });
-      }
+        teamId = (await createTournamentTeam(token, tournamentId, input)).id;
+      } else return;
     } catch (caught) {
       throw new Error(teamErrorMessage(caught, t));
     }
+    try {
+      await savePicture(token, kind, teamId, picture);
+    } catch {
+      setSaved({ id: teamId, values });
+      throw new Error(t('pictures.saveFailed'));
+    }
+    router.replace({
+      pathname: isGlobal
+        ? '/(authenticated)/teams/[id]'
+        : '/(authenticated)/tournament-teams/[id]',
+      params: { id: teamId },
+    });
   }
 
   return (
     <TeamForm
       key={team?.id ?? 'new'}
       initial={initial}
+      kind={kind}
+      existing={team?.picture_url}
       onSave={save}
       beforeFields={
         <View className="gap-4">
-          {!editing && isGlobal ? (
+          {!editing && !saved && isGlobal ? (
             <GameFilterSelect
               selectedGame={selectedGame}
               onSelect={(game) => {

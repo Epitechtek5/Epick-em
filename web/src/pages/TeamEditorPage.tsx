@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/PicturePicker'
+import { usePictureEditor } from '@/features/pictures'
 import { ArrowLeft01Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -47,6 +49,7 @@ export default function TeamEditorPage() {
 
   const cancel = () => navigate(editing ? `/teams/${id}` : '/teams')
   const team = editing && state.status === 'success' && !Array.isArray(state.data) ? state.data : null
+  const picture = usePictureEditor('teams', team?.picture_url)
   const games = !editing && state.status === 'success' && Array.isArray(state.data) ? state.data : null
 
   async function submit(values: TeamValues, gameId: string) {
@@ -57,20 +60,20 @@ export default function TeamEditorPage() {
     try {
       if (team) {
         const changes = changedTeamFields(teamValues(team), values)
-        if (Object.keys(changes).length === 0) {
+        if (!picture.changed && Object.keys(changes).length === 0) {
           setUnchanged(true)
           return
         }
-        const saved = await updateTeam(team.id, changes)
+        const saved = Object.keys(changes).length === 0 ? team : await updateTeam(team.id, changes)
         navigate(`/teams/${saved.id}`, {
           replace: true,
-          state: { notice: { key: 'teams.updated', params: { name: saved.name } } },
+          state: { notice: { key: await picture.save(saved.id, 'teams.updated'), params: { name: saved.name } } },
         })
       } else {
         const created = await createTeam({ game_id: gameId, ...trimmedInput(values) })
         navigate(`/teams/${created.id}`, {
           replace: true,
-          state: { notice: { key: 'teams.created', params: { name: created.name } } },
+          state: { notice: { key: await picture.save(created.id, 'teams.created'), params: { name: created.name } } },
         })
       }
     } catch (error) {
@@ -146,7 +149,8 @@ export default function TeamEditorPage() {
           initialGameId={games?.some((game) => game.id === search.get('game')) ? (search.get('game') ?? '') : ''}
           clearHint={Boolean(team)}
           submitLabel={team ? t('common.save') : t('teams.create')}
-          busy={busy}
+          picture={<PicturePicker {...picture.props} disabled={busy || picture.reading} />}
+          busy={busy || picture.reading}
           serverErrors={serverErrors}
           formError={formError}
           onSubmit={submit}

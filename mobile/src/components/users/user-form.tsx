@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/pictures/Picture';
+import type { PictureChoice } from '@/features/pictures/api';
 import { useTranslation } from '@/i18n';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -24,7 +26,10 @@ interface UserFormProps {
   user: User & { email?: string | null; picture_url?: string | null };
   allowRoleEdit?: boolean;
   allowEmailEdit?: boolean;
-  onSave: (changes: UpdateUserRequest) => Promise<void>;
+  onSave: (
+    changes: UpdateUserRequest,
+    picture?: PictureChoice,
+  ) => Promise<void>;
 }
 
 export function UserForm({
@@ -34,10 +39,10 @@ export function UserForm({
   onSave,
 }: UserFormProps) {
   const { t } = useTranslation();
+  const [picture, setPicture] = useState<PictureChoice>();
   const [form, setForm] = useState<UserFormValues>({
     username: user.username,
     email: user.email ?? '',
-    pictureUrl: user.picture_url ?? '',
     password: '',
     confirmPassword: '',
     role: user.role,
@@ -53,15 +58,14 @@ export function UserForm({
     originalUser.id !== user.id ||
     originalUser.username !== user.username ||
     originalUser.role !== user.role ||
-    originalUser.email !== user.email ||
-    originalUser.picture_url !== user.picture_url
+    originalUser.email !== user.email
   ) {
+    if (originalUser.id !== user.id) setPicture(undefined);
     setOriginalUser(user);
     setForm((previous) => ({
       ...previous,
       username: user.username,
       email: user.email ?? '',
-      pictureUrl: user.picture_url ?? '',
       role: user.role,
     }));
   }
@@ -96,11 +100,6 @@ export function UserForm({
       changes.email = normalizedEmail;
     }
 
-    const pictureUrl = form.pictureUrl.trim();
-    if (pictureUrl !== (user.picture_url ?? '')) {
-      changes.picture_url = pictureUrl;
-    }
-
     if (form.password) {
       changes.password = form.password;
     }
@@ -109,7 +108,7 @@ export function UserForm({
       changes.role = form.role;
     }
 
-    if (Object.keys(changes).length === 0) {
+    if (Object.keys(changes).length === 0 && picture === undefined) {
       setError('form.noChanges');
       return;
     }
@@ -119,7 +118,8 @@ export function UserForm({
     setSuccess('');
 
     try {
-      await onSave(changes);
+      await onSave(changes, picture);
+      setPicture(undefined);
       setForm((previous) => ({
         ...previous,
         password: '',
@@ -177,26 +177,17 @@ export function UserForm({
         </View>
       ) : null}
 
-      <View className="gap-2 border-t border-border pt-4">
-        <Text className="text-sm font-medium" nativeID="user-form-picture">
-          {t('account.pictureUrl')}
-        </Text>
-        <Text variant="muted">{t('account.pictureUrlHint')}</Text>
-        <Input
-          accessibilityLabel={t('account.pictureUrl')}
-          accessibilityLabelledBy="user-form-picture"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          invalid={Boolean(errors.pictureUrl)}
-          value={form.pictureUrl}
-          editable={!saving}
-          onChangeText={(value) => updateField('pictureUrl', value)}
-        />
-        {errors.pictureUrl ? (
-          <FormMessage>{t(errors.pictureUrl)}</FormMessage>
-        ) : null}
-      </View>
+      <PicturePicker
+        kind="users"
+        existing={user.picture_url}
+        disabled={saving}
+        value={picture}
+        onChange={(value) => {
+          setPicture(value);
+          setError('');
+          setSuccess('');
+        }}
+      />
 
       <View className="gap-2 border-t border-border pt-4">
         <Text className="text-sm font-medium" nativeID="user-form-password">

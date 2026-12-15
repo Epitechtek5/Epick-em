@@ -1,3 +1,4 @@
+import { usePicture } from '@/features/pictures'
 import { GameController03Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
@@ -13,8 +14,9 @@ interface GameImageProps {
 
 // Image principale ; tuile de repli (fond muted + icône manette) quand il n'y a pas
 // d'image ou qu'elle ne se charge pas — même D.A que l'application mobile.
-export function GameImage({ src, name, className }: GameImageProps) {
+export function GameImage({ src: source, name, className }: GameImageProps) {
   const { t } = useI18n()
+  const src = usePicture(source)
   const [failed, setFailed] = useState<string | null>(null)
   const broken = !src || failed === src
 

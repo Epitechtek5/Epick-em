@@ -70,7 +70,7 @@ export default function TournamentTeamDetailsPage() {
     <div className="grid w-full max-w-6xl gap-6 self-start">
       {!team ? <PageHero icon={UserGroupIcon} title={t('tournamentTeams.details')} /> : null}
 
-      {notice ? <StateMessage kind="success">{t(notice.key, notice.params)}</StateMessage> : null}
+      {notice ? <StateMessage kind={notice.key === 'pictures.partial' ? 'error' : 'success'}>{t(notice.key, notice.params)}</StateMessage> : null}
 
       {state.status === 'loading' ? (
         <StateMessage kind="loading">{t('tournamentTeams.loadingDetails')}</StateMessage>

@@ -1,5 +1,11 @@
+import LayoutListIcon from '@hugeicons/core-free-icons/LayoutListIcon';
+import UserGroupIcon from '@hugeicons/core-free-icons/UserGroupIcon';
+import { Icon } from '@/components/ui/icon';
+import { featuredDuel } from '@/features/matches/duel';
+import { LiveDuel } from '@/components/matches/LiveDuel';
+import { SpectatorLinks } from '@/components/matches/SpectatorLinks';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTournamentAccess } from '@/features/tournaments/use-tournament-access';
@@ -21,10 +27,17 @@ export default function MatchesScreen({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { height, fontScale } = useWindowDimensions();
+  const [selected, setSelected] = useState<string>();
   const [list, setList] = useState(false);
   const [group, setGroup] = useState('');
   const [status, setStatus] = useState<MatchStatus | ''>('');
-  const state = useMatchContext(group || undefined, status || undefined, scope);
+  const state = useMatchContext(
+    group || undefined,
+    status || undefined,
+    scope,
+    'list',
+  );
   const { data, tournamentId, stepId } = state;
   const { canReferee } = useTournamentAccess(tournamentId);
   if (!data) return <MatchState {...state} />;
@@ -40,12 +53,14 @@ export default function MatchesScreen({
   const bracketCompatible =
     elimination(data.step) && data.step.match_type === 'duel';
   const graph = bracketCompatible && !list;
-  const open = (matchId: string) =>
+  const open = (matchId: string) => {
+    setSelected(matchId);
     router.push({
       pathname:
         '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]',
       params: { ...params, matchId },
     });
+  };
   const sections = new Map<string, typeof data.matches>();
   const sorted = [...data.visible].sort((a, b) => {
     if (data.step.format === 'pool' && a.group_id !== b.group_id)
@@ -73,49 +88,93 @@ export default function MatchesScreen({
   }
 
   if (graph) {
-    return (
-      <View
-        className="flex-1 gap-3 bg-background px-5 pt-5"
-        style={{ paddingBottom: insets.bottom + 12 }}
-      >
-        {refreshNotice}
-        <View className="flex-row flex-wrap gap-2">
-          {canReferee && data.step.status === 'ongoing' ? (
-            <Button
-              size="sm"
-              onPress={() =>
-                router.push({
-                  pathname:
-                    '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/create',
-                  params,
-                })
-              }
-            >
-              <Text>{t('matches.create')}</Text>
-            </Button>
-          ) : null}
-          <Button variant="outline" size="sm" onPress={() => setList(true)}>
-            <Text>{t('matches.list')}</Text>
-          </Button>
+    const featured = featuredDuel(
+      data.matches,
+      selected ?? state.selectedMatchId,
+    );
+    if (featured && selected !== featured.id) setSelected(featured.id);
+    const compact = height < 720 || fontScale > 1.3;
+    const showHero = featured && !compact;
+    const actions = (
+      <View className="flex-row flex-wrap items-center gap-1">
+        {canReferee && data.step.status === 'ongoing' ? (
           <Button
-            variant="outline"
             size="sm"
             onPress={() =>
-              router.navigate({
+              router.push({
                 pathname:
-                  '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]',
+                  '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches/create',
                 params,
               })
             }
           >
-            <Text>{t('steps.groups')}</Text>
+            <Text>{t('matches.create')}</Text>
           </Button>
-        </View>
-        <Text variant="muted">{t('matches.bracketHelp')}</Text>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="icon"
+          accessibilityLabel={t('matches.list')}
+          onPress={() => setList(true)}
+        >
+          <Icon icon={LayoutListIcon} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          accessibilityLabel={t('steps.groups')}
+          onPress={() =>
+            router.navigate({
+              pathname:
+                '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]',
+              params,
+            })
+          }
+        >
+          <Icon icon={UserGroupIcon} />
+        </Button>
+      </View>
+    );
+
+    return (
+      <View
+        className="flex-1 gap-2 bg-background px-4 pt-2"
+        style={{ paddingBottom: insets.bottom + 12 }}
+      >
+        {refreshNotice}
+        {showHero && (
+          <LiveDuel
+            data={data}
+            match={featured}
+            live={!!state.live}
+            open={() => open(featured.id)}
+          />
+        )}
+        <SpectatorLinks tournamentId={tournamentId} inTree />
+        {!featured && <Text variant="muted">{t('matches.bracketHelp')}</Text>}
         {data.matches.length ? (
-          <MatchBracket context={data} open={open} />
+          <MatchBracket
+            actions={actions}
+            context={data}
+            open={open}
+            selectedId={featured?.id}
+          />
         ) : (
-          <ScreenState message={t('matches.empty')} />
+          <>
+            {actions}
+            <ScreenState message={t('matches.empty')} />
+          </>
+        )}
+        {featured && !compact && (
+          <Button onPress={() => open(featured.id)}>
+            <Text>
+              {t(
+                featured.status === 'scheduled'
+                  ? 'spectators.predict'
+                  : 'predictions.yourPrediction',
+              )}
+            </Text>
+          </Button>
         )}
       </View>
     );
@@ -124,6 +183,7 @@ export default function MatchesScreen({
   return (
     <MatchPage>
       {refreshNotice}
+      <SpectatorLinks tournamentId={tournamentId} />
       {canReferee && data.step.status === 'ongoing' && (
         <Button
           onPress={() =>

@@ -49,10 +49,12 @@ export function SegmentBar<K extends string>({
   options,
   selected,
   onSelect,
+  compact = false,
 }: {
   options: readonly { key: K; label: string }[];
   selected: K;
   onSelect: (key: K) => void;
+  compact?: boolean;
 }) {
   return (
     <View>
@@ -68,13 +70,14 @@ export function SegmentBar<K extends string>({
             key={key}
             onPress={() => onSelect(key)}
             className={
-              'min-h-12 justify-center rounded-full px-3.5 ' +
-              (selected === key ? 'bg-primary' : 'bg-muted')
+              'min-h-12 justify-center rounded-full ' +
+              (compact ? 'px-2.5 ' : 'px-3.5 ') +
+              (selected === key ? 'bg-primary' : compact ? '' : 'bg-muted')
             }
           >
             <Text
               className={
-                'font-semibold ' +
+                (compact ? 'text-[13px] font-semibold ' : 'font-semibold ') +
                 (selected === key
                   ? 'text-primary-foreground'
                   : 'text-muted-foreground')

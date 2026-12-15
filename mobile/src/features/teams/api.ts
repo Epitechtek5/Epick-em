@@ -41,7 +41,7 @@ export function getTeam(token: string, id: string) {
 }
 export function createTeam(
   token: string,
-  input: { game_id: string; name: string; tag?: string; picture_url?: string },
+  input: { game_id: string; name: string; tag?: string },
 ) {
   return authenticatedRequest<Team>('/teams', {
     method: 'POST',
@@ -116,8 +116,7 @@ export function listTournamentTeams(
   );
 }
 export type TournamentTeamCreate =
-  | { name: string; tag?: string; picture_url?: string }
-  | { team_id: string; member_ids?: string[] };
+  { name: string; tag?: string } | { team_id: string; member_ids?: string[] };
 export function createTournamentTeam(
   token: string,
   tournamentId: string,

@@ -104,13 +104,13 @@ async fn admin_manages_games_and_everyone_reads_them() {
         Some(json!({
             "name": "  Valorant ",
             "description": "FPS tactique",
-            "images": ["https://example.com/valorant.png"],
+
         })),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(game["name"], "Valorant");
-    assert_eq!(game["images"], json!(["https://example.com/valorant.png"]));
+    assert_eq!(game["images"], json!([]));
     let id = game["id"].as_str().unwrap();
     create(&app, &admin, "Dota 2").await;
 
@@ -140,7 +140,7 @@ async fn admin_manages_games_and_everyone_reads_them() {
         TestRequest::patch(),
         &format!("/games/{id}"),
         &admin,
-        Some(json!({ "description": "Nouvelle description", "images": [] })),
+        Some(json!({ "description": "Nouvelle description" })),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -260,6 +260,14 @@ async fn invalid_input_is_rejected_with_field_details() {
             json!({ "name": "ok", "images": ["https://e.com/a b.png"] }),
             "images",
         ),
+        (
+            json!({ "name": "ok", "images": ["https://e.com/a.png"] }),
+            "images",
+        ),
+        (
+            json!({ "name": "ok", "images": ["/pictures/games/123"] }),
+            "images",
+        ),
         (json!({ "name": "ok", "images": too_many }), "images"),
     ];
     for (body, field) in bad_bodies {
@@ -376,7 +384,7 @@ async fn export_then_import_reproduces_the_games() {
             Some(json!({
                 "name": "Valorant, \"FPS\"",
                 "description": "ligne 1\nligne 2",
-                "images": ["https://e.com/a.png", "https://e.com/b.png"],
+
             })),
         )
         .await;
@@ -590,9 +598,7 @@ async fn json_export_follows_the_documented_shape() {
         TestRequest::post(),
         "/games",
         &admin,
-        Some(
-            json!({ "name": "Valorant", "description": "FPS", "images": ["https://e.com/a.png"] }),
-        ),
+        Some(json!({ "name": "Valorant", "description": "FPS" })),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
@@ -605,7 +611,7 @@ async fn json_export_follows_the_documented_shape() {
     let game = &file["games"][0];
     assert_eq!(game["name"], "Valorant");
     assert_eq!(game["description"], "FPS");
-    assert_eq!(game["images"], json!(["https://e.com/a.png"]));
+    assert_eq!(game["images"], json!([]));
     assert!(game["stats"].is_array(), "{game}");
 
     let response = actix_web::test::call_service(
@@ -670,7 +676,7 @@ async fn json_and_csv_files_are_interchangeable() {
         Some(json!({
             "name": "Valorant, \"FPS\"",
             "description": "ligne 1\nligne 2",
-            "images": ["https://e.com/a.png", "https://e.com/b.png"],
+
         })),
     )
     .await;

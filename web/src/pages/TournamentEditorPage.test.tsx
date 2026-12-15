@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { Tournament } from '@/features/tournaments/types'
@@ -12,13 +12,14 @@ function server(tournament: Tournament = SOLO, on?: (path: string, method: strin
     const custom = on?.(path, method)
     if (custom) return custom
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
+    if (path === '/pictures/defaults') return jsonResponse(200, [{ id: '1', data_url: 'data:image/png;base64,QQ==' }])
     if (path.startsWith('/games?')) return jsonResponse(200, [GAME_A, GAME_B])
     if (path === '/tournaments' && method === 'POST') return jsonResponse(201, { ...SOLO, ...body, id: SOLO.id, status: 'draft' })
     if (path === `/tournaments/${tournament.id}` && method === 'PATCH') return jsonResponse(200, { ...tournament, ...body })
     if (path === `/tournaments/${tournament.id}`) return jsonResponse(200, tournament)
     // Fiche affichée après l'enregistrement : le reste peut échouer sans gêner le test.
     return jsonResponse(404, { error: 'not_found' })
-  })
+  }, { pictures: true })
 }
 
 const sent = (mock: ReturnType<typeof routeFetch>, method: string) =>
@@ -37,8 +38,8 @@ async function fillBase(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('TournamentEditorPage', () => {
-  it('est réservée aux administrateurs', () => {
-    signInAs('user')
+  it('refuse la création aux spectateurs', () => {
+    signInAs('watcher')
     server()
     renderApp('/tournaments/new')
     expect(screen.getByRole('heading', { level: 1, name: 'Accès réservé aux administrateurs' })).toBeInTheDocument()
@@ -60,8 +61,8 @@ describe('TournamentEditorPage', () => {
     expect(sent(fetchMock, 'POST')).toHaveLength(0)
   })
 
-  it('crée un tournoi solo en brouillon', async () => {
-    signInAs('admin')
+  it('un utilisateur crée un tournoi solo en brouillon', async () => {
+    signInAs('user')
     const fetchMock = server()
     const user = userEvent.setup()
     renderApp('/tournaments/new')
@@ -139,6 +140,35 @@ describe('TournamentEditorPage', () => {
     await user.click(screen.getByRole('button', { name: 'Créer un tournoi' }))
     expect(await screen.findByText('Un tournoi porte déjà ce nom pour ce jeu.', { selector: 'a' })).toBeInTheDocument()
     expect(screen.getByLabelText('Nom')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('enregistre uniquement la couverture puis affiche les octets renvoyés par le serveur', async () => {
+    signInAs('admin')
+    const picture_url = `/pictures/tournaments/${SOLO.id}`
+    const fetchMock = server({ ...SOLO, picture_url }, (path, method) =>
+      path === picture_url ? method === 'PUT' ? jsonResponse(204) : jsonResponse(200, { data_url: 'data:image/png;base64,Qg==' }) : undefined,
+    )
+    const user = userEvent.setup()
+    renderApp(`/tournaments/${SOLO.id}/edit`)
+    await user.click(await screen.findByRole('button', { name: 'Image par défaut 1' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await screen.findByText('Le tournoi TFT Open a été mis à jour.')
+    expect(sent(fetchMock, 'PATCH')).toEqual([])
+    expect(sent(fetchMock, 'PUT')).toEqual([{ url: '/api' + picture_url, body: { preset: '1' } }])
+    await waitFor(() => expect(document.querySelector('img[src="data:image/png;base64,Qg=="]')).not.toBeNull())
+  })
+
+  it('signale un échec de la couverture sans recréer le tournoi', async () => {
+    signInAs('user')
+    const fetchMock = server()
+    const user = userEvent.setup()
+    renderApp('/tournaments/new')
+    await fillBase(user)
+    await user.click(screen.getByRole('button', { name: 'Image par défaut 1' }))
+    await user.click(screen.getByRole('button', { name: 'Créer un tournoi' }))
+    expect(await screen.findByText(/Une image n’a pas pu être sauvegardée/)).toBeInTheDocument()
+    expect(sent(fetchMock, 'POST')).toHaveLength(1)
+    expect(sent(fetchMock, 'PUT')).toHaveLength(1)
   })
 
   it('modifie uniquement les champs changés ; un champ vidé envoie null', async () => {

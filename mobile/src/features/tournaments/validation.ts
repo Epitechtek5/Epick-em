@@ -118,6 +118,14 @@ export function buildTournamentInput(input: TournamentInput): TournamentInput {
   return {
     ...input,
     name: input.name.trim(),
+    registration_fields: input.registration_fields.some((field) =>
+      field.options.some((option) => !option || option.trim() !== option),
+    )
+      ? input.registration_fields.map((field) => ({
+          ...field,
+          options: field.options.map((option) => option.trim()).filter(Boolean),
+        }))
+      : input.registration_fields,
     description: input.description?.trim() || null,
     start_date: normalizeDate(input.start_date) ?? input.start_date,
     end_date: normalizeDate(input.end_date) ?? input.end_date,
@@ -182,6 +190,8 @@ export function changedTournamentFields(
         'end_date',
         'registration_open_at',
         'registration_close_at',
+        'check_in_open_at',
+        'check_in_close_at',
       ].includes(field) &&
       current[field] &&
       next[field] &&

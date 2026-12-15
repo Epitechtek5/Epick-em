@@ -91,6 +91,9 @@ export default function App() {
           <Route path="/tournaments/:tournamentId/pickem" element={<PickemPage />} />
           <Route path="/tournaments/:tournamentId/leaderboard" element={<TournamentLeaderboardPage />} />
           <Route path="/games" element={<GamesPage />} />
+          <Route element={<AdminRoute allowUser />}>
+            <Route path="/tournaments/new" element={<TournamentEditorPage />} />
+          </Route>
           <Route element={<AdminRoute />}>
             <Route path="/games/new" element={<GameEditorPage />} />
             <Route path="/games/transfer" element={<GameTransferPage />} />
@@ -99,7 +102,6 @@ export default function App() {
             <Route path="/stats/transfer" element={<StatTransferPage />} />
             <Route path="/stats/:id/edit" element={<StatEditorPage />} />
             <Route path="/teams/transfer" element={<TeamTransferPage />} />
-            <Route path="/tournaments/new" element={<TournamentEditorPage />} />
             <Route path="/tournaments/transfer" element={<TournamentTransferPage />} />
             <Route path="/tournaments/external-import" element={<ExternalImportPage />} />
             <Route path="/tournaments/external-imports" element={<ExternalImportsPage />} />

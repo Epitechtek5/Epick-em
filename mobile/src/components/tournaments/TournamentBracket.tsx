@@ -5,6 +5,7 @@ import { SegmentBar } from '@/components/ui/navigation';
 import { Text } from '@/components/ui/text';
 import { useGameResource } from '@/features/games/use-game-resource';
 import { elimination } from '@/features/matches/validation';
+import { useTournamentLive } from '@/features/tournaments/live';
 import { listSteps } from '@/features/steps/api';
 import { useTranslation } from '@/i18n';
 import MatchesScreen from '@/screens/matches/MatchesScreen';
@@ -28,10 +29,13 @@ export function TournamentBracket({
     [tournamentId],
   );
   const { data, error, loading, reload } = useGameResource(load);
+  useTournamentLive(tournamentId, () => reload(false, true));
   const step =
     data?.find((item) => item.id === selected) ??
     data?.find((item) => item.status === 'ongoing') ??
     data?.[0];
+  // Pin the first visible stage even when another stage starts during a live refresh.
+  if (step && selected !== step.id) setSelected(step.id);
   if (!step)
     return (
       <ScreenState

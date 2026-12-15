@@ -44,8 +44,7 @@ pub fn routes(cfg: &mut ServiceConfig) {
 /// de zéro (`name`).
 #[derive(Deserialize, ToSchema)]
 struct CreateTournamentTeamRequest {
-    /// Équipe globale à copier ; l'appelant doit en être le propriétaire. Exclut `name`, `tag`
-    /// et `picture_url`.
+    /// Équipe globale à copier ; l'appelant doit en être le propriétaire. Exclut `name` et `tag`.
     team_id: Option<Uuid>,
     /// Membres de l'équipe globale à copier (le propriétaire l'est toujours) ; tous les membres
     /// actifs par défaut. Ils doivent être membres actifs de l'équipe globale.
@@ -55,16 +54,18 @@ struct CreateTournamentTeamRequest {
     name: Option<String>,
     #[schema(max_length = 8)]
     tag: Option<String>,
+    #[schema(ignore)]
     picture_url: Option<String>,
 }
 
-/// Champs modifiables, tous facultatifs ; une chaîne vide efface `tag` ou `picture_url`.
+/// Champs modifiables, tous facultatifs ; une chaîne vide efface `tag`.
 #[derive(Deserialize, ToSchema)]
 struct UpdateTournamentTeamRequest {
     #[schema(min_length = 1, max_length = 64)]
     name: Option<String>,
     #[schema(max_length = 8)]
     tag: Option<String>,
+    #[schema(ignore)]
     picture_url: Option<String>,
 }
 
@@ -296,6 +297,7 @@ async fn delete_tournament_team(
 
 /// Membres d'une équipe de tournoi.
 #[utoipa::path(
+    operation_id = "list_tournament_team_members",
     get,
     path = "/tournament-teams/{id}/members",
     tag = "tournament-teams",
@@ -326,6 +328,7 @@ async fn list_members(
 
 /// Ajoute directement un compte à l'équipe de tournoi (administrateur uniquement).
 #[utoipa::path(
+    operation_id = "add_tournament_team_member",
     post,
     path = "/tournament-teams/{id}/members",
     tag = "tournament-teams",
@@ -373,6 +376,7 @@ async fn add_member(
 
 /// Change le rôle d'un membre (propriétaire). Le rôle du propriétaire est fixe.
 #[utoipa::path(
+    operation_id = "update_tournament_team_member",
     patch,
     path = "/tournament-teams/{id}/members/{user_id}",
     tag = "tournament-teams",
@@ -416,6 +420,7 @@ async fn update_member(
 /// Retire un membre de l'équipe de tournoi (propriétaire). Le propriétaire ne peut pas être
 /// retiré.
 #[utoipa::path(
+    operation_id = "remove_tournament_team_member",
     delete,
     path = "/tournament-teams/{id}/members/{user_id}",
     tag = "tournament-teams",

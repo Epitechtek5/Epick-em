@@ -123,7 +123,7 @@ impl TournamentChild for StoreTournamentTeams {
             let item = TournamentTeamItem {
                 name: team.name,
                 tag: team.tag,
-                picture_url: team.picture_url,
+                picture_url: None,
                 owner: self.username(team.owner_id).await?,
                 origin,
                 members,

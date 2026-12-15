@@ -1,27 +1,34 @@
-import AgendaScreen from '@/screens/agenda/AgendaScreen';
-import TournamentRankingScreen from './TournamentRankingScreen';
-import ExternalCompetitionScreen from './ExternalCompetitionScreen';
-import { TournamentBracketPreview } from '@/components/predictions/TournamentBracketPreview';
-import { TournamentBracket } from '@/components/tournaments/TournamentBracket';
-import { SegmentBar, MenuRow } from '@/components/ui/navigation';
-import HierarchySquare01Icon from '@hugeicons/core-free-icons/HierarchySquare01Icon';
-import Layers01Icon from '@hugeicons/core-free-icons/Layers01Icon';
-import RankingIcon from '@hugeicons/core-free-icons/RankingIcon';
-import Target02Icon from '@hugeicons/core-free-icons/Target02Icon';
-import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ArrowDown01Icon from '@hugeicons/core-free-icons/ArrowDown01Icon';
+import ArrowUp01Icon from '@hugeicons/core-free-icons/ArrowUp01Icon';
 import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
+import Flag01Icon from '@hugeicons/core-free-icons/Flag01Icon';
+import Globe02Icon from '@hugeicons/core-free-icons/Globe02Icon';
+import InformationCircleIcon from '@hugeicons/core-free-icons/InformationCircleIcon';
+import Layers01Icon from '@hugeicons/core-free-icons/Layers01Icon';
+import Location01Icon from '@hugeicons/core-free-icons/Location01Icon';
+import PlayIcon from '@hugeicons/core-free-icons/PlayIcon';
 import Settings02Icon from '@hugeicons/core-free-icons/Settings02Icon';
+import Shield01Icon from '@hugeicons/core-free-icons/Shield01Icon';
+import UserAdd01Icon from '@hugeicons/core-free-icons/UserAdd01Icon';
 import UserGroupIcon from '@hugeicons/core-free-icons/UserGroupIcon';
+import { SpectatorLinks } from '@/components/matches/SpectatorLinks';
+import { TournamentBracketPreview } from '@/components/predictions/TournamentBracketPreview';
+import { TournamentCard } from '@/components/tournaments/TournamentBanner';
+import { TournamentBracket } from '@/components/tournaments/TournamentBracket';
+import {
+  ParticipantsLink,
+  MatchLink,
+  StageLinks,
+} from '@/components/tournaments/TournamentLinks';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
 import { Icon } from '@/components/ui/icon';
+import { SegmentBar } from '@/components/ui/navigation';
 import { Text } from '@/components/ui/text';
-import { StatusBadge } from '@/components/ui/status-badge';
 import { useAuth } from '@/features/auth/session';
 import { getGame } from '@/features/games/api';
 import { useGameResource } from '@/features/games/use-game-resource';
@@ -41,13 +48,17 @@ import {
 import { listAllTournamentParticipants } from '@/features/tournaments/catalog';
 import { tournamentErrorKey } from '@/features/tournaments/errors';
 import { formatTournamentDate } from '@/features/tournaments/presentation';
+import { useTournamentSource } from '@/features/tournaments/source-context';
 import type {
   TournamentParticipant,
   TournamentStatus,
 } from '@/features/tournaments/types';
 import { allowedTransitions } from '@/features/tournaments/validation';
-import { useTranslation } from '@/i18n';
 import { getUser } from '@/features/users/api';
+import { useTranslation } from '@/i18n';
+import AgendaScreen from '@/screens/agenda/AgendaScreen';
+import ExternalCompetitionScreen from './ExternalCompetitionScreen';
+import TournamentRankingScreen from './TournamentRankingScreen';
 
 const sections = ['overview', 'matches', 'tree', 'ranking'] as const;
 type Section = (typeof sections)[number];
@@ -65,8 +76,9 @@ export default function TournamentDetailsScreen() {
   );
   return (
     <View className="flex-1 bg-background">
-      <View className="border-b border-border bg-card px-3 py-2">
+      <View className="px-3 pt-3">
         <SegmentBar
+          compact
           selected={selected}
           onSelect={setSelected}
           options={sections.map((key) => ({
@@ -135,7 +147,7 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
       return {
         tournament,
         ownerName: owner?.username,
-        gameName: game?.name ?? tournament.game_id,
+        gameName: game?.name ?? tournament.game_name ?? tournament.game_id,
         participants,
         teamRegistrations: teamRegistrations.filter(
           (registration) => registration !== null,
@@ -286,8 +298,6 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
     participants: '/(authenticated)/tournaments/[tournamentId]/participants',
     scoring: '/(authenticated)/tournaments/[tournamentId]/scoring',
     steps: '/(authenticated)/tournaments/[tournamentId]/steps',
-    pickem: '/(authenticated)/tournaments/[tournamentId]/pickem',
-    leaderboard: '/(authenticated)/tournaments/[tournamentId]/leaderboard',
     teams: '/(authenticated)/tournaments/[tournamentId]/teams',
     edit: '/(authenticated)/tournaments/[tournamentId]/edit',
     management: '/(authenticated)/tournaments/[tournamentId]/management',
@@ -323,266 +333,253 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
     );
   }
 
+  const registrationActions = (
+    <>
+      {myRegistration ? (
+        <Button
+          variant="default"
+          onPress={() =>
+            router.push({
+              pathname:
+                '/(authenticated)/tournaments/[tournamentId]/participants',
+              params: { tournamentId, participantId: myRegistration.id },
+            })
+          }
+        >
+          <Text>{t('tournaments.viewRegistration')}</Text>
+        </Button>
+      ) : null}
+      {myRegistration &&
+      canActOnRegistration &&
+      !['withdrawn', 'disqualified'].includes(myRegistration.status) ? (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onPress={() => withdraw(myRegistration)}
+        >
+          <Text>{t('tournaments.withdraw')}</Text>
+        </Button>
+      ) : null}
+    </>
+  );
+
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerClassName="gap-4 px-5 py-5"
+      contentContainerClassName="gap-3 px-4 py-3"
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
     >
       {error ? (
         <FormMessage>{`${t(error)} · ${t('external.cached')}`}</FormMessage>
       ) : null}
       {message ? <FormMessage>{t(message)}</FormMessage> : null}
-      {!error &&
-      !source &&
-      user?.role === 'admin' &&
-      tournament.participant_type === 'solo' &&
-      ['draft', 'registration'].includes(tournament.status) ? (
-        <Button
-          onPress={() =>
-            router.push({
-              pathname: '/(authenticated)/invitations/create',
-              params: { type: 'tournament', resourceId: tournament.id },
-            })
-          }
-        >
-          <Icon icon={UserGroupIcon} tone="primary-foreground" size={18} />
-          <Text>{t('invitations.inviteParticipants')}</Text>
+
+      <TournamentCard
+        tournament={tournament}
+        gameName={data.gameName}
+        provider={source?.provider_name}
+        startsAt={source?.snapshot?.starts_at}
+      />
+      <SpectatorLinks tournamentId={tournamentId} openTree={openTree} />
+      <ParticipantsLink
+        participants={activeParticipants}
+        capacity={source ? undefined : tournament.max_participants}
+        kind={source ? undefined : tournament.participant_type}
+        onPress={() => open('participants')}
+      />
+      {tournament.status === 'ongoing' && !source && (
+        <MatchLink tournamentId={tournamentId} />
+      )}
+      {!myRegistration && registrationOpen && !isFull ? (
+        <Button className="rounded-xl" onPress={() => open('participants')}>
+          <Icon icon={UserAdd01Icon} tone="primary-foreground" />
+          <Text>
+            {t(
+              tournament.participant_type === 'team'
+                ? 'tournaments.registerTeam'
+                : 'tournaments.register',
+            )}
+          </Text>
         </Button>
       ) : null}
-      <View className="gap-2">
-        <View className="flex-row items-center gap-2">
-          <StatusBadge
-            status={tournament.status}
-            label={t(`tournaments.status.${tournament.status}`)}
-          />
-          <Text variant="muted">
-            {source
-              ? t('external.readOnlyShort')
-              : t(`tournaments.participantType.${tournament.participant_type}`)}
-          </Text>
-        </View>
-        <Text className="text-2xl font-semibold">{tournament.name}</Text>
-        <Text className="font-medium">{data.gameName}</Text>
-        {!source && tournament.description ? (
-          <Text variant="muted">{tournament.description}</Text>
-        ) : null}
-      </View>
-
-      <TournamentBracketPreview
-        tournamentId={tournamentId}
-        participants={data.participants}
-      />
-
-      <MenuRow
-        icon={HierarchySquare01Icon}
-        label={t('navigation.openTree')}
-        onPress={openTree}
-      />
-
-      <InfoCard
-        icon={Calendar03Icon}
-        title={t('tournaments.detailsSections.dates')}
-      >
-        <InfoLine
-          label={t('tournaments.fields.startDate')}
-          value={
-            source
-              ? source.snapshot?.starts_at == null
-                ? t('external.notProvided')
-                : new Date(source.snapshot.starts_at * 1000).toLocaleString(
-                    i18n.language,
-                  )
-              : formatTournamentDate(tournament.start_date, i18n.language)
+      {myRegistration?.status === 'registered' &&
+      canActOnRegistration &&
+      checkInOpen &&
+      tournament.status === 'registration' ? (
+        <Button
+          disabled={busy}
+          onPress={() =>
+            token &&
+            void mutate(() =>
+              checkInParticipant(token, tournamentId, myRegistration.id),
+            )
           }
-        />
-        <InfoLine
-          label={t('tournaments.fields.endDate')}
-          value={
-            source
-              ? source.snapshot?.ends_at == null
-                ? t('external.notProvided')
-                : new Date(source.snapshot.ends_at * 1000).toLocaleString(
-                    i18n.language,
-                  )
-              : formatTournamentDate(tournament.end_date, i18n.language)
-          }
-        />
-        {tournament.registration_open_at ? (
-          <InfoLine
-            label={t('tournaments.fields.registrationOpen')}
-            value={formatTournamentDate(
-              tournament.registration_open_at,
-              i18n.language,
-            )}
-          />
-        ) : null}
-        {tournament.registration_close_at ? (
-          <InfoLine
-            label={t('tournaments.fields.registrationClose')}
-            value={formatTournamentDate(
-              tournament.registration_close_at,
-              i18n.language,
-            )}
-          />
-        ) : null}
-      </InfoCard>
-
-      {!source ? (
-        <InfoCard
-          icon={UserGroupIcon}
-          title={t('tournaments.detailsSections.registration')}
         >
+          <Text>{t('tournaments.checkIn')}</Text>
+        </Button>
+      ) : null}
+      {tournament.status === 'registration' && registrationActions}
+      <View className="gap-2.5">
+        <InfoCard icon={Calendar03Icon} title={t('navigation.tournamentDates')}>
           <InfoLine
-            label={t('tournaments.detailsSections.availability')}
-            value={t(
-              isFull
-                ? 'tournaments.registrationStates.full'
-                : registrationOpen
-                  ? 'tournaments.registrationStates.open'
-                  : 'tournaments.registrationStates.closed',
-            )}
+            icon={PlayIcon}
+            label={t('tournaments.fields.startDate')}
+            value={
+              source
+                ? source.snapshot?.starts_at == null
+                  ? t('external.notProvided')
+                  : new Date(source.snapshot.starts_at * 1000).toLocaleString(
+                      i18n.language,
+                    )
+                : formatTournamentDate(tournament.start_date, i18n.language)
+            }
           />
           <InfoLine
-            label={t('tournaments.detailsSections.capacity')}
-            value={`${activeParticipants.length} / ${tournament.max_participants}`}
+            icon={Flag01Icon}
+            label={t('tournaments.fields.endDate')}
+            value={
+              source
+                ? source.snapshot?.ends_at == null
+                  ? t('external.notProvided')
+                  : new Date(source.snapshot.ends_at * 1000).toLocaleString(
+                      i18n.language,
+                    )
+                : formatTournamentDate(tournament.end_date, i18n.language)
+            }
           />
-          {tournament.team_min_starters ? (
+          {tournament.registration_open_at ? (
             <InfoLine
-              label={t('tournaments.fields.teamComposition')}
-              value={`${tournament.team_min_starters}–${tournament.team_max_starters}`}
+              icon={Calendar03Icon}
+              label={t('tournaments.fields.registrationOpen')}
+              value={formatTournamentDate(
+                tournament.registration_open_at,
+                i18n.language,
+              )}
             />
           ) : null}
-          <InfoLine
-            label={t('tournaments.fields.mode')}
-            value={t(`tournaments.mode.${tournament.mode}`)}
-          />
-          <InfoLine
-            label={t('tournaments.fields.visibility')}
-            value={t(`tournaments.visibility.${tournament.visibility}`)}
-          />
-          {tournament.location ? (
+          {tournament.registration_close_at ? (
             <InfoLine
-              label={t('tournaments.fields.location')}
-              value={tournament.location}
-            />
-          ) : null}
-          {tournament.rules ? (
-            <View className="gap-2">
-              <Text className="font-medium">
-                {t('tournaments.fields.rules')}
-              </Text>
-              <Text variant="muted">{tournament.rules}</Text>
-            </View>
-          ) : null}
-          <InfoLine
-            label={t('tournaments.fields.owner')}
-            value={data.ownerName ?? t('common.noData')}
-          />
-          {tournament.participant_type === 'solo' ? (
-            <InfoLine
-              label={t('tournaments.fields.teamScoringMode')}
-              value={t(
-                `tournaments.teamScoring.${tournament.team_scoring_mode}`,
+              icon={Calendar03Icon}
+              label={t('tournaments.fields.registrationClose')}
+              value={formatTournamentDate(
+                tournament.registration_close_at,
+                i18n.language,
               )}
             />
           ) : null}
         </InfoCard>
-      ) : null}
 
-      <View className="gap-2">
-        {!myRegistration && registrationOpen && !isFull ? (
-          <Button onPress={() => open('participants')}>
-            <Text>
-              {t(
-                tournament.participant_type === 'team'
-                  ? 'tournaments.registerTeam'
-                  : 'tournaments.register',
+        <InfoCard
+          icon={InformationCircleIcon}
+          title={t('navigation.tournamentRules')}
+        >
+          {source ? (
+            <InfoLine
+              icon={Globe02Icon}
+              label={source.provider_name}
+              value={t('external.readOnlyShort')}
+            />
+          ) : (
+            <>
+              {tournament.status !== 'registration' && registrationActions}
+              {tournament.description && (
+                <Text variant="muted">{tournament.description}</Text>
               )}
-            </Text>
-          </Button>
-        ) : null}
-        {myRegistration?.status === 'registered' &&
-        canActOnRegistration &&
-        checkInOpen &&
-        tournament.status === 'registration' ? (
-          <Button
-            disabled={busy}
-            onPress={() =>
-              token &&
-              void mutate(() =>
-                checkInParticipant(token, tournamentId, myRegistration.id),
-              )
-            }
+              <InfoLine
+                icon={UserAdd01Icon}
+                label={t('tournaments.detailsSections.availability')}
+                value={t(
+                  isFull
+                    ? 'tournaments.registrationStates.full'
+                    : registrationOpen
+                      ? 'tournaments.registrationStates.open'
+                      : 'tournaments.registrationStates.closed',
+                )}
+              />
+              {tournament.team_min_starters ? (
+                <InfoLine
+                  icon={UserGroupIcon}
+                  label={t('tournaments.fields.teamComposition')}
+                  value={`${tournament.team_min_starters}–${tournament.team_max_starters}`}
+                />
+              ) : null}
+              <InfoLine
+                icon={Globe02Icon}
+                label={t('tournaments.fields.mode')}
+                value={t(`tournaments.mode.${tournament.mode}`)}
+              />
+              <InfoLine
+                icon={Shield01Icon}
+                label={t('tournaments.fields.visibility')}
+                value={t(`tournaments.visibility.${tournament.visibility}`)}
+              />
+              {tournament.location ? (
+                <InfoLine
+                  icon={Location01Icon}
+                  label={t('tournaments.fields.location')}
+                  value={tournament.location}
+                />
+              ) : null}
+              {tournament.rules ? (
+                <View className="gap-2">
+                  <Text className="font-medium">
+                    {t('tournaments.fields.rules')}
+                  </Text>
+                  <Text variant="muted">{tournament.rules}</Text>
+                </View>
+              ) : null}
+              <InfoLine
+                icon={UserGroupIcon}
+                label={t('tournaments.fields.owner')}
+                value={data.ownerName ?? t('common.noData')}
+              />
+              {tournament.participant_type === 'solo' ? (
+                <InfoLine
+                  icon={Layers01Icon}
+                  label={t('tournaments.fields.teamScoringMode')}
+                  value={t(
+                    `tournaments.teamScoring.${tournament.team_scoring_mode}`,
+                  )}
+                />
+              ) : null}
+            </>
+          )}
+        </InfoCard>
+        <InfoCard icon={Layers01Icon} title={t('navigation.tournamentStages')}>
+          <StageLinks
+            tournamentId={tournamentId}
+            onPress={() => open('steps')}
+          />
+          <TournamentBracketPreview
+            tournamentId={tournamentId}
+            participants={participants}
+          />
+        </InfoCard>
+        {canManage && (
+          <InfoCard
+            icon={Settings02Icon}
+            title={t('tournaments.detailsSections.administration')}
           >
-            <Text>{t('tournaments.checkIn')}</Text>
-          </Button>
-        ) : null}
-        {myRegistration ? (
-          <Button
-            variant="default"
-            onPress={() =>
-              router.push({
-                pathname:
-                  '/(authenticated)/tournaments/[tournamentId]/participants',
-                params: { tournamentId, participantId: myRegistration.id },
-              })
-            }
-          >
-            <Text>{t('tournaments.viewRegistration')}</Text>
-          </Button>
-        ) : null}
-        {myRegistration &&
-        canActOnRegistration &&
-        !['withdrawn', 'disqualified'].includes(myRegistration.status) ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onPress={() => withdraw(myRegistration)}
-          >
-            <Text>{t('tournaments.withdraw')}</Text>
-          </Button>
-        ) : null}
-      </View>
+            {user?.role === 'admin' &&
+            tournament.participant_type === 'solo' &&
+            ['draft', 'registration'].includes(tournament.status) ? (
+              <Button
+                onPress={() =>
+                  router.push({
+                    pathname: '/(authenticated)/invitations/create',
+                    params: { type: 'tournament', resourceId: tournament.id },
+                  })
+                }
+              >
+                <Icon
+                  icon={UserGroupIcon}
+                  tone="primary-foreground"
+                  size={18}
+                />
+                <Text>{t('invitations.inviteParticipants')}</Text>
+              </Button>
+            ) : null}
 
-      <View className="gap-2">
-        <Text accessibilityRole="header" variant="h4">
-          {t('tournaments.detailsSections.explore')}
-        </Text>
-        <MenuRow
-          icon={UserGroupIcon}
-          label={t('tournaments.participants')}
-          onPress={() => open('participants')}
-        />
-        <MenuRow
-          icon={Layers01Icon}
-          tint="sky"
-          label={t('steps.title')}
-          onPress={() => open('steps')}
-        />
-        <MenuRow
-          icon={Target02Icon}
-          tint="green"
-          label={t('predictions.pickem')}
-          onPress={() => open('pickem')}
-        />
-        <MenuRow
-          icon={RankingIcon}
-          tint="amber"
-          label={t('predictions.leaderboard')}
-          onPress={() => open('leaderboard')}
-        />
-      </View>
-
-      {canManage ? (
-        <Card>
-          <CardContent className="gap-2 pt-5">
-            <View className="flex-row items-center gap-2">
-              <Icon icon={Settings02Icon} size={20} />
-              <Text className="font-semibold">
-                {t('tournaments.detailsSections.administration')}
-              </Text>
-            </View>
             <Button variant="outline" onPress={() => open('edit')}>
               <Text>{t('tournaments.edit')}</Text>
             </Button>
@@ -613,9 +610,9 @@ function TournamentOverview({ openTree }: { openTree: () => void }) {
                 <Text>{t('common.delete')}</Text>
               </Button>
             ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
+          </InfoCard>
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -629,26 +626,40 @@ function InfoCard({
   title: string;
   children: React.ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(false);
   return (
-    <Card>
-      <CardContent className="gap-3 pt-5">
-        <View className="flex-row items-center gap-2">
-          <Icon icon={icon} size={20} />
-          <Text className="font-semibold">{title}</Text>
-        </View>
-        {children}
-      </CardContent>
-    </Card>
+    <View className="rounded-2xl border border-border bg-card px-3.5">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((open) => !open)}
+        className="min-h-[49px] flex-row items-center gap-2.5 active:opacity-70"
+      >
+        <Icon icon={icon} tone="primary" size={20} />
+        <Text className="flex-1 text-[14px] font-semibold">{title}</Text>
+        <Icon icon={expanded ? ArrowUp01Icon : ArrowDown01Icon} size={19} />
+      </Pressable>
+      {expanded && <View className="gap-3 pb-3.5 pt-1">{children}</View>}
+    </View>
   );
 }
 
-function InfoLine({ label, value }: { label: string; value: string }) {
+function InfoLine({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon: Parameters<typeof Icon>[0]['icon'];
+}) {
   return (
-    <View className="flex-row justify-between gap-4">
-      <Text className="flex-1" variant="muted">
+    <View className="flex-row items-center gap-2">
+      <Icon icon={icon} size={16} />
+      <Text className="flex-1 text-[13px]" variant="muted">
         {label}
       </Text>
-      <Text className="flex-1 text-right">{value}</Text>
+      <Text className="flex-1 text-right text-[13px]">{value}</Text>
     </View>
   );
 }
