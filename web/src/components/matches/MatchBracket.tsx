@@ -189,10 +189,12 @@ export function MatchBracket({ step, matches, display }: { step: Step; matches: 
                 <Link
                   key={match.id}
                   to={display.matchPath(match)}
+                  data-match-id={match.id}
                   className={cn(
                     'absolute grid content-start gap-1 rounded-xl bg-card p-2 text-sm shadow-sm ring-1 ring-foreground/15 outline-none hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring',
                     match.status === 'ongoing' && 'ring-2 ring-violet-500/60',
                     match.status === 'cancelled' && 'border border-dashed',
+                    display.highlightId === match.id && 'ring-3 ring-amber-500',
                   )}
                   style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                 >

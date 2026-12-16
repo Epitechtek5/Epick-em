@@ -13,6 +13,7 @@ import {
   Link01Icon,
   RefreshIcon,
   Task01Icon,
+  Tv01Icon,
   UserGroupIcon,
   UserIcon,
 } from '@hugeicons/core-free-icons'
@@ -339,6 +340,10 @@ export default function TournamentDetailsPage() {
                 <Icon icon={RefreshIcon} />
                 {t('tournaments.refreshTournament')}
               </Button>
+              <Link to={`/live?tournament=${tournament.id}`} className={buttonVariants({ variant: 'outline' })}>
+                <Icon icon={Tv01Icon} />
+                {t('liveDashboard.open')}
+              </Link>
               {publicPage ? (
                 <Link to={`/public/tournaments/${tournament.id}`} className={buttonVariants({ variant: 'outline' })}>
                   <Icon icon={Globe02Icon} />
