@@ -117,13 +117,12 @@ Expo Localization is a native dependency and config plugin. Rebuild the native a
 
 ## Push notifications
 
-Set the public EAS project UUID before generating a native build:
+Use [signed device builds](builds.md#optional-eas-and-store-distribution) for delivery tests. Both platforms use `com.epickem.mobile`. The app skips token enrollment on emulators and simulators. The public project ID in `eas.json` links the build to the team. Local demo builds can supply `EXPO_PUBLIC_EAS_PROJECT_ID` separately.
 
-```dotenv
-EXPO_PUBLIC_EAS_PROJECT_ID=00000000-0000-0000-0000-000000000000
-```
-
-The value is an identifier, not a secret. `app.config.js` exposes it as `extra.eas.projectId`; EAS-managed builds may provide the same value through `Constants.easConfig`. Rebuild after installing or changing `expo-notifications`. Test permission prompts, foreground delivery, background delivery, terminated-app taps and token refresh on a physical iOS or Android device. Simulators intentionally skip token registration. Backend delivery additionally requires `PUSH_ENABLED=true`; keep `EXPO_ACCESS_TOKEN` only on the backend and never place it in an `EXPO_PUBLIC_*` variable.
+1. Register the Android package in Firebase. Store its client `google-services.json` as the secret **file** variable `GOOGLE_SERVICES_JSON` in the EAS production environment. Expo supplies the path on the Android worker. Configure the matching [FCM v1 service account](https://docs.expo.dev/push-notifications/fcm-credentials/) in EAS Credentials separately. Never bundle the service account.
+2. Enable Push Notifications on the Apple App ID. Configure the APNs key, distribution certificate and provisioning profile in EAS Credentials. Check the signed app has the production APNs entitlement. Rebuild after changing native configuration.
+3. The deployment owner adds `EXPO_ACCESS_TOKEN` to the existing `epickem-secrets` Secret in namespace `epickem` through the team's secret manager. Keep it out of mobile builds, logs and Helm values. Allow outbound HTTPS to `exp.host` and `api.resend.com`. Production Helm values enable push on `api-public` only. Restart both replicas after adding or rotating the secret. Verify authenticated delivery before requiring tokens in Expo's organization-wide push security settings. A missing key allows startup but protected delivery will fail. To disable sends, set `apiPublic.pushEnabled=false` and roll out again.
+4. Follow the [device acceptance checklist](testing.md#production-push-delivery). Record actual results without credentials or personal data.
 
 ## Password reset links
 
@@ -198,4 +197,4 @@ Rebuild native applications with the same HTTPS `PUBLIC_URL` as the backend and 
 
 For route smoke tests, use non-secret fixtures such as `epickem://invitations/22222222-2222-4222-8222-222222222222`. Check cold launch, foreground and background taps, guest login/registration, expired and revoked links, account switching during a delayed request, and the native share sheet. Repeat with a real test invitation on a test HTTPS domain with valid association files, then check the same URL in a browser without the app. iOS native validation requires macOS/Xcode; a JavaScript export is not a native build or runtime test.
 
-For Android remote pushes, set EXPO_PUBLIC_EAS_PROJECT_ID and GOOGLE_SERVICES_JSON (path to the Firebase client configuration) when building, configure the corresponding FCM v1 service credentials in Expo, and enable PUSH_ENABLED on the API. Do not commit service-account credentials. Android emulators need Google Play services; they are no longer excluded by the registration code. Without this configuration, in-app activity still updates while foregrounded or after resuming, but an app closed on the home screen cannot receive remote notifications.
+For remote delivery on Android, follow the [push setup](#push-notifications). In-app activity can refresh on resume even when remote delivery is unavailable.

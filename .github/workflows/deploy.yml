@@ -21,6 +21,22 @@ jobs:
               --set image.tag=0000000000000000000000000000000000000000 \
               | ./kubeconform -strict -summary -ignore-missing-schemas
           done
+      - name: Vérifier que seule l'API publique reçoit la configuration push en production
+        shell: bash
+        run: |
+          push_config() {
+            helm template epickem deploy/helm/epickem --set image.tag="$GITHUB_SHA" "$@" |
+              yq -N '.spec.template.spec.containers[].env[] |
+                select(.name == "PUSH_ENABLED" or .name == "EXPO_ACCESS_TOKEN") |
+                [(parent | parent | .name), .name, .value, .valueFrom.secretKeyRef.name, .valueFrom.secretKeyRef.key] |
+                map(select(. != null)) | join(" ")' | sed '/^$/d' | sort
+          }
+          push_config | diff -u /dev/null -
+          cat > "$RUNNER_TEMP/expected-push.txt" <<'EOF'
+          api-public EXPO_ACCESS_TOKEN epickem-secrets EXPO_ACCESS_TOKEN
+          api-public PUSH_ENABLED true
+          EOF
+          push_config -f deploy/helm/epickem/values-production.yaml | diff -u "$RUNNER_TEMP/expected-push.txt" -
       - name: Le tag d'image est obligatoire (jamais `latest` implicite)
         run: "! helm template epickem deploy/helm/epickem >/dev/null 2>&1"
       - run: bash -n scripts/deploy/deploy.sh

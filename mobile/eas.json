@@ -21,12 +21,23 @@
         "EPICKEM_BUILD_PROFILE": "demo"
       }
     },
+    "device": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
+      "environment": "production",
       "android": {
         "buildType": "app-bundle"
       },
       "env": {
-        "EPICKEM_BUILD_PROFILE": "production"
+        "EPICKEM_BUILD_PROFILE": "production",
+        "EXPO_PUBLIC_API_URL": "https://epickem.eu/api",
+        "PUBLIC_URL": "https://epickem.eu",
+        "EXPO_PUBLIC_EAS_PROJECT_ID": "fe010004-db5e-46d8-9897-ebabcc848d9c"
       }
     }
   },

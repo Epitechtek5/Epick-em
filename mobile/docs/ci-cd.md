@@ -36,16 +36,20 @@ If semantic-release itself fails after creating a tag or release, mobile source 
 
 Only the asset upload job receives `contents: write`; native compilation receives read-only repository permissions and no signing secrets. Existing semantic-release and container-image permissions remain intact. Nothing was published during implementation.
 
-## Future signed iOS distribution
+## Signed device builds
+
+Run **Signed mobile device builds** manually on `main` after provisioning [EAS credentials](development.md#push-notifications). Select Android, iOS or both. The job uses the protected `prod` GitHub environment and its `EXPO_TOKEN` build credential. This is separate from the backend push token. Set up signing interactively with the team before using the non-interactive job. Check EAS quota before starting it. Download the internal builds from EAS. The job does not deploy the backend, create a release or submit to stores.
+
+## Signed iOS store distribution
 
 The `build_signed_ios` manual Release input defaults to false. Enabling it requests a production EAS iOS build and waits for completion; it does not submit to a store or attach an IPA to GitHub Releases. The simulator release asset remains clearly separate. Before enabling:
 
-1. Create/link the EAS project and commit its project ID in app configuration.
+1. Verify the owner and project ID against the team project.
 2. Configure Apple membership, certificates and provisioning profiles in EAS using an authorized account.
 3. Use the `prod` GitHub environment (required reviewers set), and store `EXPO_TOKEN` as an environment secret.
 4. Review EAS usage costs and run the manual workflow only from an approved revision.
 
-The optional job pins EAS CLI 25.2.0. Apple credentials stay in EAS credential management, outside source and Docker. No credentials or accounts were available, so this path was not executed. Production Android uses the `production` EAS AAB profile documented in [builds](builds.md).
+The optional job pins EAS CLI 25.2.0. Apple credentials stay in EAS credential management, outside source and Docker. Production Android uses the `production` EAS AAB profile documented in [builds](builds.md).
 
 ## Execution evidence and GitHub validation still required
 

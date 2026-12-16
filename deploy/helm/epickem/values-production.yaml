@@ -8,5 +8,6 @@ secrets:
   existingSecret: epickem-secrets
 apiPublic:
   replicas: 2
+  pushEnabled: true
 postgres:
   storage: 20Gi
