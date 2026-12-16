@@ -15,6 +15,7 @@ import {
   answerInput,
   correctAnswer,
   describeAnswer,
+  formatAnswer,
   initialDraft,
   needsParticipants,
   questionStatus,
@@ -43,6 +44,7 @@ export function PickemQuestionCard({
   nameOf,
   onRefresh,
   actions,
+  footer,
 }: {
   question: PickemQuestionView
   heading: string
@@ -51,6 +53,8 @@ export function PickemQuestionCard({
   nameOf: (participantId: string) => string
   onRefresh: () => void
   actions?: ReactNode
+  // Bloc posé sous la réponse (choix des membres de mes groupes…).
+  footer?: ReactNode
 }) {
   const { t, lang } = useI18n()
   const prefix = useId()
@@ -135,7 +139,11 @@ export function PickemQuestionCard({
   const yours = describeAnswer(answer?.answer)
   const helpId = `${prefix}-help`
   return (
-    <article aria-labelledby={`${prefix}-title`} className="grid content-start gap-3 rounded-xl bg-background/60 p-4 ring-1 ring-foreground/10 dark:bg-input/20">
+    <article
+      id={`question-${question.id}`}
+      tabIndex={-1}
+      aria-labelledby={`${prefix}-title`}
+      className="grid scroll-mt-24 content-start gap-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded-xl bg-background/60 p-4 ring-1 ring-foreground/10 dark:bg-input/20">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 id={`${prefix}-title`} className="font-semibold">
           {heading}
@@ -197,26 +205,9 @@ export function PickemQuestionCard({
           </Button>
         </form>
       )}
+      {footer}
     </article>
   )
-}
-
-function formatAnswer(
-  question: PickemQuestionView,
-  { participantIds, choices, value }: AnswerDisplay,
-  nameOf: (id: string) => string,
-  t: (key: MessageKey, params?: Record<string, string | number>) => string,
-  lang: string,
-): string {
-  if (participantIds) {
-    return question.kind === 'ranking'
-      ? participantIds.map((id, index) => t('predictions.match.position', { rank: index + 1, name: nameOf(id) })).join(', ')
-      : participantIds.map(nameOf).join(', ')
-  }
-  if (choices) return choices.map((key) => question.options?.find((option) => option.key === key)?.label ?? key).join(', ')
-  if (typeof value === 'boolean') return t(value ? 'predictions.pickem.yes' : 'predictions.pickem.no')
-  if (typeof value === 'number') return formatPoints(lang, value)
-  return t('predictions.pickem.noAnswer')
 }
 
 function AnswerEditor({
