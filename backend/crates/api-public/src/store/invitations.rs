@@ -1,6 +1,6 @@
 //! Types des invitations (tables `invitations` et `invitation_events`).
 //!
-//! Une invitation vise une équipe globale, une équipe de tournoi ou un tournoi. Elle s'adresse à
+//! Une invitation vise une équipe globale, une équipe de tournoi, un tournoi ou un groupe d'amis. Elle s'adresse à
 //! un compte (`recipient_id`) ou se partage par lien : seule l'empreinte du jeton du lien est
 //! stockée. Cycle de vie : `pending` → `accepted`, `declined`, `revoked` ou `expired`.
 
@@ -19,6 +19,7 @@ text_enum! {
         Team => "team",
         TournamentTeam => "tournament_team",
         Tournament => "tournament",
+        Group => "group",
     }
 }
 
@@ -50,7 +51,7 @@ pub struct Invitation {
     pub id: Uuid,
     #[serde(rename = "type")]
     pub kind: InvitationType,
-    /// Équipe, équipe de tournoi ou tournoi visé selon `type`.
+    /// Équipe, équipe de tournoi, tournoi ou groupe d'amis visé selon `type`.
     pub resource_id: Uuid,
     pub inviter_id: Uuid,
     /// Compte invité ; `null` pour une invitation par lien.

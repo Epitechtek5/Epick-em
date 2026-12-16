@@ -2,6 +2,8 @@ import type { TFunction } from 'i18next';
 import type { TournamentStep } from '@/features/steps/types';
 import { tournamentLocale } from '@/features/tournaments/presentation';
 import type { PickemQuestion } from './api';
+import type { PredictionParticipant } from './participant';
+import type { describeAnswer } from './pickem';
 
 export function pickemLabels(
   question: PickemQuestion,
@@ -110,4 +112,28 @@ export function pickemDeadline(value: string, language: string, t: TFunction) {
     hour12: false,
   }).format(instant);
   return t('pickemV2.dateTime', { date, time });
+}
+
+export function summarizeAnswer(
+  answer: ReturnType<typeof describeAnswer>,
+  question: PickemQuestion,
+  participant: (id: string) => PredictionParticipant,
+  t: TFunction,
+  language: string,
+) {
+  if (answer.participantIds?.length) {
+    return answer.participantIds.map((id) => participant(id).name).join(', ');
+  }
+  if (answer.choices?.length) {
+    return answer.choices
+      .map(
+        (choice) =>
+          question.options?.find(({ key }) => key === choice)?.label ?? choice,
+      )
+      .join(', ');
+  }
+  if (typeof answer.value === 'boolean') {
+    return t(answer.value ? 'pickemV2.yes' : 'pickemV2.no');
+  }
+  return answer.value?.toLocaleString(language) ?? '';
 }

@@ -41,13 +41,17 @@ type ParticipantIdentity = Pick<AgendaParticipant, 'participant_id' | 'name'> &
 
 export function ParticipantEmblem({
   participant,
+  fallbackKey,
   size = 'compact',
 }: {
   participant: ParticipantIdentity;
+  fallbackKey?: string;
   size?: 'compact' | 'choice' | 'hero';
 }) {
   const [failedUri, setFailedUri] = useState<string>();
-  const emblem = emblemFor(participant.team_id ?? participant.participant_id);
+  const emblem = emblemFor(
+    fallbackKey ?? participant.team_id ?? participant.participant_id,
+  );
   const uri = remoteImage(participant.image_url);
   const hero = size === 'hero';
   return (

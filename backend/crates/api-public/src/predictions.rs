@@ -23,8 +23,9 @@ use crate::error::{ApiError, ErrorResponse};
 use crate::external::external_capabilities;
 use crate::resolution::effective_config;
 use crate::store::{
-    DuelScore, LeaderboardEntry, Match, MatchParticipant, MatchStatus, MatchType, Prediction,
-    PredictionConfig, PredictionInput, PredictionMode, Step, StepStatus, Tournament, now_rfc3339,
+    DuelScore, LeaderboardEntry, LeaderboardFilter, Match, MatchParticipant, MatchStatus,
+    MatchType, Prediction, PredictionConfig, PredictionInput, PredictionMode, Step, StepStatus,
+    Tournament, now_rfc3339,
 };
 use crate::tournaments::find_tournament;
 use actix_web::{HttpResponse, delete, get, put, web};
@@ -89,7 +90,8 @@ struct PredictionView {
     locked: bool,
 }
 
-/// Pronostics d'un match. Avant le verrouillage, seul leur nombre est connu.
+/// Pronostics d'un match, agrégés : avant le verrouillage, seul leur nombre est connu. Les
+/// choix nommés ne se voient qu'entre amis d'un groupe privé ([`groups`](crate::groups)).
 #[derive(Serialize, ToSchema)]
 struct MatchPredictions {
     locked: bool,
@@ -106,16 +108,14 @@ struct MatchPredictions {
     /// vide avant le verrouillage.
     #[schema(value_type = Object, example = json!({"7c0e…": 12}))]
     distribution: HashMap<Uuid, usize>,
-    /// Pronostics de chacun, avec son nom ; vide avant le verrouillage.
-    predictions: Vec<NamedPrediction>,
 }
 
 #[derive(Serialize, ToSchema)]
-struct NamedPrediction {
+pub(crate) struct NamedPrediction {
     #[serde(flatten)]
     #[schema(inline)]
-    prediction: Prediction,
-    username: Option<String>,
+    pub(crate) prediction: Prediction,
+    pub(crate) username: Option<String>,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -150,16 +150,16 @@ struct PredictionContext {
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-struct Pagination {
+pub(crate) struct Pagination {
     /// Nombre de lignes renvoyées (1 à 100, 50 par défaut).
-    limit: Option<i64>,
+    pub(crate) limit: Option<i64>,
     /// Nombre de lignes ignorées (0 par défaut).
-    offset: Option<i64>,
+    pub(crate) offset: Option<i64>,
 }
 
 /// Ligne d'un classement des spectateurs.
 #[derive(Serialize, ToSchema)]
-struct LeaderboardRow {
+pub(crate) struct LeaderboardRow {
     /// Rang ; les ex æquo partagent le même (1, 2, 2, 4).
     rank: i64,
     user_id: Uuid,
@@ -203,7 +203,7 @@ pub(crate) async fn tournament_match(
 
 /// Le pronostic du match est-il verrouillé ? Seule l'horloge du serveur compte : le match
 /// lui-même, puis, en mode `bracket`, la fermeture de son étape.
-async fn locked(
+pub(crate) async fn locked(
     state: &AppState,
     found: &Match,
     tournament: &Tournament,
@@ -574,7 +574,6 @@ async fn match_predictions(
             exact_score_bonus,
             locks_at,
             distribution: HashMap::new(),
-            predictions: Vec::new(),
         }));
     }
     let mut distribution: HashMap<Uuid, usize> = HashMap::new();
@@ -586,14 +585,6 @@ async fn match_predictions(
             *distribution.entry(first).or_default() += 1;
         }
     }
-    let names = usernames(&state, all.iter().map(|p| p.user_id)).await?;
-    let predictions = all
-        .into_iter()
-        .map(|prediction| NamedPrediction {
-            username: names.get(&prediction.user_id).cloned(),
-            prediction,
-        })
-        .collect();
     Ok(HttpResponse::Ok().json(MatchPredictions {
         locked,
         count,
@@ -603,7 +594,6 @@ async fn match_predictions(
         exact_score_bonus,
         locks_at,
         distribution,
-        predictions,
     }))
 }
 
@@ -762,7 +752,7 @@ async fn tournament_leaderboard(
     page: web::Query<Pagination>,
 ) -> Result<HttpResponse, ApiError> {
     find_tournament(&state, *id).await?;
-    leaderboard(&state, Some(*id), &page).await
+    leaderboard(&state, LeaderboardFilter::tournament(*id), &page).await
 }
 
 /// Classement général des spectateurs, tous tournois confondus.
@@ -783,12 +773,13 @@ async fn global_leaderboard(
     state: web::Data<AppState>,
     page: web::Query<Pagination>,
 ) -> Result<HttpResponse, ApiError> {
-    leaderboard(&state, None, &page).await
+    leaderboard(&state, LeaderboardFilter::default(), &page).await
 }
 
-async fn leaderboard(
+/// Classement des spectateurs dans le périmètre `filter`.
+pub(crate) async fn leaderboard(
     state: &AppState,
-    tournament_id: Option<Uuid>,
+    filter: LeaderboardFilter,
     page: &Pagination,
 ) -> Result<HttpResponse, ApiError> {
     let limit = page
@@ -799,7 +790,7 @@ async fn leaderboard(
     let entries = state
         .store
         .pickem()
-        .leaderboard(tournament_id, limit, offset)
+        .leaderboard(filter, limit, offset)
         .await
         .map_err(write_error)?;
     let names = usernames(state, entries.iter().map(|e| e.user_id)).await?;
@@ -818,7 +809,7 @@ async fn leaderboard(
 }
 
 /// Noms des comptes donnés (profils en cache) ; un compte supprimé n'a pas de nom.
-async fn usernames(
+pub(crate) async fn usernames(
     state: &AppState,
     ids: impl Iterator<Item = Uuid>,
 ) -> Result<HashMap<Uuid, String>, ApiError> {
