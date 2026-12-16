@@ -20,6 +20,8 @@ export interface MatchDisplay {
   // Rang du groupe par identifiant (pour les poules).
   groupIndexes?: Map<string, number>
   matchPath: (match: Match) => string
+  // Match mis en évidence (suivi depuis le fil du direct).
+  highlightId?: string | null
 }
 
 export function SlotLabel({ slot, numbers }: { slot: Slot; numbers: Map<string, number> }) {
@@ -104,9 +106,11 @@ export function MatchCard({
   return (
     <article
       aria-labelledby={`match-${match.id}`}
+      data-match-id={match.id}
       className={cn(
         'grid content-start gap-3 rounded-xl bg-card p-3 shadow-sm ring-1 ring-foreground/10 sm:p-4',
         match.status === 'cancelled' && 'border border-dashed',
+        display.highlightId === match.id && 'ring-3 ring-amber-500',
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
