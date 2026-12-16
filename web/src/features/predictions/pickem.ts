@@ -1,3 +1,5 @@
+import { formatPoints } from '@/features/tournaments/format'
+import type { MessageKey } from '@/i18n/context'
 import type { AnswerInput, CorrectAnswer, PickemQuestionView, QuestionStatus, StoredAnswer } from './types'
 
 // Plus grand total accepté côté client (le serveur attend un entier non signé).
@@ -90,4 +92,23 @@ export function questionStatus(question: PickemQuestionView): QuestionStatus {
   if (question.status) return question.status
   if (question.correct_participant_ids?.length === 0) return 'cancelled'
   return correctAnswer(question) ? 'resolved' : 'pending'
+}
+
+// Réponse lisible (inscrits, classement, option, nombre ou oui/non).
+export function formatAnswer(
+  question: PickemQuestionView,
+  { participantIds, choices, value }: AnswerDisplay,
+  nameOf: (id: string) => string,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+  lang: string,
+): string {
+  if (participantIds) {
+    return question.kind === 'ranking'
+      ? participantIds.map((id, index) => t('predictions.match.position', { rank: index + 1, name: nameOf(id) })).join(', ')
+      : participantIds.map(nameOf).join(', ')
+  }
+  if (choices) return choices.map((key) => question.options?.find((option) => option.key === key)?.label ?? key).join(', ')
+  if (typeof value === 'boolean') return t(value ? 'predictions.pickem.yes' : 'predictions.pickem.no')
+  if (typeof value === 'number') return formatPoints(lang, value)
+  return t('predictions.pickem.noAnswer')
 }

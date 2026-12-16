@@ -183,14 +183,20 @@ function LinkInvitation({ token, back, appLink }: { token: string; back?: React.
             id="invitation-answer"
             icon={accepted ? CheckmarkCircle02Icon : Mail01Icon}
             title={t(accepted ? 'invitation.acceptedTitle' : 'invitation.answer')}
-            subtitle={preview.type === 'tournament' ? t('invitations.manage.tournamentHint') : undefined}
+            subtitle={
+              preview.type === 'tournament'
+                ? t('invitations.manage.tournamentHint')
+                : preview.type === 'group'
+                  ? t('invitations.manage.groupHint')
+                  : undefined
+            }
           >
             {accepted ? <StateMessage kind="success">{t('invitation.accepted')}</StateMessage> : null}
             <div className="flex flex-wrap gap-2">
               {accepted ? (
                 <Link to={invitationResourcePath(accepted.type, accepted.resource_id)} className={buttonVariants()}>
                   <Icon icon={ViewIcon} />
-                  {t('invitation.openResource')}
+                  {t(accepted.type === 'group' ? 'invitation.openGroup' : 'invitation.openResource')}
                 </Link>
               ) : gone ? null : (
                 <Button disabled={busy} onClick={() => void accept()}>
@@ -278,8 +284,10 @@ function AccountInvitation({ id, back, appLink }: { id: string; back?: React.Rea
             onFeedback={setFeedback}
             onChanged={reload}
           />
-          {effectiveStatus(invitation) === 'pending' && invitation.type === 'tournament' ? (
-            <p className="text-sm text-muted-foreground">{t('invitations.manage.tournamentHint')}</p>
+          {effectiveStatus(invitation) === 'pending' && (invitation.type === 'tournament' || invitation.type === 'group') ? (
+            <p className="text-sm text-muted-foreground">
+              {t(invitation.type === 'group' ? 'invitations.manage.groupHint' : 'invitations.manage.tournamentHint')}
+            </p>
           ) : null}
         </>
       ) : null}
@@ -288,7 +296,7 @@ function AccountInvitation({ id, back, appLink }: { id: string; back?: React.Rea
         {joined ? (
           <Link to={invitationResourcePath(invitation.type, invitation.resource_id)} className={buttonVariants()}>
             <Icon icon={ViewIcon} />
-            {t('invitation.openResource')}
+            {t(invitation.type === 'group' ? 'invitation.openGroup' : 'invitation.openResource')}
           </Link>
         ) : null}
         <OpenApp href={appLink} />

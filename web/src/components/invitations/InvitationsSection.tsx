@@ -19,7 +19,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { createInvitation, listSentForResource } from '@/features/invitations/api'
 import { invitationErrorKey } from '@/features/invitations/errors'
-import { effectiveStatus, VALIDITY_CHOICES } from '@/features/invitations/labels'
+import { effectiveStatus, invitationHasRole, VALIDITY_CHOICES } from '@/features/invitations/labels'
 import type { CreatedInvitation, InvitationType } from '@/features/invitations/types'
 import { teamRoleLabelKey } from '@/features/teams/labels'
 import { ASSIGNABLE_ROLES, type AssignableTeamRole } from '@/features/teams/types'
@@ -191,7 +191,7 @@ function CreateInvitationForm({
   const [maxUses, setMaxUses] = useState('1')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReturnType<typeof invitationErrorKey> | null>(null)
-  const withRole = type !== 'tournament'
+  const withRole = invitationHasRole(type)
 
   const options = (users.state.status === 'success' ? users.state.data : [])
     .filter((user) => !excludedIds.includes(user.id))

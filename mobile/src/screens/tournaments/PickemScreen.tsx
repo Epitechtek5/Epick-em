@@ -9,6 +9,7 @@ import HashtagIcon from '@hugeicons/core-free-icons/HashtagIcon';
 import HelpCircleIcon from '@hugeicons/core-free-icons/HelpCircleIcon';
 import RankingIcon from '@hugeicons/core-free-icons/RankingIcon';
 import { ParticipantEmblem } from '@/components/agenda/ParticipantEmblem';
+import { FriendPicks } from '@/components/predictions/FriendPicks';
 import { PickemAnswerEditor } from '@/components/predictions/PickemAnswerEditor';
 import {
   PredictionCard,
@@ -41,6 +42,7 @@ import {
 import {
   pickemDeadline,
   pickemLabels,
+  summarizeAnswer,
 } from '@/features/predictions/pickem-labels';
 import { listGameStats } from '@/features/stats/api';
 import { listSteps } from '@/features/steps/api';
@@ -363,24 +365,8 @@ function QuestionCard({
     t,
   );
 
-  function summarize(answer: ReturnType<typeof describeAnswer>) {
-    if (answer.participantIds?.length) {
-      return answer.participantIds.map((id) => participant(id).name).join(', ');
-    }
-    if (answer.choices?.length) {
-      return answer.choices
-        .map(
-          (choice) =>
-            question.options?.find(({ key }) => key === choice)?.label ??
-            choice,
-        )
-        .join(', ');
-    }
-    if (typeof answer.value === 'boolean') {
-      return t(answer.value ? 'pickemV2.yes' : 'pickemV2.no');
-    }
-    return answer.value?.toLocaleString(i18n.language) ?? '';
-  }
+  const summarize = (answer: ReturnType<typeof describeAnswer>) =>
+    summarizeAnswer(answer, question, participant, t, i18n.language);
 
   async function submit() {
     if (!token || !canSave || !input || operation.current) return;
@@ -535,6 +521,18 @@ function QuestionCard({
           {t('pickemV2.recalculated')}
         </Text>
       ) : null}
+      <FriendPicks
+        subject={{
+          kind: 'question',
+          tournamentId,
+          tournamentName,
+          id: question.id,
+          heading,
+          question,
+          participant,
+          deadline: question.locks_at,
+        }}
+      />
     </PredictionCard>
   );
 }

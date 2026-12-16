@@ -5,6 +5,9 @@ description: "Redesign native screens using Epick-em components and accessibilit
 
 # UI workflow
 
+Present mockups and wait for explicit approval before editing the app. Follow [Mobile issue workflow](../../../AGENTS.md#mobile-issue-workflow) for revisions and Android emulator evidence.
+For each implementation, send the user a manual walkthrough with the actual navigation paths, control labels and visible outcomes alongside the emulator screenshots.
+
 - Start by inspecting current Games, Stats, Teams screens, common `src/components/ui` primitives, colors and translations. Preserve exact design tokens.
 - Build a hierarchy of title, metadata, primary action, secondary actions and danger zone; avoid oversized empty space and action-heavy stacks.
 - Prefer native-friendly searchable dropdowns for large lists: clear selection, pagination, loading, empty, retry, dismiss-on-select, keyboard avoidance and portal layering. Don't silently truncate available results.

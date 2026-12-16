@@ -418,7 +418,8 @@ it('authenticates the live connection, refreshes matching events and paginates b
       event: 'leaderboard.updated',
     }),
   );
-  expect(await screen.findByText('61 pts')).toBeOnTheScreen();
+  expect(await screen.findAllByText('61 pts')).toHaveLength(2);
+  expect(screen.getByLabelText('#1, Alex, 61 pts')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   expect(await screen.findByText('Page 2')).toBeOnTheScreen();
   expect(paths).toHaveBeenCalledWith(

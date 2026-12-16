@@ -7,6 +7,7 @@ import {
   MailReply01Icon,
   UnavailableIcon,
   UserGroupIcon,
+  UserMultiple02Icon,
   UserIcon,
   ViewIcon,
 } from '@hugeicons/core-free-icons'
@@ -33,7 +34,7 @@ export interface InvitationFeedback {
   params?: Params
 }
 
-const TYPE_ICONS = { team: UserGroupIcon, tournament_team: UserGroupIcon, tournament: ChampionIcon } as const
+const TYPE_ICONS = { team: UserGroupIcon, tournament_team: UserGroupIcon, tournament: ChampionIcon, group: UserMultiple02Icon } as const
 
 const SUCCESS: Record<InvitationAction, MessageKey> = {
   accept: 'invitations.messages.accepted',
@@ -76,8 +77,11 @@ export function InvitationCard({
   const exhausted = pending && isExhausted(invitation)
   const sent = invitation.inviter_id === userId
   const received = invitation.recipient_id !== null && invitation.recipient_id === userId
+  // Un groupe privé n'est lisible qu'une fois rejoint : son nom reste inconnu de l'invité.
   const resourceLabel =
-    resourceName === undefined ? '…' : (resourceName ?? t('invitations.resourceUnavailable'))
+    resourceName === undefined
+      ? '…'
+      : (resourceName ?? t(invitation.type === 'group' ? 'invitations.privateGroup' : 'invitations.resourceUnavailable'))
   const nameOf = (id: string) => names[id] ?? t('teams.unknownUser')
   const title = resourceName ?? t(invitationTypeLabelKey(invitation.type))
 
