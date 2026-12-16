@@ -43,7 +43,7 @@ export function jsonResponse(status: number, body?: unknown) {
 // Blocs du tableau de bord, vides : ils se chargent dès l'arrivée sur /app.
 export function emptyDashboard(path: string): Response | null {
   if (path === '/pictures/defaults') return jsonResponse(200, [])
-  return /^\/(predictions\?include_context|leaderboard\?)/.test(path) ? jsonResponse(200, []) : null
+  return /^\/(predictions\?include_context|leaderboard\?|groups$)/.test(path) ? jsonResponse(200, []) : null
 }
 
 // Réponses servies dans l'ordre ; le tableau de bord, vide, n'en consomme aucune.

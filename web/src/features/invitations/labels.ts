@@ -5,6 +5,7 @@ const TYPE_LABELS: Record<InvitationType, MessageKey> = {
   team: 'invitations.types.team',
   tournament_team: 'invitations.types.tournament_team',
   tournament: 'invitations.types.tournament',
+  group: 'invitations.types.group',
 }
 
 const STATUS_LABELS: Record<InvitationStatus, MessageKey> = {
@@ -34,6 +35,9 @@ export function effectiveStatus(invitation: Invitation, now = Date.now()): Invit
   const expires = Date.parse(invitation.expires_at)
   return Number.isFinite(expires) && expires <= now ? 'expired' : 'pending'
 }
+
+// Seules les équipes attribuent un rôle par invitation.
+export const invitationHasRole = (type: InvitationType) => type === 'team' || type === 'tournament_team'
 
 // Durées proposées à la création (heures) ; `undefined` laisse la durée par défaut du serveur.
 export const VALIDITY_CHOICES = [undefined, 24, 72, 168] as const

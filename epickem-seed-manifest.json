@@ -814,6 +814,41 @@
       "id": "ccdcb565-babf-4094-8b9d-06c316886940",
       "steps": [],
       "registrations": []
+    },
+    "mobile_predictions": {
+      "id": "01443aa0-cf4b-42eb-a3af-20e37ce45c4f",
+      "steps": [
+        "ffbe4407-d914-422e-9fee-44bafa751cf2"
+      ],
+      "registrations": [
+        "f5c53f6a-d01b-4996-922e-958b64f13c08",
+        "ba7631c0-e92e-4347-aaf3-f8cced97fcc8",
+        "d5da600c-85ab-4a01-b885-f8ede8ee0ad3",
+        "b0f95e9f-6fad-436e-bc3f-1c6c8b527697"
+      ],
+      "semifinals": [
+        "2050afb0-4e87-4f6e-ab97-0fe6a6b20259",
+        "dbbe757a-3837-48e9-82e5-9200ac68906b"
+      ],
+      "final": "3bd0b40d-a849-4669-a0f5-ff7ad9055b9d",
+      "questions": {
+        "tournament_winner": "8bec9e1d-3db7-4061-ae0c-d346f22b2725",
+        "step_qualifiers": "b4470620-ef0e-40e7-83ab-3afdcf8c1d3c",
+        "top_scorer": "ab9ce4ae-af99-496f-b1ce-a45d48ce0700",
+        "most_picked": "c8e5c02c-e24b-4116-ae42-0d54f579fa4c",
+        "total": "d8b2a2c4-2a6f-4133-8e83-dbe9b446d729",
+        "ranking": "286eb1f6-3018-4b56-8fa9-773d927e3f4b",
+        "yes_no": "66c813d0-4c81-409e-b130-b5f747237d3a"
+      },
+      "locks_at": "2026-12-16T09:56:17Z"
+    },
+    "pickem_cancelled": {
+      "id": "9f2158c3-61e6-400f-aaa1-a04819d89e7d",
+      "steps": [],
+      "registrations": [],
+      "questions": {
+        "total": "db9be369-c78e-4a49-9d6d-69bb7a6d430d"
+      }
     }
   }
 }

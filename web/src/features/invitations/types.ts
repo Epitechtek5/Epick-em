@@ -1,7 +1,7 @@
 import type { AssignableTeamRole } from '@/features/teams/types'
 
 // Contrat du moteur d'invitations (api-public/invitations.rs, store/invitations.rs).
-export const INVITATION_TYPES = ['team', 'tournament_team', 'tournament'] as const
+export const INVITATION_TYPES = ['team', 'tournament_team', 'tournament', 'group'] as const
 export const INVITATION_STATUSES = ['pending', 'accepted', 'declined', 'revoked', 'expired'] as const
 
 export type InvitationType = (typeof INVITATION_TYPES)[number]
@@ -16,7 +16,7 @@ export interface Invitation {
   inviter_id: string
   // null pour une invitation par lien.
   recipient_id: string | null
-  // Rôle attribué dans une équipe ; null pour un tournoi.
+  // Rôle attribué dans une équipe ; null pour un tournoi ou un groupe.
   role: AssignableTeamRole | null
   status: InvitationStatus
   is_link: boolean
