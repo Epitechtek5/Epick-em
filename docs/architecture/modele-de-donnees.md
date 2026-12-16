@@ -54,6 +54,19 @@ erDiagram
   tournaments ||--o| pickem_resolution : ""
   tournaments ||--o{ prediction_config : ""
   pickem_question ||--o| pickem_cancellation : ""
+  season ||--o{ season_tournament : ""
+  tournaments ||--o| season_tournament : ""
+  users ||--o{ spectator_group : "possède"
+  spectator_group ||--o{ spectator_group_member : ""
+  users ||--o{ spectator_group_member : ""
+  users ||--o{ score_ledger : ""
+  tournaments ||--o{ score_ledger : ""
+  users ||--o{ spectator_award : ""
+  tournaments ||--o{ spectator_award : ""
+  users ||--o{ spectator_follow : ""
+  tournaments ||--o{ spectator_follow : ""
+  match |o--o{ spectator_follow : ""
+  users ||--o{ notification_inbox : ""
 ```
 
 ## À savoir

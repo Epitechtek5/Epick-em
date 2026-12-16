@@ -492,6 +492,30 @@ async fn apply_invitation(
             .await
             .map_err(invitation_conflict)?;
         }
+        InvitationType::Group => {
+            // Le groupe doit encore exister et appartenir à l'invitant.
+            let joined = sqlx::query(
+                "INSERT INTO spectator_group_member (group_id, user_id) \
+                 SELECT id, $2 FROM spectator_group WHERE id = $1 AND owner_id = $3 FOR SHARE",
+            )
+            .bind(invitation.resource_id)
+            .bind(actor)
+            .bind(invitation.inviter_id)
+            .execute(conn)
+            .await
+            .map_err(|err| {
+                if let sqlx::Error::Database(db) = &err
+                    && db.code().as_deref() == Some(UNIQUE_VIOLATION)
+                {
+                    StoreError::AlreadyGroupMember
+                } else {
+                    invitation_conflict(err)
+                }
+            })?;
+            if joined.rows_affected() == 0 {
+                return Err(StoreError::InvitationUnavailable);
+            }
+        }
     }
     Ok(())
 }
@@ -1784,6 +1808,14 @@ impl AuthStore for PgStore {
     }
 
     fn pickem(&self) -> &dyn super::PickemStore {
+        self
+    }
+
+    fn spectator(&self) -> &dyn super::SpectatorStore {
+        self
+    }
+
+    fn alerts(&self) -> &dyn super::AlertStore {
         self
     }
 
@@ -4596,7 +4628,7 @@ impl AuthStore for PgStore {
         predictions: Vec<super::Resolved>,
         answers: Vec<super::Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let mut tx = self.pool.begin().await?;
         // Use the correction lock order. A resolver based on older results cannot
         // overwrite a resolution computed after a correction.
@@ -4617,16 +4649,17 @@ impl AuthStore for PgStore {
         {
             return Err(StoreError::MatchState);
         }
-        super::pickem_postgres::save_resolution_in(
+        let written = super::pickem_postgres::save_resolution_in(
             &mut tx,
             tournament_id,
             predictions,
             answers,
             settled,
+            Some(expected_revision),
         )
         .await?;
         tx.commit().await?;
-        Ok(())
+        Ok(written)
     }
 
     async fn commit_competition_correction(

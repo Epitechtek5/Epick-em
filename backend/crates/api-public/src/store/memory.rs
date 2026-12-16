@@ -56,13 +56,16 @@ struct ResetToken {
 }
 
 #[derive(Default, Clone)]
-struct State {
+pub(super) struct State {
     users: Vec<UserRecord>,
     settings: HashMap<Uuid, UserSettings>,
     mobile_tour: HashMap<Uuid, i16>,
     /// Appareils push, du plus ancien au plus récent.
     push_tokens: Vec<PushToken>,
     notification_log: HashSet<(String, Uuid, Channel)>,
+    pub(super) follows: Vec<super::Follow>,
+    /// Boîte de réception : (compte, élément), dans l'ordre d'arrivée.
+    pub(super) inbox: Vec<(Uuid, super::InboxItem)>,
     games: Vec<Game>,
     stats: Vec<Stat>,
     stat_games: HashSet<(Uuid, Uuid)>,
@@ -75,22 +78,22 @@ struct State {
     team_members: Vec<(Uuid, TeamMember)>,
     tournament_teams: Vec<TournamentTeam>,
     tournament_team_members: Vec<(Uuid, TournamentTeamMember)>,
-    tournaments: Vec<Tournament>,
+    pub(super) tournaments: Vec<Tournament>,
     scoring_rules: Vec<ScoringRule>,
     participants: Vec<TournamentParticipant>,
     roles: Vec<(Uuid, RoleAssignment)>,
     tournament_invitations: Vec<(Uuid, TournamentInvitation)>,
     role_audit: Vec<(Uuid, RoleAuditEntry)>,
     points: HashMap<Uuid, f64>,
-    steps: Vec<Step>,
+    pub(super) steps: Vec<Step>,
     step_groups: Vec<StepGroup>,
     step_participants: Vec<StepParticipant>,
-    matches: Vec<Match>,
+    pub(super) matches: Vec<Match>,
     match_participants: Vec<MatchParticipant>,
     match_games: Vec<MatchGame>,
-    archived_matches: HashSet<Uuid>,
+    pub(super) archived_matches: HashSet<Uuid>,
     prediction_locks: HashSet<Uuid>,
-    pickem_locks: HashSet<Uuid>,
+    pub(super) pickem_locks: HashSet<Uuid>,
     match_workflows: HashMap<Uuid, MatchWorkflow>,
     match_evidence: HashMap<Uuid, MatchEvidence>,
     verification_limits: HashMap<String, (Instant, u32)>,
@@ -111,6 +114,10 @@ struct State {
     /// Invitations avec l'empreinte du jeton de leur lien.
     invitations: Vec<(Invitation, Option<String>)>,
     invitation_events: Vec<(Uuid, InvitationEvent)>,
+    /// Saisons des spectateurs, avec leurs tournois.
+    pub(super) seasons: Vec<super::Season>,
+    /// Groupes d'amis, avec leurs membres.
+    pub(super) groups: Vec<super::Group>,
 }
 
 #[derive(Default)]
@@ -243,6 +250,18 @@ impl MemoryStore {
             tournament.status = TournamentStatus::Ongoing;
         }
         Ok(())
+    }
+
+    /// Marque l'adresse du compte comme vérifiée, sans passer par le lien envoyé par e-mail.
+    pub fn verify_email(&self, username: &str) {
+        let mut state = self.state();
+        if let Some(user) = state
+            .users
+            .iter_mut()
+            .find(|user| user.username.eq_ignore_ascii_case(username))
+        {
+            user.email_verified_at.get_or_insert_with(now_rfc3339);
+        }
     }
 
     /// Change le rôle d'un compte existant (les inscriptions créent toujours un `User`).
@@ -383,7 +402,7 @@ impl MemoryStore {
         result
     }
 
-    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+    pub(super) fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
@@ -403,6 +422,14 @@ impl AuthStore for MemoryStore {
     }
 
     fn pickem(&self) -> &dyn super::PickemStore {
+        self
+    }
+
+    fn spectator(&self) -> &dyn super::SpectatorStore {
+        self
+    }
+
+    fn alerts(&self) -> &dyn super::AlertStore {
         self
     }
 
@@ -2912,13 +2939,19 @@ impl AuthStore for MemoryStore {
         predictions: Vec<super::Resolved>,
         answers: Vec<super::Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let state = self.state();
         if state.competition_snapshot(tournament_id)?.revision()? != expected_revision {
             return Err(StoreError::MatchState);
         }
         // Same lock order as prediction writes: competition, then spectator data.
-        let result = self.save_resolution_now(tournament_id, predictions, answers, settled);
+        let result = self.save_resolution_now(
+            tournament_id,
+            predictions,
+            answers,
+            settled,
+            Some(expected_revision),
+        );
         drop(state);
         result
     }
@@ -4149,6 +4182,17 @@ impl State {
                     external_id: None,
                     display_name: None,
                 });
+            }
+            InvitationType::Group => {
+                let Some(group) = self.groups.iter_mut().find(|g| {
+                    g.id == invitation.resource_id && g.owner_id == invitation.inviter_id
+                }) else {
+                    return Err(StoreError::InvitationUnavailable);
+                };
+                if group.member_ids.contains(&actor) {
+                    return Err(StoreError::AlreadyGroupMember);
+                }
+                group.member_ids.push(actor);
             }
         }
         Ok(())

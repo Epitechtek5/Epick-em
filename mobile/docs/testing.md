@@ -215,3 +215,11 @@ For a cold start with saved credentials, delay the API response beyond eight sec
 For a connected match prediction, clear the trace, save once and wait for its WebSocket notification. The expected trace is one PUT and one pair of GETs (personal prediction and aggregate), including when the notification arrives before the PUT response. A disconnected subscription reads immediately; a missing notification triggers reconciliation after 1.5 seconds. Later events, including another spectator's write, still refresh the panel.
 
 The Jest suites `query-cache`, `session-client`, `match-context`, `predictions-screens` and `tournament-catalog-and-scoring` verify request counts, concurrency, refresh, authorization changes, scoped live updates, and catalog attribution.
+
+## Production push delivery
+
+Record the build SHA, OS, device, launcher, app state, event, expected and actual destination, delivery time and result for each run in issue #212. Leave untested cases pending. Never attach push tokens, keys, private payloads or invitation URLs.
+
+- Use two authorized test accounts and a private test tournament. On a fresh install enable a push preference. Check denial, then grant permission in system settings and reopen the app. Confirm registration through a successful POST to `/me/push-tokens`. Check cleanup via DELETE after disabling all push preferences and again at logout after re-enrollment. Switch accounts and confirm the old account receives no further alerts on this device.
+- Repeat on Android and iOS in foreground, background and after a normal cold start. Send an invitation from A to B and accept it as B. Check both recipients. Call, reschedule and correct a match. For every notification check language, preference filtering, duplicate delivery, tap destination and authentication after logout. Check the corresponding email in the test inbox, including links. Repeat with email disabled.
+- Inspect the badge before opening a notification, after opening it and after reading activity. Record the observed dot or number and whether the launcher supports badges. The app updates the invitation count while active and on resume. The backend does not send an absolute badge number for a terminated app. An in-app refresh alone does not establish remote delivery.

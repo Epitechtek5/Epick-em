@@ -6,9 +6,30 @@ const {
 
 loadRootEnvironment();
 const profile = validateApiEnvironment();
-const linkHost = validatePublicUrl(process.env, {
-  required: process.env.EPICKEM_BUILD_PROFILE === 'production',
-});
+const production = process.env.EPICKEM_BUILD_PROFILE === 'production';
+const linkHost = validatePublicUrl(process.env, { required: production });
+
+const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim();
+if (
+  production &&
+  !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(projectId || '')
+) {
+  throw new Error(
+    'Production builds require a valid EXPO_PUBLIC_EAS_PROJECT_ID.',
+  );
+}
+
+// Secret EAS files exist on the worker, not during local CLI config resolution.
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
+if (
+  production &&
+  process.env.EAS_BUILD_PLATFORM === 'android' &&
+  !googleServicesFile
+) {
+  throw new Error(
+    'Android production builds require the GOOGLE_SERVICES_JSON file.',
+  );
+}
 
 const googleCallbackPath = '/auth/google/callback';
 
@@ -22,9 +43,7 @@ module.exports = ({ config }) => ({
       : undefined,
     eas: {
       ...config.extra?.eas,
-      ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID
-        ? { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID }
-        : {}),
+      ...(projectId ? { projectId } : {}),
     },
   },
   ios: {
@@ -40,9 +59,7 @@ module.exports = ({ config }) => ({
   },
   android: {
     ...config.android,
-    ...(process.env.GOOGLE_SERVICES_JSON
-      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
-      : {}),
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     ...(linkHost
       ? {
           intentFilters: [
@@ -76,7 +93,13 @@ module.exports = ({ config }) => ({
     'expo-secure-store',
     'expo-web-browser',
     'expo-localization',
-    'expo-notifications',
+    [
+      'expo-notifications',
+      {
+        mode: production ? 'production' : 'development',
+        defaultChannel: 'default',
+      },
+    ],
     '@react-native-community/datetimepicker',
     ...(process.platform === 'win32'
       ? ['./plugins/with-android-build-resources']

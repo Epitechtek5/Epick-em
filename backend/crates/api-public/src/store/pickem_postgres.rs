@@ -5,9 +5,9 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::pickem::{
-    Answer, AnswerInput, BracketPredictionInput, Cancellation, LeaderboardEntry, NewCancellation,
-    PickemStore, Prediction, PredictionConfig, PredictionConfigInput, PredictionInput, Question,
-    QuestionInput, QuestionUpdate, Resolved,
+    Answer, AnswerInput, BracketPredictionInput, Cancellation, LeaderboardEntry, LeaderboardFilter,
+    NewCancellation, PickemStore, Prediction, PredictionConfig, PredictionConfigInput,
+    PredictionInput, Question, QuestionInput, QuestionUpdate, Resolved,
 };
 use super::postgres::ts;
 use super::{PgStore, StoreError};
@@ -75,7 +75,7 @@ fn prediction(row: PredictionRow) -> Result<Prediction, StoreError> {
     })
 }
 
-fn question_columns() -> String {
+pub(super) fn question_columns() -> String {
     format!(
         "id, tournament_id, kind, params::text, points, {} AS opens_at, {} AS locks_at, {} AS created_at",
         ts("opens_at"),
@@ -84,9 +84,9 @@ fn question_columns() -> String {
     )
 }
 
-type QuestionRow = (Uuid, Uuid, String, String, i32, String, String, String);
+pub(super) type QuestionRow = (Uuid, Uuid, String, String, i32, String, String, String);
 
-fn question(row: QuestionRow) -> Result<Question, StoreError> {
+pub(super) fn question(row: QuestionRow) -> Result<Question, StoreError> {
     let (id, tournament_id, kind, params, points, opens_at, locks_at, created_at) = row;
     Ok(Question {
         id,
@@ -576,11 +576,20 @@ impl PickemStore for PgStore {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError> {
+        revision: Option<String>,
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let mut tx = self.pool.begin().await?;
-        save_resolution_in(&mut tx, tournament_id, predictions, answers, settled).await?;
+        let written = save_resolution_in(
+            &mut tx,
+            tournament_id,
+            predictions,
+            answers,
+            settled,
+            revision,
+        )
+        .await?;
         tx.commit().await?;
-        Ok(())
+        Ok(written)
     }
 
     async fn list_prediction_configs(
@@ -715,17 +724,19 @@ impl PickemStore for PgStore {
 
     async fn leaderboard(
         &self,
-        tournament_id: Option<Uuid>,
+        filter: LeaderboardFilter,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<LeaderboardEntry>, StoreError> {
         let rows = sqlx::query_as::<_, (i64, Uuid, f64, i64, i64)>(
             "WITH scores AS ( \
                SELECT user_id, outcome, points FROM prediction \
-               WHERE $1::uuid IS NULL OR tournament_id = $1 \
+               WHERE ($1::uuid[] IS NULL OR tournament_id = ANY($1)) \
+                 AND ($4::uuid[] IS NULL OR user_id = ANY($4)) \
                UNION ALL \
                SELECT user_id, outcome, points FROM pickem_answer \
-               WHERE $1::uuid IS NULL OR tournament_id = $1 \
+               WHERE ($1::uuid[] IS NULL OR tournament_id = ANY($1)) \
+                 AND ($4::uuid[] IS NULL OR user_id = ANY($4)) \
              ), totals AS ( \
                SELECT user_id, sum(points)::float8 AS points, \
                  count(*) FILTER (WHERE outcome IN ('correct', 'partial')) AS correct, \
@@ -735,9 +746,10 @@ impl PickemStore for PgStore {
              SELECT rank() OVER (ORDER BY points DESC), user_id, points, correct, resolved \
              FROM totals ORDER BY points DESC, user_id LIMIT $2 OFFSET $3",
         )
-        .bind(tournament_id)
+        .bind(filter.tournament_ids)
         .bind(limit)
         .bind(offset)
+        .bind(filter.user_ids)
         .fetch_all(&self.pool)
         .await?;
         Ok(rows
@@ -761,7 +773,8 @@ pub(super) async fn save_resolution_in(
     predictions: Vec<Resolved>,
     answers: Vec<Resolved>,
     settled: bool,
-) -> Result<(), StoreError> {
+    revision: Option<String>,
+) -> Result<Vec<super::LedgerEntry>, StoreError> {
     fn columns(rows: &[Resolved]) -> (Vec<Uuid>, Vec<String>, Vec<f64>) {
         (
             rows.iter().map(|r| r.id).collect(),
@@ -771,26 +784,52 @@ pub(super) async fn save_resolution_in(
             rows.iter().map(|r| r.points).collect(),
         )
     }
-    for (table, rows) in [("prediction", &predictions), ("pickem_answer", &answers)] {
+    let mut written = Vec::new();
+    for (table, source, subject, rows) in [
+        ("prediction", "prediction", "match_id", &predictions),
+        ("pickem_answer", "answer", "question_id", &answers),
+    ] {
         if rows.is_empty() {
             continue;
         }
         let (ids, outcomes, points) = columns(rows);
-        // Seules les lignes dont l'issue change sont réécrites : une résolution rejouée ne
-        // touche rien.
-        sqlx::query(sqlx::AssertSqlSafe(format!(
-            "UPDATE {table} AS t SET outcome = u.outcome, points = u.points, \
-                 updated_at = now() \
-                 FROM unnest($1::uuid[], $2::text[], $3::float8[]) AS u(id, outcome, points) \
-                 WHERE t.id = u.id AND t.tournament_id = $4 \
-                 AND (t.outcome <> u.outcome OR t.points <> u.points)"
+        // Seules les lignes dont l'issue change sont réécrites, chacune avec sa ligne
+        // d'historique : une résolution rejouée ne touche rien. Toutes les sous-requêtes voient
+        // l'état d'avant la mise à jour, `old` garde donc les anciennes valeurs.
+        let rows = sqlx::query_as::<_, super::spectator_postgres::LedgerRow>(sqlx::AssertSqlSafe(format!(
+            "WITH u AS ( \
+               SELECT * FROM unnest($1::uuid[], $2::text[], $3::float8[]) AS u(id, outcome, points) \
+             ), old AS ( \
+               SELECT t.id, t.user_id, t.{subject} AS subject_id, t.outcome, t.points \
+               FROM {table} t JOIN u ON u.id = t.id \
+               WHERE t.tournament_id = $4 AND (t.outcome <> u.outcome OR t.points <> u.points) \
+               FOR UPDATE OF t \
+             ), changed AS ( \
+               UPDATE {table} AS t SET outcome = u.outcome, points = u.points, updated_at = now() \
+               FROM u WHERE t.id = u.id AND t.id IN (SELECT id FROM old) \
+               RETURNING t.id, t.outcome, t.points \
+             ) \
+             INSERT INTO score_ledger (user_id, tournament_id, source, source_id, subject_id, \
+               old_outcome, new_outcome, old_points, new_points, reason, revision) \
+             SELECT old.user_id, $4, '{source}', old.id, old.subject_id, old.outcome, \
+               changed.outcome, old.points, changed.points, \
+               CASE WHEN changed.outcome = 'void' THEN 'cancelled' \
+                    WHEN old.outcome = 'pending' THEN 'result' ELSE 'correction' END, $5 \
+             FROM old JOIN changed ON changed.id = old.id ORDER BY old.id \
+             RETURNING {}",
+            super::spectator_postgres::ledger_columns()
         )))
         .bind(&ids)
         .bind(&outcomes)
         .bind(&points)
         .bind(tournament_id)
-        .execute(&mut **tx)
-        .await?;
+        .bind(revision.as_deref())
+        .fetch_all(&mut **tx)
+        .await?
+        .into_iter()
+        .map(super::spectator_postgres::ledger_entry)
+        .collect::<Result<Vec<_>, _>>()?;
+        written.extend(rows);
     }
     sqlx::query(
         "INSERT INTO pickem_resolution (tournament_id, resolved_at, settled) \
@@ -801,5 +840,6 @@ pub(super) async fn save_resolution_in(
     .bind(settled)
     .execute(&mut **tx)
     .await?;
-    Ok(())
+    written.sort_by_key(|e| e.id);
+    Ok(written)
 }

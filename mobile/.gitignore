@@ -14,6 +14,8 @@ expo-env.d.ts
 *.orig.*
 *.jks
 *.p8
+google-services.json
+*-firebase-adminsdk-*.json
 *.p12
 *.key
 *.mobileprovision

@@ -45,6 +45,7 @@ jobs:
               - '.github/workflows/web.yml'
             mobile:
               - 'mobile/**'
+              - '.github/workflows/mobile-device.yml'
               - '.github/workflows/mobile.yml'
               - '.github/workflows/mobile-builds.yml'
               - '.github/workflows/release.yml'

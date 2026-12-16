@@ -4,6 +4,9 @@
 //! [`MemoryStore`] sert aux tests sans base.
 
 mod agenda;
+mod alerts;
+mod alerts_memory;
+mod alerts_postgres;
 mod competition;
 mod games;
 mod imported;
@@ -19,12 +22,16 @@ mod postgres;
 mod projection;
 mod security;
 mod settings;
+mod spectator;
+mod spectator_memory;
+mod spectator_postgres;
 mod stats;
 mod steps;
 mod teams;
 mod tournaments;
 
 pub use self::agenda::{AgendaFilter, AgendaMatch, AgendaParticipant};
+pub use self::alerts::{AlertStore, DueMatch, DueQuestion, Follow, InboxItem, NewInboxItem};
 pub use self::competition::*;
 pub use self::games::{Game, GameInput, GameUpdate};
 pub(crate) use self::imported::local_id as imported_id;
@@ -47,9 +54,9 @@ pub use self::matches::{
 pub use self::memory::MemoryStore;
 pub use self::pickem::{
     Answer, AnswerInput, BracketPredictionInput, Cancellation, CancellationReason, DuelScore,
-    LeaderboardEntry, NewCancellation, PickOutcome, PickemStore, Prediction, PredictionConfig,
-    PredictionConfigInput, PredictionInput, PredictionMode, Question, QuestionInput, QuestionKind,
-    QuestionUpdate, Resolved,
+    LeaderboardEntry, LeaderboardFilter, NewCancellation, PickOutcome, PickemStore, Prediction,
+    PredictionConfig, PredictionConfigInput, PredictionInput, PredictionMode, Question,
+    QuestionInput, QuestionKind, QuestionUpdate, Resolved,
 };
 pub use self::postgres::PgStore;
 pub use self::projection::{
@@ -63,17 +70,22 @@ pub use self::settings::{
     Category, Channel, ChannelPreferences, Language, MAX_PUSH_TOKENS, Platform, PushToken,
     SettingsUpdate as UserSettingsUpdate, Theme, UserSettings, override_key,
 };
+pub use self::spectator::{
+    Award, AwardChanges, AwardKind, Group, LedgerEntry, LedgerQuery, LedgerReason, LedgerSource,
+    NewAward, Season, SeasonInput, SpectatorStore,
+};
 pub use self::stats::{Stat, StatInput, StatOption, StatScope, StatType, StatUpdate};
 pub use self::steps::{
     MatchType, QualificationPlacement, SeedingStrategy, Step, StepClosing, StepDefinition,
     StepFormat, StepGroup, StepInput, StepOutcome, StepParticipant, StepParticipantStatus,
     StepRules, StepScoring, StepStart, StepStatus,
 };
+pub(crate) use self::teams::now_rfc3339;
+pub use self::teams::unix_to_rfc3339;
 pub use self::teams::{
     MemberImport, Team, TeamImport, TeamInput, TeamMember, TeamRole, TeamUpdate, TournamentTeam,
     TournamentTeamInput, TournamentTeamMember,
 };
-pub(crate) use self::teams::{now_rfc3339, unix_to_rfc3339};
 pub use self::tournaments::{
     CheckInSettlement, FieldType, NamedParticipant, ParticipantChange, ParticipantImport,
     ParticipantInput, ParticipantStatus, ParticipantType, RegistrationField, RegistrationPolicy,
@@ -193,6 +205,8 @@ pub enum StoreError {
     TeamNameTaken,
     /// Le compte est déjà membre actif de l'équipe.
     AlreadyTeamMember,
+    /// Le compte est déjà membre du groupe d'amis.
+    AlreadyGroupMember,
     /// L'équipe globale est déjà inscrite à ce tournoi.
     TeamAlreadyRegistered,
     /// Le joueur est déjà dans une équipe de ce tournoi.
@@ -251,6 +265,7 @@ impl fmt::Display for StoreError {
             StoreError::StatInUse => f.write_str("statistique utilisée par un tournoi en cours"),
             StoreError::TeamNameTaken => f.write_str("nom d'équipe déjà pris"),
             StoreError::AlreadyTeamMember => f.write_str("compte déjà membre de l'équipe"),
+            StoreError::AlreadyGroupMember => f.write_str("compte déjà membre du groupe"),
             StoreError::TeamAlreadyRegistered => f.write_str("équipe déjà inscrite au tournoi"),
             StoreError::PlayerAlreadyRegistered => {
                 f.write_str("joueur déjà dans une équipe du tournoi")
@@ -989,7 +1004,8 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         &self,
         tournament_id: Uuid,
     ) -> Result<CompetitionSnapshot, StoreError>;
-    /// Publish a local competition resolution only if its source snapshot is still current.
+    /// Publish a local competition resolution only if its source snapshot is still current;
+    /// returns the score history rows it wrote.
     async fn commit_competition_resolution(
         &self,
         tournament_id: Uuid,
@@ -997,7 +1013,7 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError>;
+    ) -> Result<Vec<LedgerEntry>, StoreError>;
     async fn commit_competition_correction(
         &self,
         correction: CompetitionCorrection,
@@ -1082,6 +1098,12 @@ pub trait AuthStore: SecurityStore + Send + Sync {
 
     /// Pronostics et Pick'em des spectateurs.
     fn pickem(&self) -> &dyn PickemStore;
+
+    /// Saisons, groupes d'amis, historique des points et récompenses des spectateurs.
+    fn spectator(&self) -> &dyn SpectatorStore;
+
+    /// Suivis, boîte de réception et échéances des rappels des spectateurs.
+    fn alerts(&self) -> &dyn AlertStore;
 
     /// Reporte un tournoi importé dans le modèle local : statut, inscrits importés, étapes,
     /// groupes, matchs et résultats, rangés dans le cache ([`Imports`]) et jamais en base. Les

@@ -42,6 +42,10 @@ pub enum ApiError {
     TeamNameTaken,
     /// Le compte est déjà membre de l'équipe.
     AlreadyTeamMember,
+    /// Le compte est déjà membre du groupe d'amis.
+    AlreadyGroupMember,
+    /// Le propriétaire d'un groupe ne le quitte pas : il le supprime.
+    GroupOwnerCannotLeave,
     /// Équipe globale déjà inscrite à ce tournoi.
     TeamAlreadyRegistered,
     /// Joueur déjà dans une équipe de ce tournoi.
@@ -196,6 +200,16 @@ impl ApiError {
                 StatusCode::CONFLICT,
                 "already_team_member",
                 "Ce compte est déjà membre de l'équipe",
+            ),
+            ApiError::AlreadyGroupMember => (
+                StatusCode::CONFLICT,
+                "already_group_member",
+                "Ce compte est déjà membre du groupe",
+            ),
+            ApiError::GroupOwnerCannotLeave => (
+                StatusCode::CONFLICT,
+                "group_owner_cannot_leave",
+                "Le propriétaire ne quitte pas son groupe : il le supprime",
             ),
             ApiError::TeamAlreadyRegistered => (
                 StatusCode::CONFLICT,

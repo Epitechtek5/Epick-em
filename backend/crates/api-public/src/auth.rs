@@ -694,7 +694,9 @@ fn token_response(
     })
 }
 
-pub(crate) fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
+/// Empreinte Argon2 d'un mot de passe, au format PHC (aussi utilisée par le simulateur pour
+/// créer ses comptes en base).
+pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
     let salt = SaltString::generate(&mut OsRng);
     Argon2::default()
         .hash_password(password.as_bytes(), &salt)

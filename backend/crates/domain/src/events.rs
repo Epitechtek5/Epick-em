@@ -119,6 +119,11 @@ pub mod live {
     pub const PICKEM_QUESTION_CANCELLED: &str = "pickem.question_cancelled";
     /// Points des pronostics recalculés : `{ tournament_id }`.
     pub const LEADERBOARD_UPDATED: &str = "leaderboard.updated";
+    /// Récompense de spectateur attribuée ou rétablie : `{ tournament_id, user_id, kind,
+    /// level }`. Une seule fois par changement, jamais pour une résolution rejouée.
+    pub const AWARD_GRANTED: &str = "award.granted";
+    /// Récompense retirée par une correction : `{ tournament_id, user_id, kind, level }`.
+    pub const AWARD_REVOKED: &str = "award.revoked";
 }
 
 /// Sujets auxquels un client s'abonne.

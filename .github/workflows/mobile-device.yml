@@ -1,0 +1,40 @@
+name: Signed mobile device builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target devices
+        type: choice
+        options: [android, ios, all]
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  device:
+    if: github.ref == 'refs/heads/main'
+    environment: prod
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: mobile/.node-version
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+        working-directory: mobile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 25.2.0
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Request signed internal builds without publishing a release
+        working-directory: mobile
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: eas build --platform "$PLATFORM" --profile device --non-interactive --wait

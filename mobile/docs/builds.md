@@ -50,14 +50,18 @@ The build uses the Release configuration, `iphonesimulator` SDK, generic simulat
 
 ## Optional EAS and store distribution
 
-`eas.json` provides `demo` (APK), `simulator` (unsigned iOS simulator) and `production` (Android App Bundle / physical iOS) profiles. EAS is optional and may have queue, usage and account limits. First create/link an Expo project and commit its EAS project ID using the CLI; organizational identifiers must be confirmed before registration.
+The Expo project is [@bxp444s-team/epickem](https://expo.dev/accounts/bxp444s-team/projects/epickem). The `production` profile defines its public UUID, API base and link origin. The `device` profile inherits them and requests internal distribution for physical devices. Both contact the production API when installed. Keep demo and simulator builds separate from production tests.
 
 ```sh
 npx eas-cli@25.2.0 build --platform android --profile demo
 npx eas-cli@25.2.0 build --platform ios --profile simulator
+npx eas-cli@25.2.0 build --platform android --profile device
+npx eas-cli@25.2.0 build --platform ios --profile device
 npx eas-cli@25.2.0 build --platform android --profile production
 npx eas-cli@25.2.0 build --platform ios --profile production
 ```
+
+Before requesting a device build, complete the [push setup](development.md#push-notifications). Use the internal APK on Android and register the iPhone UDID before generating the ad hoc provisioning profile. Restrict access to build links. The store profiles produce an AAB or a store-signed iOS build.
 
 Use a persistent, protected Android upload key for production AABs. Physical-device iOS distribution produces a signed `.ipa` and normally requires Apple Developer membership, signing certificates and provisioning profiles. Personal-team Xcode testing has separate restrictions and is not a distributable release pipeline. EAS can manage signing credentials without committing them. The optional manual release workflow input is reserved for signed iOS builds after project linking and credentials are configured; see [CI/CD](ci-cd.md). Do not enable it before credentials and service costs are reviewed.
 
@@ -73,7 +77,7 @@ No native compilation or installation success is implied by a successful JavaScr
 | `demo`          | Cleartext denied                            | Accessible HTTPS endpoint required                    |
 | `production`    | Cleartext denied                            | HTTPS endpoint required                               |
 
-`EPICKEM_BUILD_PROFILE` is a build policy, not a development toggle. Unprofiled Expo prebuild defaults to the production release policy, with separate debug resources allowing `10.0.2.2`, `localhost`, and `127.0.0.1` for the backend/Metro. A local HTTP URL is accepted during unprofiled debug config evaluation; it does not enable HTTP in a Release build. Always select an explicit profile and HTTPS URL for production builds. EAS profiles set their corresponding policy; supply `EXPO_PUBLIC_API_URL` through the EAS environment for those builds. No public hostname is assumed.
+`EPICKEM_BUILD_PROFILE` is a build policy, not a development toggle. Unprofiled Expo prebuild defaults to the production release policy, with separate debug resources allowing `10.0.2.2`, `localhost`, and `127.0.0.1` for the backend/Metro. A local HTTP URL is accepted during unprofiled debug config evaluation; it does not enable HTTP in a Release build. Always select an explicit profile and HTTPS URL for production builds. For demo and simulator builds, provide the public API URL through the selected EAS environment.
 
 The config plugin attaches `@xml/epickem_network_security` to the application manifest and writes variant resources on every prebuild, including `--clean`. `base-config` denies cleartext; only the emulator demo adds a release `domain-config` exception. Debug resource overlays are compiled only into debug builds. `debug-overrides` controls CA trust and is not used to enable HTTP. Android matches the exact hostname string, including numeric hosts; the exception covers all ports on that host, since network-security rules cannot restrict ports.
 
