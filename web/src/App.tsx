@@ -23,6 +23,7 @@ import GroupDetailsPage from '@/pages/GroupDetailsPage'
 import GroupsPage from '@/pages/GroupsPage'
 import HomePage from '@/pages/HomePage'
 import LeaderboardPage from '@/pages/LeaderboardPage'
+import LiveDashboardPage from '@/pages/LiveDashboardPage'
 import LoginPage from '@/pages/LoginPage'
 import InvitationPage from '@/pages/InvitationPage'
 import InvitationsPage from '@/pages/InvitationsPage'
@@ -91,6 +92,8 @@ export default function App() {
           {/* Pronostics, Pick'em et classements des spectateurs : tout compte connecté. */}
           <Route path="/predictions" element={<MyPredictionsPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+          {/* Tableau de bord en direct d'un tournoi, à projeter en plein écran (?tournament=). */}
+          <Route path="/live" element={<LiveDashboardPage />} />
           {/* Groupes privés (membres seulement), récompenses et historique des points. */}
           <Route path="/groups" element={<GroupsPage />} />
           <Route path="/groups/:id" element={<GroupDetailsPage />} />
