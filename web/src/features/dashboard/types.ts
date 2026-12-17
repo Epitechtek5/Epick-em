@@ -1,5 +1,5 @@
 import type { Match } from '@/features/matches/types'
-import type { LeaderboardRow } from '@/features/predictions/types'
+import type { CancellationReason, LeaderboardRow, QuestionKind, QuestionParams } from '@/features/predictions/types'
 import type { GroupRanking, Step } from '@/features/steps/types'
 import type { TournamentStatus } from '@/features/tournaments/types'
 
@@ -43,12 +43,12 @@ export type QuestionState = 'upcoming' | 'open' | 'pending' | 'resolved' | 'canc
 // Statistiques d'audience d'une question de Pick'em (voir docs/api-public.md).
 export interface QuestionStats {
   question_id: string
-  kind: string
-  params: Record<string, unknown>
+  kind: QuestionKind
+  params: QuestionParams
   points: number
   locks_at: string
   state: QuestionState
-  cancellation_reason: string | null
+  cancellation_reason: CancellationReason | null
   answers: number
   pending: number
   correct: number
@@ -57,6 +57,7 @@ export interface QuestionStats {
   void: number
   // `correct / (correct + partial + incorrect)` ; `null` sans réponse tranchée.
   success_rate: number | null
+  // Réponses par choix, vide tant que la question n'est pas fermée.
   split: Record<string, number>
 }
 
