@@ -69,7 +69,11 @@ function PointAdjustment({
     </Pressable>
   );
 }
-const events = ['leaderboard.updated', 'tournament.deleted'];
+const events = [
+  'leaderboard.updated',
+  'tournament.updated',
+  'tournament.deleted',
+];
 const scopes = [
   ['global', Globe02Icon, 'spectators.global'],
   ['tournament', TrophyIcon, 'predictions.tournamentScope'],
@@ -116,8 +120,13 @@ export default function LeaderboardScreen() {
         : options[0];
       if (!userId || (!target && scope !== 'global'))
         return { options, target, board: null };
-      const board = await api.rankings(scope, target?.id ?? '', page, userId);
-      return { options, target, board };
+      const groupTournamentId =
+        scope === 'group' ? params.tournamentId : undefined;
+      const [board, groupTournament] = await Promise.all([
+        api.rankings(scope, target?.id ?? '', page, userId, groupTournamentId),
+        groupTournamentId ? getTournament(token, groupTournamentId) : undefined,
+      ]);
+      return { options, target, board, groupTournament };
     },
     [scope, params.tournamentId, selected, page, userId],
   );
@@ -126,7 +135,11 @@ export default function LeaderboardScreen() {
     predictionError,
   );
   const tournamentId =
-    scope === 'tournament' ? (data?.target?.id ?? selected) : undefined;
+    scope === 'tournament'
+      ? (data?.target?.id ?? selected)
+      : scope === 'group'
+        ? params.tournamentId
+        : undefined;
   const connected = useLiveUpdates(
     tournamentId ? 'tournament:' + tournamentId : 'leaderboard',
     events,
@@ -211,7 +224,11 @@ export default function LeaderboardScreen() {
             <Podium
               rows={rows}
               mine={board?.mine}
-              title={data?.target?.name ?? t('predictions.allTournaments')}
+              title={
+                data?.groupTournament
+                  ? data.target?.name + ' · ' + data.groupTournament.name
+                  : (data?.target?.name ?? t('predictions.allTournaments'))
+              }
               connected={connected}
               tournamentId={tournamentId}
             />
@@ -259,7 +276,13 @@ export default function LeaderboardScreen() {
               tournamentId={tournamentId}
             />
           )}
-          {groupId && board && <GroupPicks key={groupId} groupId={groupId} />}
+          {groupId && board && (
+            <GroupPicks
+              key={groupId}
+              groupId={groupId}
+              tournament={data?.groupTournament}
+            />
+          )}
           {(error || !rows.length) && (
             <ScreenState
               loading={loading}

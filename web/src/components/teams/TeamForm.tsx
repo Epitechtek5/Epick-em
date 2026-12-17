@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { ErrorSummary, type ErrorSummaryItem } from '@/components/form/ErrorSummary'
 import { Button } from '@/components/ui/button'
@@ -10,17 +10,17 @@ import type { TeamField, TeamFieldErrors, TeamValues } from '@/features/teams/ty
 import { validateTeam } from '@/features/teams/validation'
 import { useI18n, type MessageKey } from '@/i18n/context'
 
-const EMPTY: TeamValues = { name: '', tag: '', picture_url: '' }
+const EMPTY: TeamValues = { name: '', tag: '' }
 
 const IDS: Record<TeamField, string> = {
   game_id: 'team-game',
   name: 'team-name',
   tag: 'team-tag',
-  picture_url: 'team-picture',
 }
-const ORDER: TeamField[] = ['game_id', 'name', 'tag', 'picture_url']
+const ORDER: TeamField[] = ['game_id', 'name', 'tag']
 
 interface TeamFormProps {
+  picture: ReactNode
   initial?: TeamValues
   // Liste des jeux : le champ « Jeu » n'est affiché qu'à la création d'une équipe globale.
   games?: Game[]
@@ -36,6 +36,7 @@ interface TeamFormProps {
 }
 
 export function TeamForm({
+  picture,
   initial = EMPTY,
   games,
   initialGameId = '',
@@ -160,24 +161,7 @@ export function TeamForm({
         {fieldError('tag')}
       </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor={IDS.picture_url}>{t('teams.pictureOptional')}</Label>
-        <Input
-          id={IDS.picture_url}
-          type="url"
-          inputMode="url"
-          placeholder="https://"
-          value={values.picture_url}
-          autoComplete="off"
-          aria-invalid={messages.picture_url ? true : undefined}
-          aria-describedby={describe('picture_url', 'team-picture-hint')}
-          onChange={(event) => setValues({ ...values, picture_url: event.target.value })}
-        />
-        <p id="team-picture-hint" className="text-sm text-muted-foreground">
-          {t('teams.pictureHint')}
-        </p>
-        {fieldError('picture_url')}
-      </div>
+      {picture}
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={busy}>

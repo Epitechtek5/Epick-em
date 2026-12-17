@@ -20,6 +20,7 @@ export type ScoringMode = 'linear' | 'table';
 export type TournamentFormat = 'json' | 'csv';
 
 export interface Tournament {
+  picture_url?: string | null;
   viewer_registered?: boolean;
   game_name?: string | null;
   source_provider?: string | null;

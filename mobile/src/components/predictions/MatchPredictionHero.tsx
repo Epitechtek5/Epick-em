@@ -1,3 +1,4 @@
+import { MatchFollowButton } from '@/components/matches/MatchFollowButton';
 import { View } from 'react-native';
 import { ParticipantEmblem } from '@/components/agenda/ParticipantEmblem';
 import { PredictionHero } from '@/components/predictions/PredictionCards';
@@ -53,9 +54,13 @@ export function MatchPredictionHero({
         ' · BO' +
         match.best_of
       }
-      status={t(
-        locked ? 'predictions.locked' : 'predictions.bracketV2.matchOpen',
-      )}
+      status={locked ? t('predictions.locked') : undefined}
+      action={
+        <MatchFollowButton
+          tournamentId={step.tournament_id}
+          matchId={match.id}
+        />
+      }
     >
       <View className="mt-2 flex-row items-center gap-2">
         {[namesBySlot[0], null, namesBySlot[1]].map((entry) => {

@@ -110,7 +110,7 @@ export default function GameDetailsPage() {
         ) : null}
       </PageHero>
 
-      {notice ? <StateMessage kind="success">{t(notice.key, notice.params)}</StateMessage> : null}
+      {notice ? <StateMessage kind={notice.key === 'pictures.partial' ? 'error' : 'success'}>{t(notice.key, notice.params)}</StateMessage> : null}
       {deleteError ? <StateMessage kind="error">{t(deleteError)}</StateMessage> : null}
 
       {state.status === 'loading' ? (

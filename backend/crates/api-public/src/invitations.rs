@@ -269,7 +269,7 @@ struct CreatedInvitation {
 
 #[derive(Deserialize, ToSchema, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
-enum Direction {
+pub(crate) enum Direction {
     /// Invitations reçues.
     Incoming,
     /// Invitations envoyées.

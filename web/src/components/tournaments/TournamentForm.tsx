@@ -130,6 +130,7 @@ interface TournamentFormProps {
   onSubmit: (values: TournamentValues) => void
   onCancel: () => void
   // Aperçu en direct, affiché à côté du formulaire sur grand écran.
+  picture?: ReactNode
   preview?: (values: TournamentValues) => ReactNode
 }
 
@@ -146,6 +147,7 @@ export function TournamentForm({
   formError,
   onSubmit,
   onCancel,
+  picture,
   preview,
 }: TournamentFormProps) {
   const { t } = useI18n()
@@ -296,6 +298,7 @@ export function TournamentForm({
             )}
             {fieldError('description')}
           </div>
+          {picture}
         </FormSection>
 
         <FormSection icon={Globe02Icon} title={t('tournaments.sections.format')}>

@@ -4,6 +4,9 @@
 //! [`MemoryStore`] sert aux tests sans base.
 
 mod agenda;
+mod alerts;
+mod alerts_memory;
+mod alerts_postgres;
 mod competition;
 mod games;
 mod imported;
@@ -15,7 +18,9 @@ mod memory;
 mod pickem;
 mod pickem_memory;
 mod pickem_postgres;
+mod pictures;
 mod postgres;
+pub use pictures::{PictureKey, PictureKind, PictureStore};
 mod projection;
 mod security;
 mod settings;
@@ -28,6 +33,7 @@ mod teams;
 mod tournaments;
 
 pub use self::agenda::{AgendaFilter, AgendaMatch, AgendaParticipant};
+pub use self::alerts::{AlertStore, DueMatch, DueQuestion, Follow, InboxItem, NewInboxItem};
 pub use self::competition::*;
 pub use self::games::{Game, GameInput, GameUpdate};
 pub(crate) use self::imported::local_id as imported_id;
@@ -76,11 +82,12 @@ pub use self::steps::{
     StepFormat, StepGroup, StepInput, StepOutcome, StepParticipant, StepParticipantStatus,
     StepRules, StepScoring, StepStart, StepStatus,
 };
+pub(crate) use self::teams::now_rfc3339;
+pub use self::teams::unix_to_rfc3339;
 pub use self::teams::{
     MemberImport, Team, TeamImport, TeamInput, TeamMember, TeamRole, TeamUpdate, TournamentTeam,
     TournamentTeamInput, TournamentTeamMember,
 };
-pub(crate) use self::teams::{now_rfc3339, unix_to_rfc3339};
 pub use self::tournaments::{
     CheckInSettlement, FieldType, NamedParticipant, ParticipantChange, ParticipantImport,
     ParticipantInput, ParticipantStatus, ParticipantType, RegistrationField, RegistrationPolicy,
@@ -152,7 +159,7 @@ pub struct UserProfile {
     pub id: Uuid,
     pub username: String,
     pub role: Role,
-    /// URL `http(s)` de la photo de profil.
+    /// Référence locale de l’image de profil ou ancienne URL.
     #[serde(default)]
     pub picture_url: Option<String>,
 }
@@ -311,7 +318,7 @@ impl From<sqlx::Error> for StoreError {
 }
 
 #[async_trait]
-pub trait AuthStore: SecurityStore + Send + Sync {
+pub trait AuthStore: SecurityStore + PictureStore + Send + Sync {
     async fn agenda(
         &self,
         user: &UserRecord,
@@ -336,6 +343,18 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         email: Option<&str>,
         password_hash: &str,
         verification_hash: Option<&str>,
+    ) -> Result<UserRecord, StoreError> {
+        self.create_user_with_picture(username, email, password_hash, verification_hash, None)
+            .await
+    }
+
+    async fn create_user_with_picture(
+        &self,
+        username: &str,
+        email: Option<&str>,
+        password_hash: &str,
+        verification_hash: Option<&str>,
+        picture: Option<Vec<u8>>,
     ) -> Result<UserRecord, StoreError>;
 
     async fn allow_verification_request(&self, peer_hash: &str) -> Result<bool, StoreError>;
@@ -999,7 +1018,8 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         &self,
         tournament_id: Uuid,
     ) -> Result<CompetitionSnapshot, StoreError>;
-    /// Publish a local competition resolution only if its source snapshot is still current.
+    /// Publish a local competition resolution only if its source snapshot is still current;
+    /// returns the score history rows it wrote.
     async fn commit_competition_resolution(
         &self,
         tournament_id: Uuid,
@@ -1007,7 +1027,7 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         predictions: Vec<Resolved>,
         answers: Vec<Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError>;
+    ) -> Result<Vec<LedgerEntry>, StoreError>;
     async fn commit_competition_correction(
         &self,
         correction: CompetitionCorrection,
@@ -1095,6 +1115,9 @@ pub trait AuthStore: SecurityStore + Send + Sync {
 
     /// Saisons, groupes d'amis, historique des points et récompenses des spectateurs.
     fn spectator(&self) -> &dyn SpectatorStore;
+
+    /// Suivis, boîte de réception et échéances des rappels des spectateurs.
+    fn alerts(&self) -> &dyn AlertStore;
 
     /// Reporte un tournoi importé dans le modèle local : statut, inscrits importés, étapes,
     /// groupes, matchs et résultats, rangés dans le cache ([`Imports`]) et jamais en base. Les

@@ -236,10 +236,36 @@ async fn every_route_requires_a_token() {
 }
 
 #[actix_web::test]
+async fn users_create_their_own_tournaments_but_cannot_manage_others() {
+    let (app, s) = setup().await;
+    let (status, created) = post(&app, "/tournaments", &s.alice.token, tournament_body(&s)).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    assert_eq!(created["status"], "draft");
+    assert_eq!(created["owner_id"], s.alice.id);
+    let path = format!("/tournaments/{}", id(&created));
+    for (token, expected) in [
+        (&s.bob.token, StatusCode::FORBIDDEN),
+        (&s.alice.token, StatusCode::OK),
+    ] {
+        let (status, body) = send(
+            &app,
+            TestRequest::patch(),
+            &path,
+            token,
+            Some(json!({ "name": "Owner Cup" })),
+        )
+        .await;
+        assert_eq!(status, expected, "{body}");
+    }
+
+    s.store.set_role("carol", Role::Watcher);
+    let (status, error) = post(&app, "/tournaments", &s.carol.token, tournament_body(&s)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{error}");
+}
+
+#[actix_web::test]
 async fn admins_create_read_update_and_delete_tournaments() {
     let (app, s) = setup().await;
-    let (status, error) = post(&app, "/tournaments", &s.alice.token, tournament_body(&s)).await;
-    assert_eq!(status, StatusCode::FORBIDDEN, "{error}");
 
     let tournament = create(&app, &s, json!({})).await;
     let tid = id(&tournament);

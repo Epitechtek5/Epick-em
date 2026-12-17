@@ -50,6 +50,26 @@ export function spectatorsApi(token: string) {
   }
 
   return {
+    async followsMatch(tournamentId: string, matchId: string) {
+      const follows =
+        await request<{ tournament_id: string; match_id: string | null }[]>(
+          '/me/follows',
+        );
+      return follows.some(
+        (follow) =>
+          follow.tournament_id === tournamentId && follow.match_id === matchId,
+      );
+    },
+    setMatchFollow(tournamentId: string, matchId: string, follow: boolean) {
+      return request<void>(
+        '/tournaments/' +
+          teamId(tournamentId) +
+          '/matches/' +
+          teamId(matchId) +
+          '/follow',
+        follow ? 'PUT' : 'DELETE',
+      );
+    },
     groups: () => request<Group[]>('/groups'),
     group: (id: string) => request<Group>('/groups/' + teamId(id)),
     leave: (id: string, userId: string) =>
@@ -75,7 +95,13 @@ export function spectatorsApi(token: string) {
         after = cursor;
       }
     },
-    async rankings(scope: Scope, id: string, page: number, userId: string) {
+    async rankings(
+      scope: Scope,
+      id: string,
+      page: number,
+      userId: string,
+      tournamentId?: string,
+    ) {
       function read(limit: number, offset: number) {
         if (scope === 'global' || scope === 'tournament')
           return predictionsApi(token).leaderboard(
@@ -92,7 +118,10 @@ export function spectatorsApi(token: string) {
             '/leaderboard?limit=' +
             limit +
             '&offset=' +
-            offset,
+            offset +
+            (scope === 'group' && tournamentId
+              ? '&tournament_id=' + teamId(tournamentId)
+              : ''),
         );
       }
       const rows = await read(PAGE_SIZE + 1, page * PAGE_SIZE);

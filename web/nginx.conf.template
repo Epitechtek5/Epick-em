@@ -37,6 +37,8 @@ server {
     # /api/* -> api-public, sans le préfixe /api (même origine : pas de CORS).
     # Le nom est résolu à la requête : le front démarre même si l'API est absente.
     location /api/ {
+        # 2 MiB of image bytes plus base64 and JSON overhead.
+        client_max_body_size 3m;
         resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
         set $api_upstream "${API_UPSTREAM}";
         rewrite ^/api/(.*)$ /$1 break;

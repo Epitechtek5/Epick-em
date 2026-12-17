@@ -1015,3 +1015,356 @@ async fn the_dashboard_follows_results_and_corrections_and_guards_groups() {
     let (status, _) = get(&app, &format!("{dashboard}?limit=0"), &b.fan.token).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+// --- Spectator alerts: follows, inbox and reminders ---------------------------------------------
+
+fn alerts_for(b: &Bracket) -> api_public::notifications::Notifier {
+    api_public::notifications::Notifier::new(
+        b.store.clone() as Arc<dyn api_public::store::AuthStore>,
+        Arc::new(api_public::mail::NoopMailer),
+        Arc::new(api_public::push::NoopPush),
+        "http://localhost",
+    )
+}
+
+async fn unread(app: &app_type!(), token: &str) -> Value {
+    let (status, counts) = get(app, "/me/notifications/unread", token).await;
+    assert_eq!(status, StatusCode::OK, "{counts}");
+    counts
+}
+
+async fn inbox_kinds(app: &app_type!(), token: &str) -> Vec<String> {
+    let (_, items) = get(app, "/me/notifications", token).await;
+    let mut kinds: Vec<String> = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["kind"].as_str().unwrap().to_string())
+        .collect();
+    kinds.sort();
+    kinds
+}
+
+#[actix_web::test]
+async fn alerts_reach_only_followers_with_the_category_on() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let b = bracket(&app, store).await;
+    let alerts = alerts_for(&b);
+    let (first, second) = (&b.first_round[0], &b.first_round[1]);
+    let follow = |path: String| format!("{path}/follow");
+    // The fan follows the tournament, the rival and the outsider only the first match; the
+    // rival turned off match alerts.
+    let tournament = format!("/tournaments/{}", b.tid);
+    let first_match = format!("{tournament}/matches/{}", id(first));
+    for (path, token) in [
+        (follow(tournament.clone()), &b.fan.token),
+        (follow(first_match.clone()), &b.rival.token),
+        (follow(first_match.clone()), &b.outsider.token),
+        (
+            follow(format!("{tournament}/matches/{}", id(second))),
+            &b.admin,
+        ),
+    ] {
+        let (status, body) = put(&app, &path, token, json!({})).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{path}: {body}");
+    }
+    let (status, _) = put(&app, &follow(tournament.clone()), &b.fan.token, json!({})).await;
+    assert_eq!(
+        status,
+        StatusCode::NO_CONTENT,
+        "following twice is harmless"
+    );
+    let (_, mine) = get(&app, "/me/follows", &b.outsider.token).await;
+    assert_eq!(mine.as_array().unwrap().len(), 1);
+    assert_eq!(mine[0]["match_id"], first["id"]);
+    let (status, _) = patch(
+        &app,
+        "/me/settings",
+        &b.rival.token,
+        json!({ "notifications": { "matches": { "email": false, "push": false } } }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    // A match of another tournament cannot be followed through this one.
+    let (status, _) = put(
+        &app,
+        &follow(format!("{tournament}/matches/{}", Uuid::new_v4())),
+        &b.fan.token,
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    predict(&app, &b, &b.fan.token, first, 0).await;
+    predict(&app, &b, &b.rival.token, first, 1).await;
+    adjudicate(&app, &b, first).await;
+    let report = resolve(&b).await;
+    let tid: Uuid = b.tid.parse().unwrap();
+    api_public::spectator_alerts::after_resolution(&alerts, &report).await;
+    api_public::spectator_alerts::followed_results(&alerts, tid).await;
+
+    // The fan: the followed result and the points of a right pick.
+    assert_eq!(
+        inbox_kinds(&app, &b.fan.token).await,
+        ["match.followed_result", "prediction.points"]
+    );
+    assert_eq!(
+        unread(&app, &b.fan.token).await,
+        json!({ "total": 2, "categories": { "matches": 1, "predictions": 1 } })
+    );
+    // The rival: a wrong pick earns nothing and match alerts are off.
+    assert_eq!(unread(&app, &b.rival.token).await["total"], 0);
+    // The outsider follows the match; the admin follows an unplayed one.
+    assert_eq!(
+        inbox_kinds(&app, &b.outsider.token).await,
+        ["match.followed_result"]
+    );
+    assert_eq!(unread(&app, &b.admin).await["total"], 0);
+
+    // Replaying the same pass or the same results notifies nobody again.
+    api_public::spectator_alerts::after_resolution(&alerts, &report).await;
+    api_public::spectator_alerts::followed_results(&alerts, tid).await;
+    assert!(resolve(&b).await.ledger.is_empty());
+    assert_eq!(unread(&app, &b.fan.token).await["total"], 2);
+
+    // Reading: once, twice, then everything; another account's item stays out of reach.
+    let (_, items) = get(&app, "/me/notifications", &b.fan.token).await;
+    let points = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["kind"] == "prediction.points")
+        .unwrap();
+    assert_eq!(points["payload"]["match_id"], first["id"]);
+    assert_eq!(points["payload"]["points"], "10");
+    assert!(points["payload"]["ledger_id"].is_i64());
+    assert_eq!(points["read_at"], Value::Null);
+    let read = format!("/me/notifications/{}/read", id(points));
+    for _ in 0..2 {
+        let (status, _) = post(&app, &read, &b.fan.token, json!({})).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+    let (status, _) = post(&app, &read, &b.outsider.token, json!({})).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(unread(&app, &b.fan.token).await["total"], 1);
+    let (_, still) = get(&app, "/me/notifications?unread_only=true", &b.fan.token).await;
+    assert_eq!(still.as_array().unwrap().len(), 1);
+    let (_, marked) = post(&app, "/me/notifications/read-all", &b.fan.token, json!({})).await;
+    assert_eq!(marked["marked"], 1);
+    assert_eq!(unread(&app, &b.fan.token).await["total"], 0);
+    let (status, _) = get(&app, "/me/notifications?limit=0", &b.fan.token).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Unfollowing stops the alerts of the next result.
+    assert_eq!(
+        delete(&app, &follow(first_match), &b.outsider.token).await,
+        StatusCode::NO_CONTENT
+    );
+    assert!(get(&app, "/me/follows", &b.outsider.token).await.1 == json!([]));
+}
+
+#[actix_web::test]
+async fn a_corrected_award_is_withdrawn_from_the_unread_count() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let b = bracket(&app, store).await;
+    let alerts = alerts_for(&b);
+    for found in &b.first_round {
+        predict(&app, &b, &b.fan.token, found, 0).await;
+        adjudicate(&app, &b, found).await;
+    }
+    let report = resolve(&b).await;
+    assert_eq!(report.awards.granted.len(), 1);
+    api_public::spectator_alerts::after_resolution(&alerts, &report).await;
+    // Four right picks and a streak badge.
+    assert_eq!(
+        unread(&app, &b.fan.token).await,
+        json!({ "total": 5, "categories": { "predictions": 4, "rankings": 1 } })
+    );
+
+    // The second match is corrected: its points drop and the badge goes.
+    correct(&app, &b, &b.first_round[1]).await;
+    let report = resolve(&b).await;
+    assert_eq!(report.awards.revoked.len(), 1);
+    assert_eq!(report.ledger.len(), 1);
+    api_public::spectator_alerts::after_resolution(&alerts, &report).await;
+    api_public::spectator_alerts::after_resolution(&alerts, &report).await;
+    // The grant no longer counts; the corrected points and the withdrawal do.
+    assert_eq!(
+        unread(&app, &b.fan.token).await,
+        json!({ "total": 6, "categories": { "predictions": 5, "rankings": 1 } })
+    );
+    let (_, items) = get(&app, "/me/notifications", &b.fan.token).await;
+    let of = |kind: &str| {
+        items
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == kind)
+            .unwrap()
+            .clone()
+    };
+    assert!(of("award.granted")["read_at"].is_string());
+    assert_eq!(of("award.revoked")["read_at"], Value::Null);
+    assert_eq!(of("award.revoked")["payload"]["award_kind"], "streak");
+    assert_eq!(of("award.revoked")["payload"]["level"], 3);
+}
+
+#[actix_web::test]
+async fn answerers_learn_why_a_question_was_voided() {
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let b = bracket(&app, store).await;
+    let alerts = alerts_for(&b);
+    let questions = format!("/tournaments/{}/pickem/questions", b.tid);
+    let (_, question) = post(
+        &app,
+        &questions,
+        &b.admin,
+        json!({ "kind": "tournament_winner", "locks_at": "2099-01-01T00:00:00Z" }),
+    )
+    .await;
+    let pick = members(&b.first_round[0])[0].clone();
+    let (status, _) = put(
+        &app,
+        &format!("{questions}/{}/answer", id(&question)),
+        &b.fan.token,
+        json!({ "participant_id": pick }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    post(
+        &app,
+        &format!("/tournaments/{}/status", b.tid),
+        &b.admin,
+        json!({ "status": "cancelled" }),
+    )
+    .await;
+    let report = resolve(&b).await;
+    api_public::spectator_alerts::after_resolution(&alerts, &report).await;
+    let (_, items) = get(&app, "/me/notifications", &b.fan.token).await;
+    assert_eq!(items.as_array().unwrap().len(), 1, "{items}");
+    assert_eq!(items[0]["kind"], "pickem.question_cancelled");
+    assert_eq!(items[0]["category"], "pickem");
+    assert_eq!(items[0]["payload"]["reason"], "tournament_cancelled");
+    assert_eq!(items[0]["payload"]["question_id"], question["id"]);
+    assert_eq!(
+        items[0]["path"],
+        format!("/tournaments/{}/pickem", b.tid).as_str()
+    );
+    // Someone who did not answer hears nothing.
+    assert_eq!(unread(&app, &b.rival.token).await["total"], 0);
+}
+
+#[actix_web::test]
+async fn reminders_come_before_the_lock_and_only_once() {
+    use api_public::spectator_alerts::remind_due;
+    use std::time::SystemTime;
+    let store = Arc::new(MemoryStore::new());
+    let app = app_with(store.clone(), Duration::from_secs(3600)).await;
+    let b = bracket(&app, store).await;
+    let alerts = alerts_for(&b);
+    let now = SystemTime::now();
+    let at = |delay: Duration| {
+        let since = (now + delay).duration_since(std::time::UNIX_EPOCH).unwrap();
+        api_public::store::unix_to_rfc3339(since.as_secs() as i64, 0)
+    };
+    // Round one starts in ten minutes; a question locks in twelve.
+    let (status, body) = post(
+        &app,
+        &format!("{}/rounds/1/schedule", b.base),
+        &b.admin,
+        json!({ "operation_id": Uuid::new_v4(), "scheduled_at": at(Duration::from_secs(600)) }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let questions = format!("/tournaments/{}/pickem/questions", b.tid);
+    let (status, question) = post(
+        &app,
+        &questions,
+        &b.admin,
+        json!({ "kind": "tournament_winner", "locks_at": at(Duration::from_secs(720)) }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{question}");
+    let first = &b.first_round[0];
+    let tournament = format!("/tournaments/{}", b.tid);
+    put(
+        &app,
+        &format!("{tournament}/matches/{}/follow", id(first)),
+        &b.fan.token,
+        json!({}),
+    )
+    .await;
+    put(
+        &app,
+        &format!("{tournament}/follow"),
+        &b.rival.token,
+        json!({}),
+    )
+    .await;
+    // The rival already predicted the first match and answered the question.
+    predict(&app, &b, &b.rival.token, first, 0).await;
+    put(
+        &app,
+        &format!("{questions}/{}/answer", id(&question)),
+        &b.rival.token,
+        json!({ "participant_id": members(first)[0] }),
+    )
+    .await;
+
+    let lead = Duration::from_secs(15 * 60);
+    // Nothing is due yet half an hour before.
+    assert_eq!(
+        remind_due(&alerts, now - Duration::from_secs(1800), lead)
+            .await
+            .unwrap(),
+        0
+    );
+    // Four matches and one question close within the lead time.
+    assert_eq!(remind_due(&alerts, now, lead).await.unwrap(), 4);
+    // The fan follows only the first match; the rival the whole tournament, minus what they
+    // already did.
+    assert_eq!(
+        inbox_kinds(&app, &b.fan.token).await,
+        ["prediction.reminder"]
+    );
+    assert_eq!(
+        inbox_kinds(&app, &b.rival.token).await,
+        ["prediction.reminder"; 3]
+    );
+    assert_eq!(unread(&app, &b.outsider.token).await["total"], 0);
+    let (_, items) = get(&app, "/me/notifications", &b.fan.token).await;
+    assert_eq!(items[0]["payload"]["match_id"], first["id"]);
+    // A second pass reminds nobody twice; after the lock there is nothing left to remind.
+    remind_due(&alerts, now, lead).await.unwrap();
+    assert_eq!(unread(&app, &b.rival.token).await["total"], 3);
+    assert_eq!(
+        remind_due(&alerts, now + Duration::from_secs(900), lead)
+            .await
+            .unwrap(),
+        0
+    );
+    // The question goes to tournament followers who have not answered: here, nobody.
+    put(
+        &app,
+        &format!("{tournament}/follow"),
+        &b.outsider.token,
+        json!({}),
+    )
+    .await;
+    remind_due(&alerts, now + Duration::from_secs(60), lead)
+        .await
+        .unwrap();
+    assert_eq!(
+        inbox_kinds(&app, &b.outsider.token).await,
+        [
+            "pickem.reminder",
+            "prediction.reminder",
+            "prediction.reminder",
+            "prediction.reminder",
+            "prediction.reminder"
+        ]
+    );
+}

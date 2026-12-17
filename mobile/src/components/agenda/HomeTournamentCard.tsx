@@ -1,3 +1,4 @@
+import { Picture } from '@/components/pictures/Picture';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useColorScheme } from 'nativewind';
@@ -49,14 +50,21 @@ export function HomeTournamentCard({ match }: { match: AgendaMatch }) {
         className="gap-3 rounded-[15px] border border-border bg-card px-[15px] py-[13px] active:bg-accent"
       >
         <View className="flex-row items-center gap-2.5">
-          <View className="h-[37px] w-[37px] items-center justify-center rounded-[11px] bg-[#fff0cc] dark:bg-[#3c301e]">
-            <HugeiconsIcon
-              icon={TrophyIcon}
-              size={22}
-              color={colorScheme === 'dark' ? '#f5c984' : '#865c03'}
-              accessible={false}
-            />
-          </View>
+          <Picture
+            kind="tournaments"
+            id={match.tournament_id}
+            size={37}
+            fallback={
+              <View className="h-[37px] w-[37px] items-center justify-center rounded-[11px] bg-[#fff0cc] dark:bg-[#3c301e]">
+                <HugeiconsIcon
+                  icon={TrophyIcon}
+                  size={22}
+                  color={colorScheme === 'dark' ? '#f5c984' : '#865c03'}
+                  accessible={false}
+                />
+              </View>
+            }
+          />
           <View className="min-w-0 flex-1">
             <Text className="text-[15px] font-bold text-foreground">
               {match.tournament_name}

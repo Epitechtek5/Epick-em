@@ -1,7 +1,6 @@
 import { SessionRecovery } from '@/components/session-recovery';
 import { useTranslation } from '@/i18n';
 import {
-  router,
   Stack,
   Redirect,
   usePathname,
@@ -12,31 +11,15 @@ import {
   competitionTarget,
   useInvitationReturn,
 } from '@/features/invitations/navigation';
-import Mail01Icon from '@hugeicons/core-free-icons/Mail01Icon';
-import { Icon } from '@/components/ui/icon';
-import {
-  Pressable,
-  ActivityIndicator,
-  Platform,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityBell } from '@/components/ActivityBell';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/features/auth/session';
 export default function AuthenticatedLayout() {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
-  const inbox = () => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('invitations.title')}
-      className="h-11 w-11 items-center justify-center"
-      onPress={() => router.push('/(authenticated)/invitations')}
-    >
-      <Icon icon={Mail01Icon} />
-    </Pressable>
-  );
+  const inbox = () => <ActivityBell />;
   const palette = colorScheme === 'dark' ? colors.dark : colors.light;
   const { user, initializing, restoreError } = useAuth();
   const pathname = usePathname();
@@ -127,11 +110,15 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/pickem"
-        options={{ title: t('predictions.pickem') }}
+        options={{ title: t('predictions.pickem'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/steps/[stepId]/bracket-prediction"
         options={{ title: t('predictions.bracketV2.title') }}
+      />
+      <Stack.Screen
+        name="activity"
+        options={{ title: t('activity.title'), headerRight: inbox }}
       />
       <Stack.Screen
         name="invitations/index"
@@ -151,7 +138,7 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/index"
-        options={{ title: t('tournaments.details') }}
+        options={{ title: t('tournaments.details'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/edit"
@@ -159,7 +146,7 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/participants"
-        options={{ title: t('tournaments.participants') }}
+        options={{ title: t('tournaments.participants'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/scoring"
@@ -201,6 +188,7 @@ export default function AuthenticatedLayout() {
         name="tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/index"
         options={{
           title: t('matches.detail'),
+          headerRight: inbox,
           animation: Platform.OS === 'android' ? 'none' : 'default',
         }}
       />

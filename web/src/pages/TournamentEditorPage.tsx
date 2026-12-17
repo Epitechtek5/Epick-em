@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/PicturePicker'
+import { usePictureEditor } from '@/features/pictures'
 import { Add01Icon, ArrowLeft01Icon, Edit02Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -28,7 +30,7 @@ import { useI18n, type MessageKey } from '@/i18n/context'
 import { ApiError } from '@/lib/api/http'
 import { useAuth } from '@/lib/auth/auth-context'
 
-// Création (/tournaments/new, au statut brouillon, administrateurs globaux) et modification
+// Création (/tournaments/new, au statut brouillon, utilisateurs et administrateurs) et modification
 // (/tournaments/:id/edit, organisateurs du tournoi : TournamentManagerRoute) ; le serveur reste
 // juge.
 export default function TournamentEditorPage() {
@@ -56,6 +58,7 @@ export default function TournamentEditorPage() {
   const [unchanged, setUnchanged] = useState(false)
 
   const tournament = editing && state.status === 'success' && !Array.isArray(state.data) ? state.data : null
+  const picture = usePictureEditor('tournaments', tournament?.picture_url)
   const games = !editing && state.status === 'success' && Array.isArray(state.data) ? state.data : null
   // Modification : jeu du tournoi pour l'aperçu (facultatif, une erreur ne bloque rien).
   const gameId = tournament?.game_id
@@ -78,20 +81,20 @@ export default function TournamentEditorPage() {
     try {
       if (tournament) {
         const changes = changedTournamentFields(tournament, values)
-        if (Object.keys(changes).length === 0) {
+        if (!picture.changed && Object.keys(changes).length === 0) {
           setUnchanged(true)
           return
         }
-        const saved = await updateTournament(tournament.id, changes)
+        const saved = Object.keys(changes).length === 0 ? tournament : await updateTournament(tournament.id, changes)
         navigate(`/tournaments/${saved.id}`, {
           replace: true,
-          state: { notice: { key: 'tournaments.updated', params: { name: saved.name } } },
+          state: { notice: { key: await picture.save(saved.id, 'tournaments.updated'), params: { name: saved.name } } },
         })
       } else {
         const created = await createTournament(toTournamentInput(values))
         navigate(`/tournaments/${created.id}`, {
           replace: true,
-          state: { notice: { key: 'tournaments.created', params: { name: created.name } } },
+          state: { notice: { key: await picture.save(created.id, 'tournaments.created'), params: { name: created.name } } },
         })
       }
     } catch (error) {
@@ -185,7 +188,8 @@ export default function TournamentEditorPage() {
           capacityLocked={tournament ? capacityLocked(tournament.status) : false}
           checkInLocked={tournament ? capacityLocked(tournament.status) || tournament.check_in_settled_at !== null : false}
           submitLabel={tournament ? t('common.save') : t('tournaments.create')}
-          busy={busy}
+          picture={<PicturePicker {...picture.props} disabled={busy || picture.reading} />}
+          busy={busy || picture.reading}
           serverErrors={serverErrors}
           formError={formError}
           onSubmit={submit}
@@ -195,6 +199,7 @@ export default function TournamentEditorPage() {
               values={values}
               status={tournament?.status ?? 'draft'}
               game={previewGame(values.game_id)}
+              picture={picture.source}
               creating={!tournament}
             />
           )}

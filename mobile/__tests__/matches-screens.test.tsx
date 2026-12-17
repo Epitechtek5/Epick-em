@@ -1,3 +1,4 @@
+import { duelScore, featuredDuel } from '@/features/matches/duel';
 import {
   act,
   fireEvent,
@@ -160,6 +161,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
   auth('user');
   jest.mocked(useMatchContext).mockReturnValue(resource());
+  jest.mocked(useGameResource).mockReturnValue({ ...resource(), data: false });
   process.env.EXPO_PUBLIC_API_URL = 'http://localhost/api';
   globalThis.fetch = jest.fn();
 });
@@ -176,7 +178,7 @@ it('opens the same match from the graph and accessible list, including unresolve
   expect(router.push).toHaveBeenLastCalledWith(
     expect.objectContaining({ params: { tournamentId, stepId, matchId } }),
   );
-  await fireEvent.press(screen.getByText('Show match list'));
+  await fireEvent.press(screen.getByLabelText('Show match list'));
   expect(screen.getByText('Elimination bracket')).toBeTruthy();
   await fireEvent.press(screen.getByText(/Match 1 · In progress/));
   expect(router.push).toHaveBeenCalledTimes(2);
@@ -193,7 +195,7 @@ it('keeps FFA elimination matches in the ranking-style list', async () => {
 
   expect(screen.queryByLabelText('Interactive tournament bracket')).toBeNull();
   expect(screen.getByText(/Match 1 · In progress/)).toBeTruthy();
-  expect(screen.queryByText('Show match list')).toBeNull();
+  expect(screen.queryByLabelText('Show match list')).toBeNull();
 });
 it('renders loading, retry and localized empty states', async () => {
   jest.mocked(useMatchContext).mockReturnValue(resource(null));
@@ -230,6 +232,7 @@ it('shows the server winner, points and a neutral missing identity to readers', 
     .mocked(useMatchContext)
     .mockReturnValue(resource({ ...context, match: finished }));
   await render(<MatchDetailsScreen />);
+  expect(screen.getByRole('button', { name: 'Follow' })).toBeOnTheScreen();
   expect(screen.getByText('#1  Falcons')).toBeTruthy();
   expect(
     screen.getByText('#2  ' + i18n.t('steps.unknownParticipant')),
@@ -595,12 +598,16 @@ it('resets filters when returning to the bracket and exposes scheduling and grou
         params: { tournamentId, stepId },
       }),
     );
-    await fireEvent.press(screen.getByText(i18n.t('steps.groups')));
+    await fireEvent.press(
+      layout === 'graph'
+        ? screen.getByLabelText(i18n.t('steps.groups'))
+        : screen.getByText(i18n.t('steps.groups')),
+    );
     expect(router.navigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ params: { tournamentId, stepId } }),
     );
     if (layout === 'graph')
-      await fireEvent.press(screen.getByText(i18n.t('matches.list')));
+      await fireEvent.press(screen.getByLabelText(i18n.t('matches.list')));
   }
   await fireEvent.press(screen.getByLabelText(/^Group:/));
   await fireEvent.press(
@@ -610,12 +617,14 @@ it('resets filters when returning to the bracket and exposes scheduling and grou
     stepId,
     undefined,
     undefined,
+    'list',
   );
   await fireEvent.press(screen.getByText(i18n.t('matches.bracket')));
   expect(useMatchContext).toHaveBeenLastCalledWith(
     undefined,
     undefined,
     undefined,
+    'list',
   );
   expect(
     screen.getByLabelText('Interactive tournament bracket'),
@@ -846,4 +855,88 @@ it('orders cached pool fixtures by group and opens the prediction controls witho
   expect(router.push).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByText(i18n.t('common.retry')));
   expect(reload).toHaveBeenCalledWith(true);
+});
+
+it('keeps the active match and tournament when opening spectator screens', async () => {
+  jest.mocked(useMatchContext).mockReturnValue({
+    ...resource({ ...context, match: groupMatch }),
+    live: true,
+  });
+  await render(<MatchDetailsScreen />);
+  for (const [label, path, params] of [
+    ['predictions.pickem', 'pickem', { tournamentId }],
+    ['spectators.myRank', 'leaderboard', { tournamentId }],
+    ['spectators.group', 'leaderboard', { tournamentId, scope: 'group' }],
+    [
+      'navigation.tree',
+      'steps/[stepId]/matches',
+      { tournamentId, stepId, selectedMatchId: matchId },
+    ],
+  ] as const) {
+    await fireEvent.press(screen.getByText(i18n.t(label)));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/(authenticated)/tournaments/[tournamentId]/' + path,
+      params,
+    });
+  }
+});
+
+it('retains the selected duel when a different match goes live and ignores byes', () => {
+  const scheduled = { ...groupMatch, status: 'scheduled' as const, id: 'next' };
+  const done = { ...groupMatch, status: 'finished' as const, id: 'done' };
+  expect(featuredDuel([match])).toBeUndefined();
+  expect(featuredDuel([match, done])).toBe(done);
+  expect(featuredDuel([match, done, scheduled])).toBe(scheduled);
+  expect(featuredDuel([scheduled, groupMatch])).toBe(groupMatch);
+  expect(featuredDuel([groupMatch, done], done.id)).toBe(done);
+  const first = groupMatch.participants[0];
+  expect(duelScore(scheduled, first, false)).toBe('—');
+  expect(
+    duelScore({ ...groupMatch, best_of: 3 }, { ...first, games_won: 1 }, false),
+  ).toBe('1');
+  expect(duelScore(groupMatch, { ...first, stats: { score: 0 } }, true)).toBe(
+    '0',
+  );
+  expect(duelScore(groupMatch, first, true)).toBe('—');
+  expect(duelScore(done, first, false)).toBe('3');
+});
+
+it('shows the winner name independently of the emblem and preserves it after a live correction', async () => {
+  const completed = (first: boolean) => ({
+    ...groupMatch,
+    status: 'finished' as const,
+    participants: groupMatch.participants.map((p, i) => ({
+      ...p,
+      points: 0,
+      rank: (i === 0) === first ? 1 : 2,
+    })),
+  });
+  const show = (first: boolean) => {
+    const duel = completed(first);
+    jest.mocked(useMatchContext).mockReturnValue({
+      ...resource({
+        ...context,
+        match: duel,
+        matches: [duel],
+        names: { [tournamentId]: 'Nova', [stepId]: 'Phoenix' },
+      }),
+      live: true,
+    });
+  };
+  show(false);
+  const view = await render(<MatchDetailsScreen />);
+  expect(
+    screen.getByLabelText('Phoenix, ' + i18n.t('matches.winner')),
+  ).toHaveTextContent(/^Phoenix$/);
+  expect(screen.getByLabelText('Nova')).toHaveTextContent(/^Nova$/);
+  expect(screen.getByText('VS')).toBeOnTheScreen();
+  show(true);
+  await view.rerender(<MatchDetailsScreen />);
+  expect(
+    screen.getByLabelText('Nova, ' + i18n.t('matches.winner')),
+  ).toHaveTextContent(/^Nova$/);
+  expect(screen.getByLabelText('Phoenix')).toHaveTextContent(/^Phoenix$/);
+  expect(
+    screen.queryByLabelText('Phoenix, ' + i18n.t('matches.winner')),
+  ).toBeNull();
 });

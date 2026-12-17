@@ -1,3 +1,4 @@
+import { listPictures, savePicture } from '@/features/pictures/api';
 import {
   act,
   fireEvent,
@@ -18,6 +19,11 @@ import * as teamsApi from '../src/features/teams/api';
 import { ApiError } from '../src/lib/api';
 import i18n from '../src/i18n';
 
+jest.mock('@/features/pictures/api', () => ({
+  ...jest.requireActual('@/features/pictures/api'),
+  listPictures: jest.fn(),
+  savePicture: jest.fn(),
+}));
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }),
@@ -124,7 +130,6 @@ it('searches later game pages, selects the game, and submits its UUID', async ()
     expect(teamsApi.createTeam).toHaveBeenCalledWith('test-token', {
       name: 'Vitality',
       tag: 'VIT',
-      picture_url: undefined,
       game_id: gameId,
     }),
   );
@@ -253,6 +258,36 @@ it('prevents a non-owner from editing and creates a tournament-local team withou
   expect(teamsApi.createTournamentTeam).toHaveBeenCalledWith(
     session.token,
     'cup',
-    { name: 'Tournament squad', tag: undefined, picture_url: undefined },
+    { name: 'Tournament squad', tag: undefined },
   );
+});
+
+it('retries a missed team logo without creating a duplicate team', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ tournamentId: 'cup' });
+  jest
+    .mocked(teamsApi.createTournamentTeam)
+    .mockResolvedValue({ ...team, team_id: null, tournament_id: 'cup' });
+  jest
+    .mocked(listPictures)
+    .mockResolvedValue([{ id: '2', data_url: 'data:image/png;base64,test' }]);
+  jest
+    .mocked(savePicture)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(undefined);
+  await render(<CreateTournamentTeamScreen />);
+  await fireEvent.changeText(screen.getByLabelText('Team name'), 'Team');
+  await fireEvent.press(screen.getByLabelText('Gallery'));
+  await fireEvent.press(await screen.findByLabelText('Preset 2'));
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect(
+    await screen.findByText(i18n.t('pictures.saveFailed')),
+  ).toBeOnTheScreen();
+  expect(router.replace).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect(savePicture).toHaveBeenCalledTimes(2);
+  expect(teamsApi.createTournamentTeam).toHaveBeenCalledTimes(1);
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/(authenticated)/tournament-teams/[id]',
+    params: { id: team.id },
+  });
 });

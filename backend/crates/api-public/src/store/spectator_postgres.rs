@@ -86,7 +86,16 @@ fn award(row: AwardRow) -> Result<Award, StoreError> {
     })
 }
 
-type LedgerRow = (
+/// Colonnes de `score_ledger`, dans l'ordre de [`LedgerRow`].
+pub(super) fn ledger_columns() -> String {
+    format!(
+        "id, user_id, tournament_id, source, source_id, subject_id, old_outcome, new_outcome, \
+         old_points, new_points, reason, revision, {} AS created_at",
+        ts("created_at")
+    )
+}
+
+pub(super) type LedgerRow = (
     i64,
     Uuid,
     Uuid,
@@ -102,7 +111,7 @@ type LedgerRow = (
     String,
 );
 
-fn ledger_entry(row: LedgerRow) -> Result<LedgerEntry, StoreError> {
+pub(super) fn ledger_entry(row: LedgerRow) -> Result<LedgerEntry, StoreError> {
     let (
         id,
         user_id,
@@ -338,13 +347,11 @@ impl SpectatorStore for PgStore {
 
     async fn list_ledger(&self, query: LedgerQuery) -> Result<Vec<LedgerEntry>, StoreError> {
         sqlx::query_as::<_, LedgerRow>(sqlx::AssertSqlSafe(format!(
-            "SELECT id, user_id, tournament_id, source, source_id, subject_id, old_outcome, \
-                    new_outcome, old_points, new_points, reason, revision, {} AS created_at \
-             FROM score_ledger \
+            "SELECT {} FROM score_ledger \
              WHERE id > $1 AND ($2::uuid IS NULL OR user_id = $2) \
                AND ($3::uuid IS NULL OR tournament_id = $3) \
              ORDER BY id LIMIT $4",
-            ts("created_at")
+            ledger_columns()
         )))
         .bind(query.after)
         .bind(query.user_id)

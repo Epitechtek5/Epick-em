@@ -33,7 +33,6 @@ export interface TournamentTeamMember {
 export interface TeamValues {
   name: string;
   tag: string;
-  picture_url: string;
 }
 export type TeamChanges = Partial<TeamValues>;
 export type TeamFormat = 'json' | 'csv';

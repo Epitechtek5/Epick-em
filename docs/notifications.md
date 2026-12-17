@@ -84,6 +84,14 @@ moteur : ils ignorent les préférences et ne peuvent pas être désactivés.
 | `team.member_removed` | teams | le membre retiré | `DELETE /teams/{id}/members/{user}`, `DELETE /tournament-teams/{id}/members/{user}` | idem |
 | `match.started` | matches | participants du match | statut du match → `ongoing` | `kind:<match>` |
 | `match.finished` | matches | participants du match | statut du match → `finished` | `kind:<match>` |
+| `match.followed_result` | matches | suiveurs du match ou du tournoi | résultat d'un match terminé, après chaque changement du tournoi (résultat local, correction, synchronisation d'un import) | `kind:<match>:<empreinte des rangs et points>` |
+| `prediction.reminder` | predictions | suiveurs du match ou du tournoi sans pronostic | heure prévue du match dans le délai de rappel | `kind:<match>:<heure de fermeture>` |
+| `pickem.reminder` | pickem | suiveurs du tournoi sans réponse | fermeture de la question dans le délai de rappel | `kind:<question>:<heure de fermeture>` |
+| `prediction.points` | predictions | auteur du pronostic | une résolution change les points d'un pronostic (gain ou correction) | `kind:<ligne d'historique>` |
+| `pickem.points` | pickem | auteur de la réponse | idem pour une réponse de Pick'em | `kind:<ligne d'historique>` |
+| `pickem.question_cancelled` | pickem | comptes qui avaient répondu | la résolution annule la question (`reason` dans la charge) | `kind:<question>:<date d'annulation>` |
+| `award.granted` | rankings | le spectateur | récompense attribuée ou rétablie | `kind:<récompense>:<date d'attribution>` |
+| `award.revoked` | rankings | le spectateur | récompense retirée par une correction | `kind:<récompense>:<date du retrait>` |
 
 Autres événements du catalogue (`BUILTIN` et invitations, dans `notifications.rs`) : `match.called`,
 `match.rescheduled`, `match.attendance`, `match.result_submitted`, `match.confirmation_requested`,
@@ -100,8 +108,9 @@ Variables des textes : `tournament_id`, `tournament_name` (tournois, matchs), `t
 Le cœur du moteur n'a pas à changer :
 
 1. Décrire l'événement avec une `EventDefinition` : `kind` (`domaine.action`, stable), `category`,
-   `channels`, `texts` (titre et corps en `fr`, `en`, `es`, avec des `{variables}`) et `path`
-   (page ouverte, facultative).
+   `channels`, `texts` (titre et corps en `fr`, `en`, `es`, avec des `{variables}`), `path`
+   (page ouverte, facultative) et `inbox` (`true` pour l'inscrire aussi dans la boîte de réception
+   des spectateurs).
 2. Le déclarer : soit dans `BUILTIN` (`notifications.rs`), soit à l'assemblage de l'application
    avec `let mut catalog = Catalog::builtin(); catalog.register(definition);` puis
    `AppState::with_catalog(catalog)`. `register` refuse un `kind` déjà pris.
@@ -144,9 +153,51 @@ globaux. La langue du compte détermine le modèle ; l'inscription accepte `lang
 (`fr`, `en`, `es`, français par défaut) et la persiste avant l'envoi des e-mails.
 Les préférences de notification ne désactivent pas ces e-mails de compte.
 
+## Activité des spectateurs : suivis et boîte de réception
+
+Un spectateur suit un tournoi entier ou un match précis (`PUT|DELETE /tournaments/{id}/follow`,
+`PUT|DELETE /tournaments/{id}/matches/{match_id}/follow`, `GET /me/follows`), seulement s'il voit
+le tournoi et si le match lui appartient. Suivre est idempotent ; ne plus suivre aussi.
+
+Les événements marqués `inbox` (les huit derniers du catalogue) sont inscrits dans
+`notification_inbox` du destinataire avant l'envoi, une seule ligne par `(compte, clé)` : une
+nouvelle émission du même fait, un passage de résolution rejoué ou une livraison reprise n'y ajoute
+rien et ne gonfle pas les non-lus. L'inscription suit les préférences (la catégorie doit rester
+active sur au moins un canal) mais pas la disponibilité des canaux : sans e-mail ni push
+configurés, la boîte reste tenue. Les invitations n'y entrent pas : le badge de l'application
+additionne les invitations en attente et ces non-lus.
+
+| Route | Effet |
+|---|---|
+| `GET /me/notifications` | éléments du compte, du plus récent au plus ancien (`unread_only`, `limit` de 1 à 200, `offset`) ; chacun porte `kind`, `category`, `payload` (identifiants du match, de la question, de la ligne d'historique `ledger_id`, raison…), `path`, `read_at` |
+| `GET /me/notifications/unread` | `{ total, categories }` |
+| `POST /me/notifications/{id}/read` | `204` ; le refaire ne change rien, `404` pour l'élément d'un autre compte |
+| `POST /me/notifications/read-all` | `{ marked }` |
+
+Déclencheurs, dans `spectator_alerts` :
+
+- **Après chaque passage de résolution** (api-internal : file d'événements et résolution
+  périodique) : une alerte de points par ligne d'historique dont les points changent (une issue
+  tranchée sans point n'en donne pas), l'annulation d'une question aux comptes qui y avaient
+  répondu, les récompenses attribuées et retirées. Un retrait marque lue l'attribution
+  correspondante : seul le retrait reste à lire. Le rapport de résolution ne contient que ce que le
+  passage vient d'écrire ; un passage rejoué ne prévient donc de rien.
+- **Après chaque changement d'un tournoi** : résultat des matchs terminés suivis, avec une clé tirée
+  des rangs et des points ; une correction prévient de nouveau, un passage identique non.
+- **Chaque minute** (api-public) : rappel des pronostics dont l'heure prévue et des questions dont
+  la fermeture tombent dans le délai `SPECTATOR_REMINDER_LEAD_MINUTES`, aux suiveurs qui n'ont pas
+  encore répondu. Un match déjà commencé ou une question déjà fermée n'est plus rappelé ; un match
+  reprogrammé l'est de nouveau.
+
+api-internal livre ces alertes avec la même configuration qu'api-public (`RESEND_API_KEY`,
+`PUSH_ENABLED`, `PUBLIC_URL`). Un arrêt entre l'écriture d'une résolution et l'envoi perd
+l'alerte, comme les événements temps réel ; l'historique des points (`/me/score-history`) reste la
+référence.
+
 ## Configuration
 
 | Variable | Défaut | Rôle |
 |---|---|---|
+| `SPECTATOR_REMINDER_LEAD_MINUTES` | `15` | délai entre le rappel et la fermeture d'un pronostic ou d'une question (au moins 2) |
 | `PUSH_ENABLED` | `false` | active l'envoi push via Expo ; sinon le canal push est ignoré |
 | `EXPO_ACCESS_TOKEN` | — | jeton d'accès Expo (facultatif) |

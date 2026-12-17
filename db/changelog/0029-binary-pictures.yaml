@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0029-binary-pictures
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE users ADD COLUMN picture bytea CHECK (octet_length(picture) BETWEEN 1 AND 2097152);
+              ALTER TABLE teams ADD COLUMN picture bytea CHECK (octet_length(picture) BETWEEN 1 AND 2097152);
+              ALTER TABLE tournament_teams ADD COLUMN picture bytea CHECK (octet_length(picture) BETWEEN 1 AND 2097152);
+              ALTER TABLE tournaments ADD COLUMN picture bytea CHECK (octet_length(picture) BETWEEN 1 AND 2097152);
+              CREATE TABLE game_picture (
+                game_id uuid NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+                slot smallint NOT NULL CHECK (slot BETWEEN 0 AND 9),
+                picture bytea NOT NULL CHECK (octet_length(picture) BETWEEN 1 AND 2097152),
+                PRIMARY KEY (game_id, slot)
+              );
+      rollback:
+        - sql:
+            sql: |
+              DROP TABLE game_picture;
+              UPDATE games SET images = '{}' WHERE images[1] LIKE '/pictures/games/%';
+              UPDATE users SET picture_url = NULL WHERE picture IS NOT NULL;
+              UPDATE teams SET picture_url = NULL WHERE picture IS NOT NULL;
+              UPDATE tournament_teams SET picture_url = NULL WHERE picture IS NOT NULL;
+              ALTER TABLE tournaments DROP COLUMN picture;
+              ALTER TABLE tournament_teams DROP COLUMN picture;
+              ALTER TABLE teams DROP COLUMN picture;
+              ALTER TABLE users DROP COLUMN picture;

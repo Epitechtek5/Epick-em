@@ -248,6 +248,7 @@ it('links the owner to tournament sections and requires confirmation for lifecyc
     .mockRejectedValueOnce(new ApiError(400, 'Invalid transition'));
   await render(<TournamentDetailsScreen />);
   expect(await screen.findByText('Chess')).toBeTruthy();
+  await press(i18n.t('tournaments.detailsSections.administration'));
   for (const [label, section] of [
     ['tournaments.edit', 'edit'],
     ['tournaments.scoring', 'scoring'],
@@ -255,7 +256,7 @@ it('links the owner to tournament sections and requires confirmation for lifecyc
     ['teams.tournamentTeams', 'teams'],
     ['tournaments.management.title', 'management'],
     ['predictions.pickem', 'pickem'],
-    ['predictions.leaderboard', 'leaderboard'],
+    ['spectators.myRank', 'leaderboard'],
   ]) {
     await press(i18n.t(label));
     expect(router.push).toHaveBeenLastCalledWith({
@@ -270,6 +271,7 @@ it('links the owner to tournament sections and requires confirmation for lifecyc
     await screen.findByText(i18n.t('tournaments.individualRanking')),
   ).toBeOnTheScreen();
   await press(i18n.t('navigation.overview'));
+  await press(i18n.t('tournaments.detailsSections.administration'));
   await press(i18n.t('invitations.inviteParticipants'));
   expect(router.push).toHaveBeenLastCalledWith({
     pathname: '/(authenticated)/invitations/create',
@@ -396,4 +398,131 @@ it('reads the viewer team role from the overview page without fetching rosters',
   expect(screen.queryByText('Withdraw')).toBeNull();
   expect(teams.getTournamentTeam).not.toHaveBeenCalled();
   expect(teams.listTournamentTeamMembers).not.toHaveBeenCalled();
+});
+
+it('searches names across pages and keeps the total independent of the search', async () => {
+  jest.mocked(useAuth).mockReturnValue(session);
+  jest.mocked(api.getTournament).mockResolvedValue({
+    ...tournament,
+    status: 'ongoing',
+    max_participants: 21,
+  });
+  const roster = Array.from({ length: 21 }, (_, n) => ({
+    ...participant,
+    id: 'p' + n,
+    user_id: 'user' + n,
+    registered_at: '2026-12-10T12:00:00Z',
+  }));
+  jest.mocked(api.listParticipants).mockResolvedValue(roster);
+  jest.mocked(api.listPublicParticipants).mockResolvedValue(
+    roster.map((row, index) => ({
+      id: row.id,
+      status: row.status,
+      kind: 'player',
+      name: index === 20 ? 'Nova' : 'Player ' + index,
+      team: null,
+    })),
+  );
+  await render(<TournamentParticipantsScreen />);
+  expect(await screen.findByText('21 / 21 players')).toBeOnTheScreen();
+  expect(screen.getByText('Full')).toBeOnTheScreen();
+  expect(screen.queryByText('Nova')).toBeNull();
+  await enter('Search for a player', '  nOvA ');
+  await press('Nova');
+  expect(await screen.findByText(/Registered · 10 Dec/)).toBeOnTheScreen();
+  expect(screen.getByText('21 / 21 players')).toBeOnTheScreen();
+  expect(screen.queryByText('Next')).toBeNull();
+  expect(screen.queryByText('Remove')).toBeNull();
+  await enter('Search for a player', 'missing');
+  expect(screen.getByText('No participants found.')).toBeOnTheScreen();
+  expect(api.listParticipants).toHaveBeenCalledTimes(1);
+  expect(getUser).not.toHaveBeenCalled();
+});
+
+it('filters teams by status, expands rosters, and preserves the waiting-list position', async () => {
+  jest.mocked(useAuth).mockReturnValue(session);
+  jest.mocked(api.getTournament).mockResolvedValue({
+    ...tournament,
+    status: 'registration',
+    participant_type: 'team',
+    waiting_list_enabled: true,
+  });
+  const roster = (
+    ['registered', 'checked_in', 'pending', 'waitlisted', 'waitlisted'] as const
+  ).map((status, n) => ({
+    ...participant,
+    id: 'p' + n,
+    user_id: null,
+    tournament_team_id: 'team' + n,
+    status,
+  }));
+  jest.mocked(api.listParticipants).mockResolvedValue(roster);
+  jest.mocked(teams.listTournamentTeams).mockResolvedValue(
+    roster.map((entry, index) => ({
+      ...team,
+      id: entry.tournament_team_id,
+      owner_id: 'other',
+      tag: 'TEAM' + index,
+      name: ['Blue Shift', 'Volt', 'Pulse', 'Solar', 'Frost'][index],
+    })),
+  );
+  jest.mocked(teams.listTournamentTeamMembers).mockResolvedValue([
+    { user_id: 'lina', role: 'owner' },
+    { user_id: 'sol', role: 'substitute' },
+  ]);
+  jest.mocked(getUser).mockImplementation(async (_token, userId) => ({
+    ...session.user,
+    username: userId === 'lina' ? 'Lina' : 'Sol',
+  }));
+  await render(<TournamentParticipantsScreen />);
+  expect(await screen.findByText('2 / 32 teams')).toBeOnTheScreen();
+  expect(screen.getAllByText('1 starter · 1 substitute')).toHaveLength(5);
+  await press('Register my team');
+  expect(
+    await screen.findByLabelText(i18n.t('tournaments.selectTeam')),
+  ).toBeOnTheScreen();
+  await press('Register my team');
+  await fireEvent.press(screen.getByRole('button', { name: 'Registered' }));
+  expect(screen.getByText('Blue Shift')).toBeOnTheScreen();
+  expect(screen.getByText('Volt')).toBeOnTheScreen();
+  expect(screen.queryByText('Frost')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Pending' }));
+  expect(screen.getByText('Pulse')).toBeOnTheScreen();
+  expect(screen.queryByText('Approve')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Waiting list' }));
+  expect(screen.getByText('Solar')).toBeOnTheScreen();
+  await enter('Search for a team', 'fros');
+  expect(screen.queryByText('Solar')).toBeNull();
+  await press('Frost');
+  expect(await screen.findByText(/Lina, Sol/)).toBeOnTheScreen();
+  expect(screen.getByText('Waiting-list position: 2')).toBeOnTheScreen();
+  expect(screen.queryByText('Reject')).toBeNull();
+  await press('Frost');
+  expect(screen.queryByText(/Lina, Sol/)).toBeNull();
+  expect(teams.listTournamentTeamMembers).toHaveBeenCalledTimes(5);
+});
+
+it('requires confirmation before withdrawing the viewer’s team from the roster', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.mocked(useAuth).mockReturnValue(session);
+  jest.mocked(api.getTournament).mockResolvedValue({
+    ...tournament,
+    status: 'registration',
+    participant_type: 'team',
+  });
+  jest
+    .mocked(api.listParticipants)
+    .mockResolvedValue([
+      { ...participant, user_id: null, tournament_team_id: team.id },
+    ]);
+  jest.mocked(teams.listTournamentTeams).mockResolvedValue([team]);
+  await render(<TournamentParticipantsScreen />);
+  await press('Withdraw my team');
+  expect(api.removeParticipant).not.toHaveBeenCalled();
+  await confirmAction('Confirm');
+  expect(api.removeParticipant).toHaveBeenCalledWith(
+    'token',
+    id,
+    participant.id,
+  );
 });

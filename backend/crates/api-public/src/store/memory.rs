@@ -57,13 +57,17 @@ struct ResetToken {
 
 #[derive(Default, Clone)]
 pub(super) struct State {
-    users: Vec<UserRecord>,
+    pub(super) users: Vec<UserRecord>,
+    pub(super) pictures: HashMap<super::PictureKey, Vec<u8>>,
     settings: HashMap<Uuid, UserSettings>,
     mobile_tour: HashMap<Uuid, i16>,
     /// Appareils push, du plus ancien au plus récent.
     push_tokens: Vec<PushToken>,
     notification_log: HashSet<(String, Uuid, Channel)>,
-    games: Vec<Game>,
+    pub(super) follows: Vec<super::Follow>,
+    /// Boîte de réception : (compte, élément), dans l'ordre d'arrivée.
+    pub(super) inbox: Vec<(Uuid, super::InboxItem)>,
+    pub(super) games: Vec<Game>,
     stats: Vec<Stat>,
     stat_games: HashSet<(Uuid, Uuid)>,
     /// Options des statistiques `select`, par (statistique, jeu).
@@ -71,26 +75,26 @@ pub(super) struct State {
     /// Statistiques que le barème d'un tournoi en cours rend indélébiles.
     locked_stats: HashSet<Uuid>,
     tokens: HashMap<String, RefreshToken>,
-    teams: Vec<Team>,
+    pub(super) teams: Vec<Team>,
     team_members: Vec<(Uuid, TeamMember)>,
-    tournament_teams: Vec<TournamentTeam>,
+    pub(super) tournament_teams: Vec<TournamentTeam>,
     tournament_team_members: Vec<(Uuid, TournamentTeamMember)>,
-    tournaments: Vec<Tournament>,
+    pub(super) tournaments: Vec<Tournament>,
     scoring_rules: Vec<ScoringRule>,
     participants: Vec<TournamentParticipant>,
     roles: Vec<(Uuid, RoleAssignment)>,
     tournament_invitations: Vec<(Uuid, TournamentInvitation)>,
     role_audit: Vec<(Uuid, RoleAuditEntry)>,
     points: HashMap<Uuid, f64>,
-    steps: Vec<Step>,
+    pub(super) steps: Vec<Step>,
     step_groups: Vec<StepGroup>,
     step_participants: Vec<StepParticipant>,
-    matches: Vec<Match>,
+    pub(super) matches: Vec<Match>,
     match_participants: Vec<MatchParticipant>,
     match_games: Vec<MatchGame>,
-    archived_matches: HashSet<Uuid>,
+    pub(super) archived_matches: HashSet<Uuid>,
     prediction_locks: HashSet<Uuid>,
-    pickem_locks: HashSet<Uuid>,
+    pub(super) pickem_locks: HashSet<Uuid>,
     match_workflows: HashMap<Uuid, MatchWorkflow>,
     match_evidence: HashMap<Uuid, MatchEvidence>,
     verification_limits: HashMap<String, (Instant, u32)>,
@@ -414,12 +418,17 @@ impl AuthStore for MemoryStore {
         self
     }
 
-    async fn create_user_with_token(
+    fn alerts(&self) -> &dyn super::AlertStore {
+        self
+    }
+
+    async fn create_user_with_picture(
         &self,
         username: &str,
         email: Option<&str>,
         password_hash: &str,
         verification_hash: Option<&str>,
+        picture: Option<Vec<u8>>,
     ) -> Result<UserRecord, StoreError> {
         let mut state = self.state();
         if state
@@ -436,7 +445,7 @@ impl AuthStore for MemoryStore {
         {
             return Err(StoreError::EmailTaken);
         }
-        let user = UserRecord {
+        let mut user = UserRecord {
             id: Uuid::new_v4(),
             username: username.to_string(),
             password_hash: password_hash.to_string(),
@@ -446,6 +455,11 @@ impl AuthStore for MemoryStore {
             email_verified_at: None,
             picture_url: None,
         };
+        if let Some(bytes) = picture {
+            let key = super::PictureKey::user(user.id);
+            user.picture_url = Some(key.path());
+            state.pictures.insert(key, bytes);
+        }
         if let (Some(hash), Some(address)) = (verification_hash, email) {
             state.verification.insert(
                 hash.into(),
@@ -1134,7 +1148,9 @@ impl AuthStore for MemoryStore {
                 Some(game) => {
                     game.name = input.name;
                     game.description = input.description;
-                    game.images = input.images;
+                    if !game.images.iter().any(|url| url.starts_with("/pictures/")) {
+                        game.images = input.images;
+                    }
                     result.push((game.clone(), false));
                 }
                 None => {
@@ -1517,7 +1533,13 @@ impl AuthStore for MemoryStore {
                 Some(team) => {
                     team.name = input.name;
                     team.tag = input.tag;
-                    team.picture_url = input.picture_url;
+                    if !team
+                        .picture_url
+                        .as_deref()
+                        .is_some_and(|url| url.starts_with("/pictures/"))
+                    {
+                        team.picture_url = input.picture_url;
+                    }
                     team.owner_id = input.owner_id;
                     team.updated_at = now.clone();
                     (team.clone(), false)
@@ -1606,7 +1628,7 @@ impl AuthStore for MemoryStore {
         {
             return Err(StoreError::PlayerAlreadyRegistered);
         }
-        let team = TournamentTeam {
+        let mut team = TournamentTeam {
             id: Uuid::new_v4(),
             tournament_id: input.tournament_id,
             team_id: input.team_id,
@@ -1616,6 +1638,27 @@ impl AuthStore for MemoryStore {
             owner_id: input.owner_id,
             created_at: now_rfc3339(),
         };
+        if let Some(id) = team.team_id
+            && team
+                .picture_url
+                .as_deref()
+                .is_some_and(|url| url.starts_with("/pictures/teams/"))
+        {
+            let source = super::PictureKey {
+                kind: super::PictureKind::Teams,
+                id,
+                slot: 0,
+            };
+            let target = super::PictureKey {
+                kind: super::PictureKind::TournamentTeams,
+                id: team.id,
+                slot: 0,
+            };
+            team.picture_url = state.pictures.get(&source).cloned().map(|bytes| {
+                state.pictures.insert(target, bytes);
+                target.path()
+            });
+        }
         state.tournament_team_members.extend(
             input
                 .members
@@ -1789,6 +1832,7 @@ impl AuthStore for MemoryStore {
         }
         let now = now_rfc3339();
         let tournament = Tournament {
+            picture_url: None,
             id: Uuid::new_v4(),
             game_id: input.game_id,
             name: input.name,
@@ -2920,7 +2964,7 @@ impl AuthStore for MemoryStore {
         predictions: Vec<super::Resolved>,
         answers: Vec<super::Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let state = self.state();
         if state.competition_snapshot(tournament_id)?.revision()? != expected_revision {
             return Err(StoreError::MatchState);
@@ -4635,6 +4679,7 @@ impl State {
             }
             None => {
                 let t = Tournament {
+                    picture_url: None,
                     id: Uuid::new_v4(),
                     game_id: input.game_id,
                     name: input.name,

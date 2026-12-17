@@ -2,14 +2,22 @@ import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, RefreshControl, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import UserAdd01Icon from '@hugeicons/core-free-icons/UserAdd01Icon';
+import UserMinus01Icon from '@hugeicons/core-free-icons/UserMinus01Icon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
-import { TeamImage } from '@/components/teams/team-image';
+import { Icon } from '@/components/ui/icon';
+import {
+  RosterSummary,
+  RosterSearch,
+  ParticipantRow,
+  type RosterFilter,
+} from '@/components/tournaments/ParticipantRoster';
 import { TournamentTeamSelect } from '@/components/tournaments/team-select';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
 import { Text } from '@/components/ui/text';
-import { StatusBadge } from '@/components/ui/status-badge';
+import { getGame } from '@/features/games/api';
 import { useAuth } from '@/features/auth/session';
 import { useGameResource } from '@/features/games/use-game-resource';
 import {
@@ -17,6 +25,7 @@ import {
   closeCheckIn,
   getTournament,
   getTournamentAccess,
+  listPublicParticipants,
   promoteWaitingList,
   registerParticipant,
   rejectParticipant,
@@ -30,6 +39,7 @@ import type {
   ParticipantStatus,
   RegistrationField,
   TournamentParticipant,
+  Tournament,
 } from '@/features/tournaments/types';
 import {
   getTournamentTeam,
@@ -43,6 +53,62 @@ import { useTranslation } from '@/i18n';
 
 const PAGE_SIZE = 20;
 
+async function participantNames(
+  token: string,
+  tournament: Tournament,
+  participants: TournamentParticipant[],
+) {
+  // Public solo events expose a paged name projection. Restricted entries may only have a user id.
+  const projected = new Map<string, string>();
+  if (
+    tournament.visibility === 'public' &&
+    tournament.participant_type === 'solo' &&
+    participants.some((entry) => entry.user_id && !entry.display_name)
+  ) {
+    try {
+      const limit = 100;
+      for (let offset = 0; offset < participants.length; offset += limit) {
+        const entries = await listPublicParticipants(
+          tournament.id,
+          limit,
+          offset,
+        );
+        for (const entry of entries)
+          if (entry.name) projected.set(entry.id, entry.name);
+        if (entries.length < limit) break;
+      }
+    } catch {
+      // The public view is not available for every tournament state.
+    }
+  }
+  const names: (string | null)[] = [];
+  for (let offset = 0; offset < participants.length; offset += PAGE_SIZE) {
+    const page = participants.slice(offset, offset + PAGE_SIZE);
+    names.push(
+      ...(await Promise.all(
+        page.map(async (participant) => {
+          const name =
+            participant.display_name || projected.get(participant.id);
+          if (name) return name;
+          if (!participant.user_id) return null;
+          try {
+            return (await getUser(token, participant.user_id)).username;
+          } catch {
+            return null;
+          }
+        }),
+      )),
+    );
+  }
+  return names;
+}
+
+function isActive(participant: TournamentParticipant) {
+  return (
+    participant.status === 'registered' || participant.status === 'checked_in'
+  );
+}
+
 export default function TournamentParticipantsScreen() {
   const { t, i18n } = useTranslation();
   const source = useTournamentSource();
@@ -52,6 +118,10 @@ export default function TournamentParticipantsScreen() {
     participantId?: string;
   }>();
   const [page, setPage] = useState(0);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<RosterFilter>('all');
+  const [expandedId, setExpandedId] = useState<string | null>();
+  const [showRegistration, setShowRegistration] = useState(false);
   const [teamPage, setTeamPage] = useState(0);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [responses, setResponses] = useState<
@@ -75,18 +145,14 @@ export default function TournamentParticipantsScreen() {
         ? allParticipants.filter(
             (participant) => participant.id === participantId,
           )
-        : allParticipants.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-      const names = await Promise.all(
-        participants.map(async (participant) => {
-          if (participant.display_name) return participant.display_name;
-          if (!participant.user_id) return null;
-          try {
-            return (await getUser(accessToken, participant.user_id)).username;
-          } catch {
-            return null;
-          }
-        }),
-      );
+        : allParticipants;
+      const [names, gameName] = await Promise.all([
+        participantNames(accessToken, tournament, participants),
+        tournament.game_name ??
+          getGame(accessToken, tournament.game_id)
+            .then((game) => game.name)
+            .catch(() => undefined),
+      ]);
       const knownIds = new Set(teams.map((team) => team.id));
       const missingIds = [
         ...new Set(
@@ -115,12 +181,9 @@ export default function TournamentParticipantsScreen() {
                 accessToken,
                 team.id,
               );
-              return [
-                team.id,
-                members.map((member) => member.user_id),
-              ] as const;
+              return [team.id, members] as const;
             } catch {
-              return [team.id, []] as const;
+              return [team.id, undefined] as const;
             }
           }),
         ),
@@ -128,6 +191,7 @@ export default function TournamentParticipantsScreen() {
       const teamOptions = (
         await Promise.all(
           teams.map(async (team) => {
+            if (tournament.status !== 'registration') return null;
             if (
               tournament.participant_type === 'team' &&
               user?.role !== 'admin' &&
@@ -135,36 +199,8 @@ export default function TournamentParticipantsScreen() {
             ) {
               return null;
             }
-            try {
-              const members = await listTournamentTeamMembers(
-                accessToken,
-                team.id,
-              );
-              if (
-                tournament.participant_type === 'solo' &&
-                !members.some((member) => member.user_id === user?.id)
-              ) {
-                return null;
-              }
-              const starters = members.filter(
-                (member) => member.role !== 'substitute',
-              ).length;
-              const eligible =
-                tournament.participant_type === 'solo' ||
-                (starters >= (tournament.team_min_starters ?? 0) &&
-                  starters <= (tournament.team_max_starters ?? starters));
-              const memberNames = await Promise.all(
-                members.map(async (member) => {
-                  try {
-                    return (await getUser(accessToken, member.user_id))
-                      .username;
-                  } catch {
-                    return member.user_id;
-                  }
-                }),
-              );
-              return { team, members, memberNames, starters, eligible };
-            } catch {
+            const members = registeredTeamMembers[team.id];
+            if (!members)
               return {
                 team,
                 members: [],
@@ -172,7 +208,29 @@ export default function TournamentParticipantsScreen() {
                 starters: 0,
                 eligible: false,
               };
+            if (
+              tournament.participant_type === 'solo' &&
+              !members.some((member) => member.user_id === user?.id)
+            ) {
+              return null;
             }
+            const starters = members.filter(
+              (member) => member.role !== 'substitute',
+            ).length;
+            const eligible =
+              tournament.participant_type === 'solo' ||
+              (starters >= (tournament.team_min_starters ?? 0) &&
+                starters <= (tournament.team_max_starters ?? starters));
+            const memberNames = await Promise.all(
+              members.map(async (member) => {
+                try {
+                  return (await getUser(accessToken, member.user_id)).username;
+                } catch {
+                  return member.user_id;
+                }
+              }),
+            );
+            return { team, members, memberNames, starters, eligible };
           }),
         )
       ).filter((option) => option !== null);
@@ -183,6 +241,7 @@ export default function TournamentParticipantsScreen() {
         teams,
         teamOptions,
         names,
+        gameName,
         loadedAt: Date.now(),
         registeredTeamMembers,
         referencedTeams: referencedTeams.filter(
@@ -191,7 +250,7 @@ export default function TournamentParticipantsScreen() {
         access,
       };
     },
-    [participantId, tournamentId, page, teamPage, user?.id, user?.role],
+    [participantId, tournamentId, teamPage, user?.id, user?.role],
   );
   const { data, loading, refreshing, error, reload } = useGameResource(
     load,
@@ -276,9 +335,9 @@ export default function TournamentParticipantsScreen() {
       (participant.user_id === user?.id ||
         (participant.tournament_team_id
           ? ownedTeamIds.has(participant.tournament_team_id) ||
-            data.registeredTeamMembers[
-              participant.tournament_team_id
-            ]?.includes(user?.id ?? '')
+            data.registeredTeamMembers[participant.tournament_team_id]?.some(
+              (member) => member.user_id === user?.id,
+            )
           : false)),
   );
   const registrationOpen =
@@ -287,12 +346,50 @@ export default function TournamentParticipantsScreen() {
   const registrationActive =
     !tournament.registration_close_at ||
     data.loadedAt <= Date.parse(tournament.registration_close_at);
-  const activeCount = data.allParticipants.filter(
-    (participant) =>
-      participant.status === 'registered' ||
-      participant.status === 'checked_in',
-  ).length;
-  const full = activeCount >= tournament.max_participants;
+  const active = data.allParticipants.filter(isActive);
+  const full = active.length >= tournament.max_participants;
+  const isTeam = tournament.participant_type === 'team';
+  const registrationOpenByDefault = !data.allParticipants.length;
+  const ownedRegistration =
+    !source &&
+    isTeam &&
+    !participantId &&
+    data.allParticipants.find(
+      (entry) =>
+        entry.tournament_team_id &&
+        ownedTeamIds.has(entry.tournament_team_id) &&
+        entry.status !== 'withdrawn' &&
+        entry.status !== 'disqualified' &&
+        entry.status !== 'rejected',
+    );
+  const search = query.trim().toLocaleLowerCase();
+  const results = participants
+    .map((item, index) => {
+      const team = item.tournament_team_id
+        ? teamById.get(item.tournament_team_id)
+        : undefined;
+      const name = names[index] ?? team?.name ?? t('common.noData');
+      return { participant: item, team, name };
+    })
+    .filter(({ participant: item, name, team }) => {
+      if (participantId) return true;
+      if (filter === 'registered' && !isActive(item)) return false;
+      if (
+        (filter === 'pending' || filter === 'waitlisted') &&
+        item.status !== filter
+      )
+        return false;
+      return (
+        !search ||
+        [name, team?.name, team?.tag].some((value) =>
+          value?.toLocaleLowerCase().includes(search),
+        )
+      );
+    });
+  const currentPage = Math.min(
+    page,
+    Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1),
+  );
   const registerable =
     !source &&
     tournament.status === 'registration' &&
@@ -314,10 +411,13 @@ export default function TournamentParticipantsScreen() {
   return (
     <FlatList
       className="flex-1 bg-background"
-      contentContainerClassName="gap-3 px-5 pt-5 pb-8"
+      contentContainerClassName="gap-2.5 px-4 pt-4 pb-8"
       keyboardShouldPersistTaps="handled"
-      data={participants}
-      keyExtractor={(item) => item.id}
+      data={results.slice(
+        currentPage * PAGE_SIZE,
+        (currentPage + 1) * PAGE_SIZE,
+      )}
+      keyExtractor={({ participant }) => participant.id}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -329,29 +429,17 @@ export default function TournamentParticipantsScreen() {
           {message ? (
             <FormMessage success={success}>{t(message)}</FormMessage>
           ) : null}
-          <View className="mb-4 flex-row items-center gap-3 px-1 py-2">
-            <View className="min-w-0 flex-1 gap-1">
-              <Text className="text-lg font-semibold">
-                {t(
-                  participantId
-                    ? 'tournaments.viewRegistration'
-                    : 'tournaments.participants',
-                )}
-              </Text>
-              <Text variant="muted">
-                {t('tournaments.registration.participantCount', {
-                  count: activeCount,
-                  capacity: tournament.max_participants,
-                })}
-              </Text>
-            </View>
-            <StatusBadge
-              status={tournament.status}
-              label={t(`tournaments.status.${tournament.status}`)}
+          <View className="mb-3">
+            <RosterSummary
+              tournament={tournament}
+              gameName={data.gameName}
+              active={active}
             />
           </View>
           {error ? <FormMessage>{t(error)}</FormMessage> : null}
-          {tournament.check_in_open_at && tournament.check_in_close_at ? (
+          {tournament.status === 'registration' &&
+          tournament.check_in_open_at &&
+          tournament.check_in_close_at ? (
             <Text variant="muted" className="mb-3">
               {t(
                 checkInOpen
@@ -362,7 +450,8 @@ export default function TournamentParticipantsScreen() {
               )}
             </Text>
           ) : null}
-          {tournament.check_in_close_at ? (
+          {tournament.status === 'registration' &&
+          tournament.check_in_close_at ? (
             <Text variant="muted" className="mb-3">
               {t('tournaments.fields.checkInClose')}:{' '}
               {formatTournamentDate(
@@ -371,32 +460,54 @@ export default function TournamentParticipantsScreen() {
               )}
             </Text>
           ) : null}
-          {!registerable && !hasRegistration ? (
-            <Card className="mb-4">
-              <CardContent className="gap-2 pt-5">
-                <Text className="font-semibold">
-                  {t(
-                    full
-                      ? 'tournaments.registrationStates.full'
-                      : 'tournaments.registrationStates.closed',
-                  )}
-                </Text>
-                <Text variant="muted">
-                  {t('tournaments.registration.unavailable')}
-                </Text>
-              </CardContent>
-            </Card>
+          {tournament.status === 'registration' &&
+          (!registrationOpen || !registrationActive) &&
+          !hasRegistration ? (
+            <Text className="mb-3" variant="muted">
+              {t('tournaments.registration.unavailable')}
+            </Text>
           ) : null}
-          {registerable ? (
+          {ownedRegistration ? (
+            <Button
+              className="mb-3 rounded-xl"
+              variant="secondary"
+              disabled={busy}
+              onPress={() => withdraw(ownedRegistration)}
+            >
+              <Icon icon={UserMinus01Icon} tone="primary" />
+              <Text className="text-primary-text">
+                {t('tournaments.roster.leave')}
+              </Text>
+            </Button>
+          ) : null}
+          {registerable && !registrationOpenByDefault ? (
+            <Button
+              className="mb-3 rounded-xl"
+              accessibilityState={{ expanded: showRegistration }}
+              onPress={() => setShowRegistration(!showRegistration)}
+            >
+              <Icon icon={UserAdd01Icon} tone="primary-foreground" />
+              <Text>
+                {t(
+                  isTeam
+                    ? 'tournaments.roster.join'
+                    : 'tournaments.registration.soloTitle',
+                )}
+              </Text>
+            </Button>
+          ) : null}
+          {registerable && (registrationOpenByDefault || showRegistration) ? (
             <Card className="mb-4">
               <CardContent className="gap-3 pt-5">
-                <Text className="text-lg font-semibold">
-                  {t(
-                    tournament.participant_type === 'team'
-                      ? 'tournaments.registration.teamTitle'
-                      : 'tournaments.registration.soloTitle',
-                  )}
-                </Text>
+                {registrationOpenByDefault ? (
+                  <Text className="text-lg font-semibold">
+                    {t(
+                      tournament.participant_type === 'team'
+                        ? 'tournaments.registration.teamTitle'
+                        : 'tournaments.registration.soloTitle',
+                    )}
+                  </Text>
+                ) : null}
                 <Text variant="muted">
                   {t(
                     tournament.participant_type === 'team'
@@ -505,93 +616,109 @@ export default function TournamentParticipantsScreen() {
               </CardContent>
             </Card>
           ) : null}
+          {!participantId ? (
+            <RosterSearch
+              team={isTeam}
+              query={query}
+              filter={filter}
+              onChange={(value, next) => {
+                setQuery(value);
+                setFilter(next);
+                setPage(0);
+                setExpandedId(null);
+              }}
+            />
+          ) : null}
         </View>
       }
       ListEmptyComponent={
-        <ScreenState message={t('tournaments.emptyParticipants')} />
+        <ScreenState
+          message={t(
+            search || filter !== 'all'
+              ? 'tournaments.roster.empty'
+              : 'tournaments.emptyParticipants',
+          )}
+        />
       }
-      renderItem={({ item, index }) => {
-        const team = item.tournament_team_id
-          ? teamById.get(item.tournament_team_id)
-          : null;
+      renderItem={({ item: { participant: item, team, name } }) => {
         const actor =
           !source &&
           (canManage ||
             item.user_id === user?.id ||
             (item.user_id === null && team?.owner_id === user?.id));
+        const expanded =
+          expandedId === undefined
+            ? Boolean(participantId || (actor && participants.length === 1))
+            : expandedId === item.id;
         return (
-          <Card className="p-4">
-            <CardContent className="gap-4 px-0">
-              <View className="flex-row items-center gap-3">
-                <TeamImage
-                  uri={team?.picture_url ?? null}
-                  name={
-                    team?.name ?? names[index] ?? t('tournaments.participants')
-                  }
-                  size="sm"
-                />
-                <View className="min-w-0 flex-1 gap-1">
-                  <Text className="font-semibold">
-                    {names[index] ?? team?.name ?? t('common.noData')}
+          <Card className="gap-0 rounded-2xl py-0">
+            <ParticipantRow
+              participant={item}
+              name={name}
+              team={team}
+              members={team ? data.registeredTeamMembers[team.id] : undefined}
+              expanded={expanded}
+              onToggle={() => setExpandedId(expanded ? null : item.id)}
+            />
+            {expanded ? (
+              <CardContent className="gap-3 px-3 pb-3">
+                {item.status === 'waitlisted' ? (
+                  <Text variant="muted">
+                    {t('tournaments.registration.waitingPosition', {
+                      position:
+                        data.allParticipants
+                          .filter((entry) => entry.status === 'waitlisted')
+                          .findIndex((entry) => entry.id === item.id) + 1,
+                    })}
                   </Text>
-                  {team ? (
-                    <Text className="text-sm text-primary">
-                      {team.tag
-                        ? `#${team.tag}`
-                        : t('tournaments.participantType.team')}
+                ) : null}
+                {tournament.registration_fields
+                  .filter((field) => item.responses[field.key] !== undefined)
+                  .map((field) => (
+                    <Text key={field.key} variant="muted">
+                      {field.label}:{' '}
+                      {typeof item.responses[field.key] === 'boolean'
+                        ? t(`common.${String(item.responses[field.key])}`)
+                        : typeof item.responses[field.key] === 'number'
+                          ? Number(item.responses[field.key]).toLocaleString(
+                              i18n.language,
+                            )
+                          : String(item.responses[field.key])}
                     </Text>
-                  ) : (
-                    <Text variant="muted">
-                      {t('tournaments.participantType.solo')}
-                    </Text>
-                  )}
-                </View>
-                <StatusBadge
-                  status={item.status}
-                  label={t(`tournaments.participantStatus.${item.status}`)}
-                />
-              </View>
-              {item.status === 'waitlisted' ? (
-                <Text variant="muted">
-                  {t('tournaments.registration.waitingPosition', {
-                    position:
-                      data.allParticipants
-                        .filter((entry) => entry.status === 'waitlisted')
-                        .findIndex((entry) => entry.id === item.id) + 1,
-                  })}
-                </Text>
-              ) : null}
-              {tournament.registration_fields
-                .filter((field) => item.responses[field.key] !== undefined)
-                .map((field) => (
-                  <Text key={field.key} variant="muted">
-                    {field.label}:{' '}
-                    {typeof item.responses[field.key] === 'boolean'
-                      ? t(`common.${String(item.responses[field.key])}`)
-                      : typeof item.responses[field.key] === 'number'
-                        ? Number(item.responses[field.key]).toLocaleString(
-                            i18n.language,
-                          )
-                        : String(item.responses[field.key])}
-                  </Text>
-                ))}
-              {canManage && item.status === 'pending' ? (
-                <View className="flex-row gap-2">
+                  ))}
+                {canManage && item.status === 'pending' ? (
+                  <View className="flex-row gap-2">
+                    <Button
+                      className="flex-1"
+                      size="sm"
+                      disabled={busy}
+                      onPress={() =>
+                        token &&
+                        void mutate(() =>
+                          approveParticipant(token, tournamentId, item.id),
+                        )
+                      }
+                    >
+                      <Text>{t('tournaments.registration.approve')}</Text>
+                    </Button>
+                    <Button
+                      className="flex-1"
+                      size="sm"
+                      variant="destructive"
+                      disabled={busy}
+                      onPress={() =>
+                        token &&
+                        void mutate(() =>
+                          rejectParticipant(token, tournamentId, item.id),
+                        )
+                      }
+                    >
+                      <Text>{t('tournaments.registration.reject')}</Text>
+                    </Button>
+                  </View>
+                ) : null}
+                {canManage && item.status === 'waitlisted' ? (
                   <Button
-                    className="flex-1"
-                    size="sm"
-                    disabled={busy}
-                    onPress={() =>
-                      token &&
-                      void mutate(() =>
-                        approveParticipant(token, tournamentId, item.id),
-                      )
-                    }
-                  >
-                    <Text>{t('tournaments.registration.approve')}</Text>
-                  </Button>
-                  <Button
-                    className="flex-1"
                     size="sm"
                     variant="destructive"
                     disabled={busy}
@@ -604,117 +731,105 @@ export default function TournamentParticipantsScreen() {
                   >
                     <Text>{t('tournaments.registration.reject')}</Text>
                   </Button>
-                </View>
-              ) : null}
-              {canManage && item.status === 'waitlisted' ? (
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={busy}
-                  onPress={() =>
-                    token &&
-                    void mutate(() =>
-                      rejectParticipant(token, tournamentId, item.id),
+                ) : null}
+                {actor &&
+                item.status === 'registered' &&
+                checkInOpen &&
+                tournament.status === 'registration' ? (
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onPress={() =>
+                      token &&
+                      void mutate(
+                        () => checkInParticipant(token, tournamentId, item.id),
+                        'tournaments.registration.checkedIn',
+                      )
+                    }
+                  >
+                    <Text>{t('tournaments.checkIn')}</Text>
+                  </Button>
+                ) : null}
+                {actor &&
+                (!ownedRegistration || ownedRegistration.id !== item.id) &&
+                item.status !== 'withdrawn' &&
+                item.status !== 'disqualified' ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onPress={() => withdraw(item)}
+                  >
+                    <Text className="text-destructive">
+                      {t(
+                        item.user_id === user?.id
+                          ? 'tournaments.withdraw'
+                          : 'tournaments.removeParticipant',
+                      )}
+                    </Text>
+                  </Button>
+                ) : null}
+                {canManage ? (
+                  <View className="flex-row flex-wrap gap-2">
+                    {(
+                      [
+                        'registered',
+                        'checked_in',
+                        'disqualified',
+                        'withdrawn',
+                      ] as ParticipantStatus[]
                     )
-                  }
-                >
-                  <Text>{t('tournaments.registration.reject')}</Text>
-                </Button>
-              ) : null}
-              {actor &&
-              item.status === 'registered' &&
-              checkInOpen &&
-              tournament.status === 'registration' ? (
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onPress={() =>
-                    token &&
-                    void mutate(
-                      () => checkInParticipant(token, tournamentId, item.id),
-                      'tournaments.registration.checkedIn',
-                    )
-                  }
-                >
-                  <Text>{t('tournaments.checkIn')}</Text>
-                </Button>
-              ) : null}
-              {actor &&
-              item.status !== 'withdrawn' &&
-              item.status !== 'disqualified' ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onPress={() => withdraw(item)}
-                >
-                  <Text className="text-destructive">
-                    {t(
-                      item.user_id === user?.id
-                        ? 'tournaments.withdraw'
-                        : 'tournaments.removeParticipant',
-                    )}
-                  </Text>
-                </Button>
-              ) : null}
-              {canManage ? (
-                <View className="flex-row flex-wrap gap-2">
-                  {(
-                    [
-                      'registered',
-                      'checked_in',
-                      'disqualified',
-                      'withdrawn',
-                    ] as ParticipantStatus[]
-                  )
-                    .filter((status) => status !== item.status)
-                    .map((status) => (
-                      <Button
-                        key={status}
-                        size="sm"
-                        variant="secondary"
-                        disabled={busy}
-                        onPress={() =>
-                          token &&
-                          void mutate(() =>
-                            updateParticipantStatus(
-                              token,
-                              tournamentId,
-                              item.id,
-                              status,
-                            ),
-                          )
-                        }
-                      >
-                        <Text>
-                          {t(`tournaments.participantStatus.${status}`)}
-                        </Text>
-                      </Button>
-                    ))}
-                </View>
-              ) : null}
-            </CardContent>
+                      .filter((status) => status !== item.status)
+                      .map((status) => (
+                        <Button
+                          key={status}
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy}
+                          onPress={() =>
+                            token &&
+                            void mutate(() =>
+                              updateParticipantStatus(
+                                token,
+                                tournamentId,
+                                item.id,
+                                status,
+                              ),
+                            )
+                          }
+                        >
+                          <Text>
+                            {t(`tournaments.participantStatus.${status}`)}
+                          </Text>
+                        </Button>
+                      ))}
+                  </View>
+                ) : null}
+              </CardContent>
+            ) : null}
           </Card>
         );
       }}
       ListFooterComponent={
         <View>
-          {!participantId ? (
+          {!participantId && results.length > PAGE_SIZE ? (
             <View className="flex-row items-center justify-between border-t border-border py-4">
               <Button
                 size="sm"
                 variant="outline"
-                disabled={page === 0}
-                onPress={() => setPage((value) => value - 1)}
+                disabled={currentPage === 0}
+                onPress={() => setPage(currentPage - 1)}
               >
                 <Text>{t('users.previous')}</Text>
               </Button>
-              <Text variant="muted">{t('users.page', { page: page + 1 })}</Text>
+              <Text variant="muted">
+                {t('users.page', { page: currentPage + 1 })}
+              </Text>
               <Button
                 size="sm"
                 variant="outline"
-                disabled={(page + 1) * PAGE_SIZE >= data.allParticipants.length}
-                onPress={() => setPage((value) => value + 1)}
+                disabled={(currentPage + 1) * PAGE_SIZE >= results.length}
+                onPress={() => setPage(currentPage + 1)}
               >
                 <Text>{t('users.next')}</Text>
               </Button>

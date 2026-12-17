@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/PicturePicker'
+import { savePicture, usePictureEditor } from '@/features/pictures'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { ResendVerification } from '@/components/auth/ResendVerification'
@@ -11,9 +13,7 @@ import {
   deleteAccount,
   updateEmail,
   updatePassword,
-  updatePicture,
   updateUsername,
-  validatePictureUrl,
   type SelfProfile,
 } from '@/features/account/api'
 import { useI18n, type MessageKey } from '@/i18n/context'
@@ -123,85 +123,41 @@ export function UsernameForm({ profile, onUpdated }: ProfileFormProps) {
   )
 }
 
-// Photo de profil : URL http(s) (comme les équipes), visible des autres comptes. Une
-// valeur vide ou « Retirer la photo » l'efface ; sans photo, les initiales s'affichent.
 export function PictureForm({ profile, onUpdated }: ProfileFormProps) {
   const { t } = useI18n()
-  const form = useFormErrors<'picture'>()
-  const { summaryRef } = form
-  const current = profile.picture_url ?? ''
-  const [url, setUrl] = useState(current)
-  const [submitting, setSubmitting] = useState(false)
-  const [done, setDone] = useState<'saved' | 'removed' | null>(null)
+  const picture = usePictureEditor('users', profile.picture_url)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<MessageKey | null>(null)
 
-  async function save(next: string) {
-    if (submitting) return
-    setDone(null)
-    const error = validatePictureUrl(next)
-    if (error) {
-      form.fail({ picture: error })
-      return
-    }
-    if (next.trim() === current) {
-      form.fail({ picture: 'account.picture.unchanged' })
-      return
-    }
-    setSubmitting(true)
-    form.clear()
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (busy || picture.reading || !picture.changed) return
+    setBusy(true)
+    setResult(null)
     try {
-      const updated = await updatePicture(next)
-      onUpdated(updated)
-      setUrl(updated.picture_url ?? '')
-      setDone(updated.picture_url ? 'saved' : 'removed')
+      await savePicture('users', profile.id, picture.choice)
+      onUpdated({ ...profile, picture_url: picture.source ?? null })
+      setResult(picture.choice ? 'account.picture.saved' : 'account.picture.removed')
+      picture.props.onChange(undefined)
     } catch (error) {
-      const invalid = error instanceof ApiError && error.status === 400 && getFieldErrors(error.body, ['picture_url']).picture_url
-      if (invalid) form.fail({ picture: 'account.picture.invalid' })
-      else form.fail({}, requestErrorKey(error))
+      setResult(error instanceof NetworkError ? 'auth.errors.network' : 'pictures.failed')
     } finally {
-      setSubmitting(false)
+      setBusy(false)
     }
   }
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save(url)
-      }}
-      noValidate
-      aria-busy={submitting}
-      aria-label={t('account.picture.title')}
-      className="grid gap-4"
-    >
-      <Success>{done ? t(done === 'saved' ? 'account.picture.saved' : 'account.picture.removed') : null}</Success>
-      <ErrorSummary ref={summaryRef} items={form.summaryItems({ picture: 'account-picture' }, t)} />
-      <TextField
-        id="account-picture"
-        label={t('account.picture.url')}
-        hint={t('account.picture.hint')}
-        type="url"
-        inputMode="url"
-        autoComplete="photo"
-        autoCapitalize="none"
-        spellCheck={false}
-        required={false}
-        value={url}
-        onChange={(event) => {
-          setUrl(event.target.value)
-          form.clearField('picture')
-        }}
-        error={form.errors.picture ? t(form.errors.picture) : undefined}
-      />
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={submitting}>
-          {submitting ? t('account.picture.saving') : t('account.picture.save')}
-        </Button>
-        {current ? (
-          <Button type="button" variant="outline" disabled={submitting} onClick={() => void save('')}>
-            {t('account.picture.remove')}
-          </Button>
-        ) : null}
-      </div>
+    <form onSubmit={submit} className="grid gap-4" aria-label={t('account.picture.title')}>
+      {result === 'account.picture.saved' || result === 'account.picture.removed'
+        ? <Success>{t(result)}</Success>
+        : result && <StateMessage kind="error">{t(result)}</StateMessage>}
+      <PicturePicker {...picture.props} disabled={busy || picture.reading} onChange={(choice) => {
+        setResult(null)
+        picture.props.onChange(choice)
+      }} />
+      <Button type="submit" className="justify-self-start" disabled={busy || picture.reading || !picture.changed}>
+        {busy ? t('account.picture.saving') : t('account.picture.save')}
+      </Button>
     </form>
   )
 }

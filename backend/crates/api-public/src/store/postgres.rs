@@ -68,6 +68,10 @@ impl PgStore {
         PgStore { db, pool, imports }
     }
 
+    pub(super) async fn invalidate_profile(&self, id: Uuid) {
+        self.db.invalidate(&[&profile_key(id)]).await;
+    }
+
     /// Applique le statut et la taille des tournois importés, lus dans le cache.
     async fn with_imports(&self, tournaments: &mut [Tournament]) {
         for tournament in tournaments {
@@ -555,7 +559,8 @@ fn tournament_columns() -> String {
          {} AS updated_at, mode, location, visibility, rules, team_min_starters, \
          team_max_starters, team_max_substitutes, registration_policy, waiting_list_enabled, \
          registration_fields::text AS registration_fields, {} AS check_in_open_at, \
-         {} AS check_in_close_at, {} AS check_in_settled_at, owner_id, is_template",
+         {} AS check_in_close_at, {} AS check_in_settled_at, owner_id, is_template, \
+         CASE WHEN picture IS NOT NULL THEN '/pictures/tournaments/' || id::text END AS picture_url",
         ts("start_date"),
         ts("end_date"),
         ts("registration_open_at"),
@@ -612,6 +617,7 @@ impl<'r> sqlx::FromRow<'r, PgRow> for TournamentRow {
             check_in_settled_at: row.try_get(27)?,
             owner_id: row.try_get(28)?,
             is_template: row.try_get(29)?,
+            picture_url: row.try_get(30)?,
             created_at: row.try_get(13)?,
             updated_at: row.try_get(14)?,
         }))
@@ -1815,15 +1821,20 @@ impl AuthStore for PgStore {
         self
     }
 
-    async fn create_user_with_token(
+    fn alerts(&self) -> &dyn super::AlertStore {
+        self
+    }
+
+    async fn create_user_with_picture(
         &self,
         username: &str,
         email: Option<&str>,
         password_hash: &str,
         verification_hash: Option<&str>,
+        picture: Option<Vec<u8>>,
     ) -> Result<UserRecord, StoreError> {
         let mut tx = self.pool.begin().await?;
-        let user=sqlx::query_as::<_, UserRow>(
+        let mut user=sqlx::query_as::<_, UserRow>(
             "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) \
              RETURNING id, username, password_hash, role, email, pending_email, email_verified_at::text, picture_url",
         )
@@ -1834,6 +1845,15 @@ impl AuthStore for PgStore {
         .await
         .map_err(username_taken)
         .and_then(user)?;
+        if let Some(bytes) = picture {
+            user.picture_url = Some(super::PictureKey::user(user.id).path());
+            sqlx::query("UPDATE users SET picture=$2,picture_url=$3 WHERE id=$1")
+                .bind(user.id)
+                .bind(bytes)
+                .bind(&user.picture_url)
+                .execute(&mut *tx)
+                .await?;
+        }
         if let Some(hash) = verification_hash {
             sqlx::query(
                 "INSERT INTO email_verification_tokens(user_id,email,token_hash) VALUES ($1,$2,$3)",
@@ -2543,7 +2563,7 @@ impl AuthStore for PgStore {
                  ON CONFLICT (lower(name)) DO UPDATE SET \
                      name = EXCLUDED.name, \
                      description = EXCLUDED.description, \
-                     images = EXCLUDED.images \
+                     images = CASE WHEN games.images[1] LIKE '/pictures/%' THEN games.images ELSE EXCLUDED.images END \
                  RETURNING id, name, description, images, (xmax = 0)",
             )
             .bind(input.name)
@@ -3037,7 +3057,7 @@ impl AuthStore for PgStore {
                  ON CONFLICT (game_id, lower(name)) DO UPDATE SET \
                      name = EXCLUDED.name, \
                      tag = EXCLUDED.tag, \
-                     picture_url = EXCLUDED.picture_url, \
+                     picture_url = CASE WHEN teams.picture IS NULL THEN EXCLUDED.picture_url ELSE teams.picture_url END, \
                      owner_id = EXCLUDED.owner_id, \
                      updated_at = now() \
                  RETURNING {}, (xmax = 0)",
@@ -3120,7 +3140,7 @@ impl AuthStore for PgStore {
         input: TournamentTeamInput,
     ) -> Result<TournamentTeam, StoreError> {
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query_as::<_, TournamentTeamRow>(sqlx::AssertSqlSafe(format!(
+        let mut row = sqlx::query_as::<_, TournamentTeamRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO tournament_teams (tournament_id, team_id, name, tag, picture_url, owner_id) \
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING {}",
             tournament_team_columns()
@@ -3134,6 +3154,16 @@ impl AuthStore for PgStore {
         .fetch_one(&mut *tx)
         .await
         .map_err(team_conflict)?;
+        if row
+            .5
+            .as_deref()
+            .is_some_and(|url| url.starts_with("/pictures/teams/"))
+        {
+            row.5=sqlx::query_scalar("UPDATE tournament_teams target SET picture=source.picture, \
+                picture_url=CASE WHEN source.picture IS NOT NULL THEN '/pictures/tournament-teams/'||target.id::text END \
+                FROM teams source WHERE target.id=$1 AND source.id=target.team_id RETURNING target.picture_url")
+                .bind(row.0).fetch_one(&mut *tx).await?;
+        }
         for (user_id, role) in input.members {
             sqlx::query(
                 "INSERT INTO tournament_team_member (tournament_team_id, tournament_id, user_id, role) \
@@ -4624,7 +4654,7 @@ impl AuthStore for PgStore {
         predictions: Vec<super::Resolved>,
         answers: Vec<super::Resolved>,
         settled: bool,
-    ) -> Result<(), StoreError> {
+    ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let mut tx = self.pool.begin().await?;
         // Use the correction lock order. A resolver based on older results cannot
         // overwrite a resolution computed after a correction.
@@ -4645,7 +4675,7 @@ impl AuthStore for PgStore {
         {
             return Err(StoreError::MatchState);
         }
-        super::pickem_postgres::save_resolution_in(
+        let written = super::pickem_postgres::save_resolution_in(
             &mut tx,
             tournament_id,
             predictions,
@@ -4655,7 +4685,7 @@ impl AuthStore for PgStore {
         )
         .await?;
         tx.commit().await?;
-        Ok(())
+        Ok(written)
     }
 
     async fn commit_competition_correction(

@@ -1,3 +1,4 @@
+import { usePicture } from '@/features/pictures'
 import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -20,10 +21,11 @@ interface UserAvatarProps {
 
 // Photo de profil d'un compte ; initiales si le compte n'en a pas ou si elle ne se
 // charge pas (même repli que l'application mobile, components/users/user-avatar.tsx).
-export function UserAvatar({ src, name, size = 'md', className, decorative = false }: UserAvatarProps) {
+export function UserAvatar({ src: source, name, size = 'md', className, decorative = false }: UserAvatarProps) {
+  const src = usePicture(source)
   const [failed, setFailed] = useState<string | null>(null)
   const frame = cn('shrink-0 rounded-full bg-muted', SIZES[size], className)
-  const usable = src && failed !== src && /^https?:\/\//i.test(src)
+  const usable = src && failed !== src
 
   if (!usable) {
     return (

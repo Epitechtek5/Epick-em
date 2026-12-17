@@ -758,6 +758,7 @@ fn truth_json(truth: &Truth) -> Value {
 
 /// Modèles de question et leur disponibilité pour ce tournoi (administrateur).
 #[utoipa::path(
+    operation_id = "list_pickem_templates",
     get,
     path = "/tournaments/{id}/pickem/templates",
     tag = "pickem",
