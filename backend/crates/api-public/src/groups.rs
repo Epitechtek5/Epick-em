@@ -113,7 +113,11 @@ fn validate_name(name: &str) -> Result<String, ApiError> {
 }
 
 /// Le groupe, si l'appelant en est membre ; sinon il reste introuvable.
-async fn member_group(state: &AppState, claims: &Claims, id: Uuid) -> Result<Group, ApiError> {
+pub(crate) async fn member_group(
+    state: &AppState,
+    claims: &Claims,
+    id: Uuid,
+) -> Result<Group, ApiError> {
     state
         .store
         .spectator()

@@ -11,6 +11,7 @@ pub mod auth;
 pub mod awards;
 mod bracket_predictions;
 pub mod config;
+pub mod dashboard;
 pub mod error;
 pub mod events;
 pub mod export_cache;
