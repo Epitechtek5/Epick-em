@@ -41,35 +41,21 @@ describe('création', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('valide les URL d\'images comme le serveur', async () => {
-    signInAs('admin')
-    const user = userEvent.setup()
-    const fetchMock = routeFetch(() => jsonResponse(200, {}))
-    renderApp('/games/new')
-
-    await user.type(await screen.findByLabelText('Nom'), 'Zelda')
-    await user.click(screen.getByRole('button', { name: 'Ajouter une image' }))
-    await user.type(screen.getByLabelText('Image 1'), 'ftp://x.example/a.png')
-    await user.click(screen.getByRole('button', { name: 'Créer un jeu' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('jusqu’à 10 URL HTTP(S)'.replace('jusqu’à', 'Utilisez jusqu’à'))
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('crée le jeu via POST /games et ouvre sa fiche', async () => {
     signInAs('admin')
     const user = userEvent.setup()
     const created = { id: NEW_ID, name: 'Zelda', description: 'Hyrule', images: ['https://img.example/z.png'] }
     const fetchMock = routeFetch((path, init) => {
+      if (path === '/pictures/defaults') return jsonResponse(200, [{ id: '3', data_url: 'data:image/png;base64,QQ==' }])
+      if (path === `/pictures/games/${NEW_ID}?slot=0` && init.method === 'PUT') return jsonResponse(204)
       if (init.method === 'POST' && path === '/games') return jsonResponse(201, created)
       return jsonResponse(200, created)
-    })
+    }, { pictures: true })
     renderApp('/games/new')
 
     await user.type(await screen.findByLabelText('Nom'), '  Zelda  ')
     await user.type(screen.getByLabelText('Description'), 'Hyrule')
-    await user.click(screen.getByRole('button', { name: 'Ajouter une image' }))
-    await user.type(screen.getByLabelText('Image 1'), 'https://img.example/z.png')
+    await user.click(screen.getByRole('button', { name: 'Image par défaut 1' }))
     await user.click(screen.getByRole('button', { name: 'Créer un jeu' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Zelda' })).toBeInTheDocument()
@@ -78,8 +64,9 @@ describe('création', () => {
     expect(JSON.parse(post[1].body as string)).toEqual({
       name: 'Zelda',
       description: 'Hyrule',
-      images: ['https://img.example/z.png'],
     })
+    const upload = fetchMock.mock.calls.find(([, init]) => init.method === 'PUT')!
+    expect(JSON.parse(upload[1].body as string)).toEqual({ preset: '3' })
   })
 
   it('signale un nom déjà pris (409 game_name_taken) sur le champ nom', async () => {
@@ -131,21 +118,23 @@ describe('création', () => {
   it('gère l\'ajout, la suppression et le réordonnancement des images (10 maximum)', async () => {
     signInAs('admin')
     const user = userEvent.setup()
-    routeFetch(() => jsonResponse(200, {}))
+    routeFetch(() => jsonResponse(200, [
+      { id: '1', data_url: 'data:image/png;base64,QQ==' },
+      { id: '2', data_url: 'data:image/png;base64,Qg==' },
+    ]), { pictures: true })
     renderApp('/games/new')
-    await screen.findByLabelText('Nom')
-
-    for (let i = 0; i < 10; i++) await user.click(screen.getByRole('button', { name: 'Ajouter une image' }))
+    await user.click(await screen.findByLabelText('Image par défaut 1'))
+    for (let i = 1; i < 10; i++) {
+      await user.click(screen.getByRole('button', { name: 'Ajouter une image' }))
+      await user.click(screen.getByLabelText('Image par défaut 2'))
+    }
     expect(screen.getByRole('button', { name: 'Ajouter une image' })).toBeDisabled()
-
-    await user.type(screen.getByLabelText('Image 1'), 'https://a.example/1')
-    await user.type(screen.getByLabelText('Image 2'), 'https://a.example/2')
+    await user.click(screen.getByLabelText('Image 1'))
     await user.click(screen.getByRole('button', { name: 'Descendre l’image 1' }))
-    expect(screen.getByLabelText('Image 1')).toHaveValue('https://a.example/2')
-    expect(screen.getByLabelText('Image 2')).toHaveValue('https://a.example/1')
-
-    await user.click(screen.getByRole('button', { name: 'Retirer l’image 1' }))
-    expect(screen.getByLabelText('Image 1')).toHaveValue('https://a.example/1')
+    expect(screen.getByLabelText('Image 2').querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,QQ==')
+    await user.click(screen.getByLabelText('Image 1'))
+    await user.click(screen.getByRole('button', { name: 'Retirer l’image' }))
+    expect(screen.getByLabelText('Image 1').querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,QQ==')
     expect(screen.queryByLabelText('Image 10')).not.toBeInTheDocument()
   })
 })
@@ -162,7 +151,7 @@ describe('modification', () => {
 
     const name = await screen.findByLabelText('Nom')
     expect(name).toHaveValue('Alpha Quest')
-    expect(screen.getByLabelText('Image 2')).toHaveValue(GAME_A.images[1])
+    expect(screen.getByLabelText('Image 2').querySelector('img')).toHaveAttribute('src', GAME_A.images[1])
 
     const description = screen.getByLabelText('Description')
     await user.clear(description)

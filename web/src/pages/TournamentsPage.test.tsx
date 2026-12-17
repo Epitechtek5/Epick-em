@@ -97,12 +97,12 @@ describe('TournamentsPage', () => {
     expect(tournamentCalls(fetchMock).at(-1)).toBe('/api/tournaments?limit=13&offset=12')
   })
 
-  it('réserve la création et l\'import / export aux administrateurs', async () => {
+  it('réserve uniquement l\'import / export aux administrateurs', async () => {
     signInAs('user')
     server()
     const { unmount } = renderApp('/tournaments')
     await screen.findByRole('link', { name: 'TFT Open' })
-    expect(screen.queryByRole('link', { name: 'Créer un tournoi' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Créer un tournoi' })).toHaveAttribute('href', '/tournaments/new')
     expect(screen.queryByRole('link', { name: 'Importer / Exporter' })).not.toBeInTheDocument()
     unmount()
 

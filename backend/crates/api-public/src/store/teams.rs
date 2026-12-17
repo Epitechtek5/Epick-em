@@ -52,7 +52,7 @@ pub struct Team {
     pub name: String,
     #[schema(example = "KC")]
     pub tag: Option<String>,
-    /// URL de la photo de profil.
+    /// Référence locale de l’image de profil ou ancienne URL.
     pub picture_url: Option<String>,
     /// Compte propriétaire, seul autorisé à modifier ou supprimer l'équipe.
     pub owner_id: Uuid,

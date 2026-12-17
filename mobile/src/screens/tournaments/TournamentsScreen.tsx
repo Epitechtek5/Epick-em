@@ -13,19 +13,17 @@ import TeamWorkIcon from '@hugeicons/core-free-icons/TeamWorkIcon';
 import { SegmentBar } from '@/components/ui/navigation';
 import { router } from 'expo-router';
 import Add01Icon from '@hugeicons/core-free-icons/Add01Icon';
-import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
-import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
+import SlidersHorizontalIcon from '@hugeicons/core-free-icons/SlidersHorizontalIcon';
 import FilterIcon from '@hugeicons/core-free-icons/FilterIcon';
 import Search01Icon from '@hugeicons/core-free-icons/Search01Icon';
 import { GameFilterSelect } from '@/components/teams/game-filter-select';
 import { TournamentDateField } from '@/components/tournaments/date-field';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { TournamentCard } from '@/components/tournaments/TournamentBanner';
 import { FormMessage, ScreenState } from '@/components/ui/feedback';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { StatusBadge } from '@/components/ui/status-badge';
 import { useAuth } from '@/features/auth/session';
 import { useGameResource } from '@/features/games/use-game-resource';
 import type { Game } from '@/features/games/types';
@@ -36,7 +34,6 @@ import {
   type TournamentFilters,
 } from '@/features/tournaments/catalog';
 import { tournamentErrorKey } from '@/features/tournaments/errors';
-import { formatTournamentDate } from '@/features/tournaments/presentation';
 import type {
   ParticipantType,
   TournamentStatus,
@@ -44,15 +41,23 @@ import type {
 import { useTranslation } from '@/i18n';
 
 const PAGE_SIZE = 20;
+const STATUSES = [
+  'ongoing',
+  'registration',
+  'finished',
+  'draft',
+  'cancelled',
+] as const;
 const EMPTY_FILTERS: TournamentFilters = { name: '' };
 
 export default function TournamentsScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [game, setGame] = useState<Game | null>(null);
   const [filters, setFilters] = useState<TournamentFilters>(EMPTY_FILTERS);
   const [search, setSearch] = useState('');
+  const [showStatuses, setShowStatuses] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(0);
 
@@ -96,6 +101,11 @@ export default function TournamentsScreen() {
     '/tournaments',
   );
   const tournaments = data?.tournaments ?? [];
+  const live = tournaments.find((item) => item.status === 'ongoing');
+  const cards =
+    live && tournaments[0] !== live
+      ? [live, ...tournaments.filter((item) => item !== live)]
+      : tournaments;
 
   function updateFilters(next: Partial<TournamentFilters>) {
     setFilters((current) => ({ ...current, ...next }));
@@ -113,44 +123,51 @@ export default function TournamentsScreen() {
     ? (page + 1) * PAGE_SIZE < (data?.total ?? 0)
     : tournaments.length === PAGE_SIZE;
 
+  const pageCount =
+    data?.complete && data.total !== undefined
+      ? Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+      : data?.complete && !hasNext && !loading
+        ? page + 1
+        : undefined;
   return (
-    <View className="flex-1 bg-background px-5 pt-4">
+    <View className="flex-1 bg-background px-4 pt-3">
       <View className="mb-3 gap-3">
-        <SegmentBar
-          selected={filters.registeredUserId ? 'mine' : 'all'}
-          options={[
-            { key: 'all', label: t('navigation.allTournaments') },
-            { key: 'mine', label: t('navigation.yourTournaments') },
-          ]}
-          onSelect={(value) =>
-            updateFilters({
-              registeredUserId: value === 'mine' ? user?.id : undefined,
-            })
-          }
-        />
-        <View className="flex-row flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() => router.push('/(authenticated)/(tabs)/games')}
-          >
-            <Icon icon={GameController03Icon} tone="primary" />
-            <Text>{t('games.title')}</Text>
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() => router.push('/(authenticated)/(tabs)/teams')}
-          >
-            <Icon icon={TeamWorkIcon} tone="primary" />
-            <Text>{t('teams.title')}</Text>
-          </Button>
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="shrink">
+            <SegmentBar
+              compact
+              selected={filters.registeredUserId ? 'mine' : 'all'}
+              options={[
+                { key: 'all', label: t('navigation.catalogAll') },
+                { key: 'mine', label: t('navigation.yourTournaments') },
+              ]}
+              onSelect={(value) =>
+                updateFilters({
+                  registeredUserId: value === 'mine' ? user?.id : undefined,
+                })
+              }
+            />
+          </View>
+          {(user?.role === 'admin' || user?.role === 'user') && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="rounded-xl bg-accent"
+              accessibilityLabel={t('tournaments.create')}
+              onPress={() => router.push('/(authenticated)/tournaments/create')}
+            >
+              <Icon icon={Add01Icon} tone="primary" size={17} />
+              <Text className="font-semibold text-primary">
+                {t('navigation.catalogCreate')}
+              </Text>
+            </Button>
+          )}
         </View>
         <View className="flex-row items-center gap-2">
-          <View className="flex-1 flex-row items-center rounded-md border border-input bg-background px-3">
+          <View className="flex-1 flex-row items-center rounded-xl border border-input bg-card px-3">
             <Icon icon={Search01Icon} tone="muted-foreground" size={18} />
             <Input
-              className="flex-1 border-0"
+              className="flex-1 border-0 bg-transparent text-sm shadow-none dark:bg-transparent"
               accessibilityLabel={t('tournaments.filters.search')}
               placeholder={t('tournaments.filters.search')}
               value={search}
@@ -160,15 +177,62 @@ export default function TournamentsScreen() {
           </View>
           <Button
             size="icon"
-            variant={filtersOpen ? 'default' : 'outline'}
+            variant="secondary"
+            className="rounded-xl bg-accent"
             accessibilityLabel={t('tournaments.filters.toggle')}
-            accessibilityState={{ expanded: filtersOpen }}
-            onPress={() => setFiltersOpen((open) => !open)}
+            accessibilityState={{ expanded: showStatuses }}
+            onPress={() => setShowStatuses((open) => !open)}
           >
-            <Icon icon={FilterIcon} />
+            <Icon icon={SlidersHorizontalIcon} tone="primary" />
           </Button>
         </View>
 
+        {showStatuses && !filtersOpen && (
+          <View className="flex-row items-center gap-1">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="items-center gap-1"
+            >
+              {[undefined, ...STATUSES].map((status) => {
+                const selected = filters.status === status;
+                return (
+                  <Pressable
+                    key={status ?? 'all'}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    className={
+                      'min-h-11 justify-center rounded-full border px-3 ' +
+                      (selected
+                        ? 'border-primary bg-accent'
+                        : 'border-border bg-card')
+                    }
+                    onPress={() => updateFilters({ status })}
+                  >
+                    <Text
+                      className={
+                        'text-xs font-semibold ' +
+                        (selected ? 'text-primary' : 'text-muted-foreground')
+                      }
+                    >
+                      {status
+                        ? t('tournaments.status.' + status)
+                        : t('navigation.catalogAll')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Button
+              size="icon"
+              variant="ghost"
+              accessibilityLabel={t('navigation.catalogAdvanced')}
+              onPress={() => setFiltersOpen(true)}
+            >
+              <Icon icon={FilterIcon} tone="primary" />
+            </Button>
+          </View>
+        )}
         {filtersOpen ? (
           <Modal transparent onRequestClose={() => setFiltersOpen(false)}>
             <View className="flex-1 justify-end bg-black/50">
@@ -189,13 +253,7 @@ export default function TournamentsScreen() {
                   />
                   <FilterChoice
                     label={t('tournaments.fields.status')}
-                    values={[
-                      'draft',
-                      'registration',
-                      'ongoing',
-                      'finished',
-                      'cancelled',
-                    ]}
+                    values={STATUSES}
                     selected={filters.status}
                     labelFor={(value) => t(`tournaments.status.${value}`)}
                     onSelect={(status) => updateFilters({ status })}
@@ -245,45 +303,6 @@ export default function TournamentsScreen() {
           </Modal>
         ) : null}
 
-        {user?.role === 'admin' ? (
-          <View className="flex-row flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onPress={() =>
-                router.push('/(authenticated)/tournaments/external-import')
-              }
-            >
-              <Text>{t('external.import')}</Text>
-            </Button>
-            <Button
-              variant="outline"
-              onPress={() =>
-                router.push('/(authenticated)/tournaments/external-imports')
-              }
-            >
-              <Text>{t('external.imports')}</Text>
-            </Button>
-          </View>
-        ) : null}
-        {user?.role === 'admin' ? (
-          <View className="flex-row gap-2">
-            <Button
-              className="flex-1"
-              onPress={() => router.push('/(authenticated)/tournaments/create')}
-            >
-              <Icon icon={Add01Icon} tone="primary-foreground" size={18} />
-              <Text>{t('tournaments.create')}</Text>
-            </Button>
-            <Button
-              variant="outline"
-              onPress={() =>
-                router.push('/(authenticated)/tournaments/transfer')
-              }
-            >
-              <Text>{t('tournaments.transfer')}</Text>
-            </Button>
-          </View>
-        ) : null}
         {data?.complete === false ? (
           <FormMessage>{t('tournaments.filters.partial')}</FormMessage>
         ) : null}
@@ -293,7 +312,7 @@ export default function TournamentsScreen() {
       </View>
 
       <FlatList
-        data={tournaments}
+        data={cards}
         keyExtractor={(item) => item.id}
         initialNumToRender={6}
         windowSize={5}
@@ -314,7 +333,7 @@ export default function TournamentsScreen() {
             onRetry={error ? () => void reload() : undefined}
           />
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('tournaments.open', { name: item.name })}
@@ -326,71 +345,90 @@ export default function TournamentsScreen() {
             }
             className="active:opacity-80"
           >
-            <Card>
-              <CardContent className="gap-3 pt-5">
-                <View className="flex-row items-start justify-between gap-3">
-                  <View className="flex-1 gap-1">
-                    <Text className="text-lg font-semibold">{item.name}</Text>
-                    {item.source_provider ? (
-                      <Text variant="muted">
-                        {item.source_provider} · {t('external.readOnlyShort')}
-                      </Text>
-                    ) : null}
-                    <Text variant="muted">
-                      {item.game_name ?? item.game_id}
-                    </Text>
-                  </View>
-                  <StatusBadge
-                    status={item.status}
-                    label={t(`tournaments.status.${item.status}`)}
-                  />
-                </View>
-                <View className="flex-row items-center gap-2">
-                  <Icon
-                    icon={Calendar03Icon}
-                    tone="muted-foreground"
-                    size={18}
-                  />
-                  <Text className="flex-1" variant="muted">
-                    {item.source_provider
-                      ? t('external.readOnlyShort')
-                      : formatTournamentDate(item.start_date, i18n.language)}
-                  </Text>
-                </View>
-                <View className="flex-row items-center justify-between gap-3">
-                  <Text variant="muted">
-                    {item.source_provider
-                      ? item.source_provider
-                      : t(
-                          `tournaments.participantType.${item.participant_type}`,
-                        )}
-                  </Text>
-                  <Icon icon={ArrowRight01Icon} tone="primary" size={20} />
-                </View>
-              </CardContent>
-            </Card>
+            <TournamentCard tournament={item} compact={index !== 0} link />
           </Pressable>
         )}
+        ListFooterComponent={
+          <View className="gap-2">
+            <View className="flex-row items-center flex-wrap justify-between gap-1">
+              <Button
+                size="sm"
+                variant="link"
+                className="px-1"
+                onPress={() => router.push('/(authenticated)/(tabs)/games')}
+              >
+                <Icon icon={GameController03Icon} tone="primary" />
+                <Text>{t('games.title')}</Text>
+              </Button>
+              <Button
+                size="sm"
+                variant="link"
+                className="px-1"
+                onPress={() => router.push('/(authenticated)/(tabs)/teams')}
+              >
+                <Icon icon={TeamWorkIcon} tone="primary" />
+                <Text>{t('teams.title')}</Text>
+              </Button>
+              <Text className="text-xs text-muted-foreground">
+                {t('users.page', { page: page + 1 })}
+                {pageCount ? ' / ' + pageCount : ''}
+              </Text>
+            </View>
+
+            {user?.role === 'admin' ? (
+              <View className="flex-row flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onPress={() =>
+                    router.push('/(authenticated)/tournaments/external-import')
+                  }
+                >
+                  <Text>{t('external.import')}</Text>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onPress={() =>
+                    router.push('/(authenticated)/tournaments/external-imports')
+                  }
+                >
+                  <Text>{t('external.imports')}</Text>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onPress={() =>
+                    router.push('/(authenticated)/tournaments/transfer')
+                  }
+                >
+                  <Text>{t('tournaments.transfer')}</Text>
+                </Button>
+              </View>
+            ) : null}
+          </View>
+        }
       />
-      <View className="flex-row items-center justify-between gap-2 border-t border-border py-4">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={loading || page === 0}
-          onPress={() => setPage((value) => value - 1)}
-        >
-          <Text>{t('users.previous')}</Text>
-        </Button>
-        <Text variant="muted">{t('users.page', { page: page + 1 })}</Text>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={loading || !hasNext}
-          onPress={() => setPage((value) => value + 1)}
-        >
-          <Text>{t('users.next')}</Text>
-        </Button>
-      </View>
+      {page > 0 || hasNext ? (
+        <View className="flex-row items-center justify-between gap-2 border-t border-border py-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={loading || page === 0}
+            onPress={() => setPage((value) => value - 1)}
+          >
+            <Text>{t('users.previous')}</Text>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={loading || !hasNext}
+            onPress={() => setPage((value) => value + 1)}
+          >
+            <Text>{t('users.next')}</Text>
+          </Button>
+        </View>
+      ) : null}
     </View>
   );
 }

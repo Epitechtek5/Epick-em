@@ -17,8 +17,6 @@ const DEFAULT_PAGE_SIZE: i64 = 50;
 const MAX_PAGE_SIZE: i64 = 100;
 const NAME_MAX: usize = 64;
 const DESCRIPTION_MAX: usize = 2000;
-const IMAGES_MAX: usize = 10;
-const IMAGE_URL_MAX: usize = 2048;
 
 /// Routes des jeux, avec leur documentation OpenAPI.
 pub fn routes(cfg: &mut ServiceConfig) {
@@ -38,7 +36,8 @@ struct CreateGameRequest {
     name: String,
     #[schema(max_length = 2000)]
     description: Option<String>,
-    /// URLs `http(s)` des images (10 au maximum).
+    /// Legacy field. Upload files through /pictures/games/{id}.
+    #[schema(ignore)]
     images: Option<Vec<String>>,
 }
 
@@ -49,6 +48,7 @@ struct UpdateGameRequest {
     name: Option<String>,
     #[schema(max_length = 2000)]
     description: Option<String>,
+    #[schema(ignore)]
     images: Option<Vec<String>>,
 }
 
@@ -192,14 +192,20 @@ async fn update_game(
         description,
         images,
     } = body.into_inner();
-    if name.is_none() && description.is_none() && images.is_none() {
+    if images.is_some() {
+        return Err(ApiError::Validation(vec![(
+            "images",
+            "Utilisez /pictures/games/{id}.".into(),
+        )]));
+    }
+    if name.is_none() && description.is_none() {
         return Err(ApiError::Validation(vec![(
             "body",
             "Renseignez au moins un champ à modifier.".to_string(),
         )]));
     }
     let name = name.map(|name| name.trim().to_string());
-    let errors = validate(name.as_deref(), description.as_deref(), images.as_deref());
+    let errors = validate(name.as_deref(), description.as_deref(), None);
     if !errors.is_empty() {
         return Err(ApiError::Validation(errors));
     }
@@ -210,7 +216,7 @@ async fn update_game(
             GameUpdate {
                 name,
                 description,
-                images,
+                images: None,
             },
         )
         .await
@@ -282,27 +288,11 @@ pub(crate) fn validate(
             format!("La description ne doit pas dépasser {DESCRIPTION_MAX} caractères."),
         ));
     }
-    if let Some(images) = images {
-        if images.len() > IMAGES_MAX {
-            errors.push(("images", format!("{IMAGES_MAX} images au maximum.")));
-        } else if !images.iter().all(|url| is_image_url(url)) {
-            errors.push((
-                "images",
-                format!(
-                    "Chaque image doit être une URL http(s) de {IMAGE_URL_MAX} caractères au maximum."
-                ),
-            ));
-        }
+    if images.is_some_and(|values| !values.is_empty()) {
+        errors.push((
+            "images",
+            "Importez les fichiers via /pictures/games/{id}.".into(),
+        ));
     }
     errors
-}
-
-pub(crate) fn is_image_url(url: &str) -> bool {
-    url.len() <= IMAGE_URL_MAX
-        && ["http://", "https://"].iter().any(|scheme| {
-            url.get(..scheme.len())
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
-                && url.len() > scheme.len()
-        })
-        && !url.chars().any(char::is_whitespace)
 }

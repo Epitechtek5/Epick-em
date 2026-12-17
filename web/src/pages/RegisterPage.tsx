@@ -1,3 +1,5 @@
+import { PicturePicker } from '@/components/PicturePicker'
+import { pictureInput, usePictureEditor } from '@/features/pictures'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router'
 
@@ -50,6 +52,7 @@ export default function RegisterPage() {
     password: '',
     confirmPassword: '',
   })
+  const picture = usePictureEditor('users')
   const [submitting, setSubmitting] = useState(false)
 
   const onChange = (field: RegisterField) => (event: ChangeEvent<HTMLInputElement>) => {
@@ -59,7 +62,7 @@ export default function RegisterPage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    if (submitting || picture.reading) return
 
     const validationErrors = validateRegister(values)
     if (Object.keys(validationErrors).length > 0) {
@@ -76,6 +79,7 @@ export default function RegisterPage() {
         email: values.email,
         password: values.password,
         language: lang,
+        picture: picture.choice ? pictureInput(picture.choice) : undefined,
       })
       const state: LoginLocationState = { registered: true, email: values.email.trim(), from }
       navigate('/login', { replace: true, state })
@@ -92,7 +96,8 @@ export default function RegisterPage() {
           (field) => validateRegister(values)[field] ?? null,
           FIELDS,
         )
-        form.fail(fieldErrors, Object.keys(fieldErrors).length > 0 ? null : 'auth.errors.rejected')
+        const pictureError = getFieldErrors(error.body, ['picture']).picture
+        form.fail(fieldErrors, pictureError ? 'pictures.failed' : Object.keys(fieldErrors).length > 0 ? null : 'auth.errors.rejected')
       } else if (error instanceof ApiError && error.status === 429) {
         form.fail({}, 'auth.errors.tooManyRequests')
       } else if (error instanceof NetworkError) {
@@ -165,7 +170,8 @@ export default function RegisterPage() {
           />
         </CardContent>
         <CardFooter className="mt-6 flex-col items-stretch gap-4">
-          <Button type="submit" disabled={submitting}>
+          <PicturePicker {...picture.props} disabled={submitting || picture.reading} />
+          <Button type="submit" disabled={submitting || picture.reading}>
             {submitting ? t('auth.register.submitting') : t('auth.register.submit')}
           </Button>
           <GoogleSignInButton from={from} disabled={submitting} />

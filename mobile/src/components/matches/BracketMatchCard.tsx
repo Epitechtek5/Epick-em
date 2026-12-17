@@ -1,3 +1,5 @@
+import { ParticipantEmblem } from '@/components/agenda/ParticipantEmblem';
+import { duelScore } from '@/features/matches/duel';
 import { useTournamentSource } from '@/features/tournaments/source-context';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
@@ -43,12 +45,6 @@ function bracketParticipants(
       const winner =
         participant.result === 'win' ||
         (participant.rank === 1 && match.status === 'finished');
-      const hasScore =
-        match.status === 'finished' ||
-        participant.points !== 0 ||
-        participant.rank !== null ||
-        participant.result !== null;
-
       return {
         key: participant.participant_id,
         seed: context.groups
@@ -57,14 +53,7 @@ function bracketParticipants(
         name:
           context.names[participant.participant_id] ??
           t('steps.unknownParticipant'),
-        score: external
-          ? 'score' in participant.stats &&
-            typeof participant.stats.score === 'number'
-            ? String(participant.stats.score)
-            : '—'
-          : hasScore
-            ? String(participant.games_won ?? participant.points)
-            : '—',
+        score: duelScore(match, participant, external),
         winner,
         placeholder: false,
       };
@@ -124,10 +113,12 @@ export function BracketMatchCard({
   match,
   context,
   onPress,
+  selected,
 }: {
   match: Match;
   context: Pick<MatchContext, 'matches' | 'names'> &
     Partial<Pick<MatchContext, 'groups'>>;
+  selected?: boolean;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
@@ -159,7 +150,11 @@ export function BracketMatchCard({
         `matches.status.${match.status}`,
       )}. ${participantSummary}`}
       accessibilityHint={t('matches.openDetails')}
-      className="overflow-hidden rounded-lg border border-border bg-card active:bg-accent"
+      accessibilityState={{ selected }}
+      className={
+        'overflow-hidden rounded-lg border bg-card active:bg-accent ' +
+        (selected ? 'border-primary' : 'border-border')
+      }
       style={{ width: bracketCardWidth, height: bracketCardHeight }}
       onPress={onPress}
     >
@@ -183,6 +178,14 @@ export function BracketMatchCard({
               : `${participant.name}, ${participant.score}`
           }
         >
+          {!participant.placeholder && (
+            <ParticipantEmblem
+              participant={{
+                participant_id: participant.key,
+                name: participant.name,
+              }}
+            />
+          )}
           <Text
             className={`min-w-0 flex-1 ${
               participant.winner ? 'font-semibold' : ''

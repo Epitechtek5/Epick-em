@@ -413,8 +413,10 @@ describe('Pages publiques', () => {
     return routeFetch((path, init) => {
       // Aucune requête publique ne porte de jeton.
       expect(init.headers.Authorization).toBeUndefined()
-      if (path.startsWith('/public/tournaments?')) return jsonResponse(200, [PUBLIC])
-      if (path === `/public/tournaments/${PUBLIC.id}`) return jsonResponse(200, PUBLIC)
+      const picture_url = `/pictures/tournaments/${PUBLIC.id}`
+      if (path === `/public${picture_url}`) return jsonResponse(200, { data_url: 'data:image/png;base64,QQ==' })
+      if (path.startsWith('/public/tournaments?')) return jsonResponse(200, [{ ...PUBLIC, picture_url }])
+      if (path === `/public/tournaments/${PUBLIC.id}`) return jsonResponse(200, { ...PUBLIC, picture_url })
       if (path.startsWith(`/public/tournaments/${PUBLIC.id}/participants?`)) return jsonResponse(200, PEOPLE)
       if (path === `/public/tournaments/${PUBLIC.id}/ranking`) {
         return jsonResponse(200, [{ rank: 1, participant_id: P_BOB.id, username: 'bob', points: 12 }])
@@ -429,8 +431,10 @@ describe('Pages publiques', () => {
     const user = userEvent.setup()
     renderApp('/public/tournaments')
     expect(await screen.findByRole('heading', { level: 1, name: 'Tournois publics' })).toBeInTheDocument()
+    expect(await screen.findByAltText('Image de TFT Open')).toHaveAttribute('src', 'data:image/png;base64,QQ==')
     await user.click(await screen.findByRole('link', { name: 'TFT Open' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'TFT Open' })).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('img[src="data:image/png;base64,QQ=="]')).not.toBeNull())
     const participants = await screen.findByRole('list', { name: 'Liste des inscrits' })
     expect(within(participants).getByText('bob')).toBeInTheDocument()
     expect((await screen.findAllByText('bob')).length).toBeGreaterThan(1)

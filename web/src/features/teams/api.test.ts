@@ -74,9 +74,9 @@ describe('équipes globales', () => {
 
   it('PATCH envoie les champs, chaînes vides comprises (effacement)', async () => {
     const fetchMock = mockFetch(jsonResponse(200, TEAM_MINE))
-    await updateTeam(TEAM_MINE.id, { tag: '', picture_url: '' })
+    await updateTeam(TEAM_MINE.id, { tag: '' })
     expect(fetchMock.mock.calls[0][1].method).toBe('PATCH')
-    expect(body(fetchMock.mock.calls[0])).toEqual({ tag: '', picture_url: '' })
+    expect(body(fetchMock.mock.calls[0])).toEqual({ tag: '' })
   })
 
   it('DELETE attend 204', async () => {

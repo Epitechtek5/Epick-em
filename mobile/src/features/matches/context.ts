@@ -13,10 +13,11 @@ import { cachedMatchDetail, matchApi } from './api';
 import type { PredictionParticipant } from '@/features/predictions/participant';
 import type { User } from '@/features/auth/types';
 import type { Stat } from '@/features/stats/types';
-import { useLiveUpdates } from '@/features/predictions/live';
+import {
+  useTournamentLive,
+  useResultAnnouncement,
+} from '@/features/tournaments/live';
 import type { Match, MatchStatus } from './types';
-
-const matchEvents = ['tournament.updated', 'tournament.deleted'];
 
 export function matchError(error: unknown) {
   if (!(error instanceof ApiError)) return 'errors.network';
@@ -178,15 +179,16 @@ export function useMatchContext(
   group_id?: string,
   status?: MatchStatus,
   scope?: { tournamentId: string; stepId: string },
-  mode?: 'detail',
+  mode?: 'detail' | 'list',
 ) {
   const route = useLocalSearchParams<{
     tournamentId: string;
     stepId: string;
     matchId?: string;
+    selectedMatchId?: string;
   }>();
   const { tournamentId, stepId } = scope ?? route;
-  const matchId = scope ? undefined : route.matchId;
+  const matchId = scope || mode === 'list' ? undefined : route.matchId;
   const load = useCallback(
     async (token: string) => {
       const competition = await loadCompetition(
@@ -247,14 +249,35 @@ export function useMatchContext(
     return { ...summary, statDefinitions, playerNames };
   }
   const resource = useGameResource(load, matchError, undefined, readFresh);
-  const live = useLiveUpdates(
-    mode === 'detail' ? 'tournament:' + tournamentId : undefined,
-    matchEvents,
-    () => resource.reload(false, true),
-    matchId,
+  const live = useTournamentLive(mode ? tournamentId : undefined, () =>
+    resource.reload(false, true),
+  );
+  useResultAnnouncement(
+    [tournamentId, stepId, matchId, group_id, status].join(':'),
+    mode && resource.data
+      ? JSON.stringify(
+          resource.data.visible.map(({ id, status, participants }) => [
+            id,
+            status,
+            participants.map(
+              ({ participant_id, games_won, points, rank, result, stats }) => [
+                participant_id,
+                games_won,
+                'score' in stats ? stats.score : null,
+                points,
+                rank,
+                result,
+              ],
+            ),
+          ]),
+        )
+      : undefined,
   );
   return {
     ...resource,
+    ...(route.selectedMatchId && !scope
+      ? { selectedMatchId: route.selectedMatchId }
+      : {}),
     ...(live ? { live: true } : {}),
     tournamentId,
     stepId,

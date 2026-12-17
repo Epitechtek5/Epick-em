@@ -1,3 +1,4 @@
+import { getGroup } from '@/features/spectators/api'
 import { getTeam, getTournamentTeam } from '@/features/teams/api'
 import { uuid } from '@/features/teams/validation'
 import { getTournament } from '@/features/tournaments/api'
@@ -84,18 +85,20 @@ export async function acceptInvitationLink(token: string) {
 
 // Page de la ressource visée par une invitation.
 export function invitationResourcePath(type: InvitationType, resourceId: string): string {
-  const collection = type === 'team' ? 'teams' : type === 'tournament_team' ? 'tournament-teams' : 'tournaments'
+  const collection =
+    type === 'team' ? 'teams' : type === 'tournament_team' ? 'tournament-teams' : type === 'group' ? 'groups' : 'tournaments'
   return `/${collection}/${resourceId}`
 }
 
-// Nom de la ressource ; null si elle n'existe plus ou n'est pas visible par le compte.
+// Nom de la ressource ; null si elle n'existe plus ou n'est pas visible par le compte (un groupe
+// privé n'est lisible que par ses membres : avant d'accepter, son nom reste inconnu).
 export async function invitationResourceName(
   type: InvitationType,
   resourceId: string,
   signal?: AbortSignal,
 ): Promise<string | null> {
   const load =
-    type === 'team' ? getTeam : type === 'tournament_team' ? getTournamentTeam : getTournament
+    type === 'team' ? getTeam : type === 'tournament_team' ? getTournamentTeam : type === 'group' ? getGroup : getTournament
   return load(resourceId, signal).then(
     (resource) => resource.name,
     () => null,

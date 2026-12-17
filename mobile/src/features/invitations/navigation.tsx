@@ -90,6 +90,11 @@ function returnTarget(path: string) {
   return invitationTarget(path) ?? competitionTarget(path);
 }
 export function resourceTarget(type: InvitationType, id: string): Href {
+  if (type === 'group')
+    return {
+      pathname: '/(authenticated)/leaderboard',
+      params: { scope: 'group', groupId: id },
+    };
   if (type === 'team')
     return { pathname: '/(authenticated)/teams/[id]', params: { id } };
   if (type === 'tournament_team')

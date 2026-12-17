@@ -29,7 +29,7 @@ export function Forbidden() {
 
 // Garde d'interface pour les écrans d'administration. Elle n'est qu'un confort :
 // le serveur reste l'autorité (403 si le rôle n'est pas admin).
-export function AdminRoute() {
-  const { isAdmin } = useAuth()
-  return isAdmin ? <Outlet /> : <Forbidden />
+export function AdminRoute({ allowUser = false }: { allowUser?: boolean }) {
+  const { isAdmin, role } = useAuth()
+  return isAdmin || (allowUser && role === 'user') ? <Outlet /> : <Forbidden />
 }

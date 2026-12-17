@@ -30,6 +30,7 @@ import { MatchResultsForm } from '@/components/matches/MatchResultsForm'
 import { MatchSeriesSection } from '@/components/matches/MatchSeriesSection'
 import { StatsCell } from '@/components/matches/StatsCell'
 import { MatchPredictionPanel } from '@/components/predictions/MatchPredictionPanel'
+import { FriendPicks } from '@/components/spectators/FriendPicks'
 import { StepStatusBadge } from '@/components/steps/StepBadges'
 import { Avatar, FactTile, PageHero, SectionCard } from '@/components/tournaments/ui'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -349,6 +350,7 @@ export default function MatchDetailsPage() {
                 matchType={step.match_type}
                 nameOf={(id) => identity(id).name}
               />
+              <FriendPicks tournamentId={tournamentId} subject={{ kind: 'match', id: match.id, nameOf: (id) => identity(id).name }} />
             </SectionCard>
 
             {next || loserNext || feeding.length > 0 ? (

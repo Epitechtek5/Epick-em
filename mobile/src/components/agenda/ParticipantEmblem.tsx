@@ -1,3 +1,4 @@
+import { usePicture } from '@/components/pictures/Picture';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { HugeiconsIcon } from '@hugeicons/react-native';
@@ -37,18 +38,33 @@ function remoteImage(uri?: string | null) {
 }
 
 type ParticipantIdentity = Pick<AgendaParticipant, 'participant_id' | 'name'> &
-  Partial<Pick<AgendaParticipant, 'team_id' | 'image_url'>>;
+  Partial<Pick<AgendaParticipant, 'team_id' | 'image_url'>> & {
+    user_id?: string | null;
+  };
 
 export function ParticipantEmblem({
   participant,
+  fallbackKey,
   size = 'compact',
 }: {
   participant: ParticipantIdentity;
+  fallbackKey?: string;
   size?: 'compact' | 'choice' | 'hero';
 }) {
   const [failedUri, setFailedUri] = useState<string>();
-  const emblem = emblemFor(participant.team_id ?? participant.participant_id);
-  const uri = remoteImage(participant.image_url);
+  const emblem = emblemFor(
+    fallbackKey ?? participant.team_id ?? participant.participant_id,
+  );
+  const source =
+    participant.image_url !== undefined
+      ? participant.image_url
+      : participant.user_id
+        ? '/pictures/users/' + participant.user_id
+        : participant.team_id
+          ? '/pictures/tournament-teams/' + participant.team_id
+          : undefined;
+  const image = usePicture(source);
+  const uri = source?.startsWith('/pictures/') ? image : remoteImage(image);
   const hero = size === 'hero';
   return (
     <View

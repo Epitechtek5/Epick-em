@@ -1,3 +1,5 @@
+import { StartGGCover } from '@/components/tournaments/StartGGCover'
+import { usePicture } from '@/features/pictures'
 import {
   ArrowLeft01Icon,
   Calendar03Icon,
@@ -13,6 +15,7 @@ import {
   Link01Icon,
   RefreshIcon,
   Task01Icon,
+  Tv01Icon,
   UserGroupIcon,
   UserIcon,
 } from '@hugeicons/core-free-icons'
@@ -102,6 +105,7 @@ export default function TournamentDetailsPage() {
     (signal) => (tournament ? getGame(tournament.game_id, signal) : Promise.resolve(null)),
     [tournament?.game_id],
   )
+  const gameImage = usePicture(tournament?.picture_url ?? (gameState.state.status === 'success' ? gameState.state.data?.images[0] : undefined))
   const teamsState = useAsyncResource(
     (signal) => (tournament ? listAllTournamentTeams(tournament.id, signal) : Promise.resolve([])),
     [tournament?.id],
@@ -153,7 +157,6 @@ export default function TournamentDetailsPage() {
         ? t('teams.unknownGame')
         : '…'
 
-  const gameImage = gameState.state.status === 'success' ? gameState.state.data?.images[0] : undefined
   const notSet = <span className="font-normal text-muted-foreground">{t('tournaments.notSet')}</span>
   const teamFormat = tournament ? teamFormatMessage(tournament.team_min_starters, tournament.team_max_starters) : null
   // Page publique : tournoi ouvert à tous et lancé (le serveur répond 404 sinon).
@@ -163,7 +166,7 @@ export default function TournamentDetailsPage() {
     <div className="grid w-full max-w-6xl gap-8 self-start">
       <div>{back}</div>
 
-      {notice ? <StateMessage kind="success">{t(notice.key, notice.params)}</StateMessage> : null}
+      {notice ? <StateMessage kind={notice.key === 'pictures.partial' ? 'error' : 'success'}>{t(notice.key, notice.params)}</StateMessage> : null}
 
       {state.status === 'loading' ? (
         <StateMessage kind="loading">{t('tournaments.loadingDetails')}</StateMessage>
@@ -190,7 +193,9 @@ export default function TournamentDetailsPage() {
           <TournamentPredictionNav tournamentId={tournament.id} />
           <article aria-labelledby="tournament-title" className="grid gap-5">
             <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-violet-700 via-violet-800 to-fuchsia-800 text-white shadow-lg">
-              {gameImage ? (
+              {source?.provider_name.toLowerCase() === 'start.gg' && !tournament.picture_url ? (
+                <div className="absolute inset-0 -z-10 bg-rose-800"><StartGGCover /></div>
+              ) : gameImage ? (
                 <img
                   src={gameImage}
                   alt=""
@@ -202,6 +207,7 @@ export default function TournamentDetailsPage() {
               <div className="grid gap-4 p-6 pt-16 sm:p-8 sm:pt-28">
                 <div className="flex flex-wrap items-center gap-2">
                   <TournamentStatusBadge status={tournament.status} className="shadow-sm" />
+                  {tournament.picture_url && gameImage ? <img src={gameImage} alt="" className="size-20 rounded-xl object-cover" /> : null}
                   {source ? (
                     <SourceBadge name={source.provider_name} className="shadow-sm" />
                   ) : (
@@ -339,6 +345,10 @@ export default function TournamentDetailsPage() {
                 <Icon icon={RefreshIcon} />
                 {t('tournaments.refreshTournament')}
               </Button>
+              <Link to={`/live?tournament=${tournament.id}`} className={buttonVariants({ variant: 'outline' })}>
+                <Icon icon={Tv01Icon} />
+                {t('liveDashboard.open')}
+              </Link>
               {publicPage ? (
                 <Link to={`/public/tournaments/${tournament.id}`} className={buttonVariants({ variant: 'outline' })}>
                   <Icon icon={Globe02Icon} />

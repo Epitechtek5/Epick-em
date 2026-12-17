@@ -1,3 +1,4 @@
+import { listPictures, savePicture } from '@/features/pictures/api';
 import { PreferencesProvider } from '../src/features/preferences/provider';
 import {
   render,
@@ -14,6 +15,11 @@ import UserDetailsScreen from '../src/screens/users/UserDetailsScreen';
 import { useAuth } from '../src/features/auth/session';
 import * as accounts from '../src/features/users/api';
 import { router } from 'expo-router';
+jest.mock('@/features/pictures/api', () => ({
+  ...jest.requireActual('@/features/pictures/api'),
+  listPictures: jest.fn(),
+  savePicture: jest.fn(),
+}));
 
 // React Native's default refresh mock drops props, including its refresh callback.
 jest.mock(
@@ -109,11 +115,10 @@ it('normalizes and updates only the current account recovery email', async () =>
   });
   expect(accounts.updateUser).not.toHaveBeenCalled();
 });
-it('sets and removes the current account profile picture URL', async () => {
-  jest.mocked(accounts.updateMe).mockResolvedValue({
-    ...user,
-    picture_url: 'https://cdn.example.com/alice.png',
-  });
+it('saves a profile preset outside the account PATCH', async () => {
+  jest
+    .mocked(listPictures)
+    .mockResolvedValue([{ id: '1', data_url: 'data:image/png;base64,test' }]);
   await render(
     <PreferencesProvider>
       <ProfileScreen />
@@ -121,16 +126,20 @@ it('sets and removes the current account profile picture URL', async () => {
   );
   await screen.findByText('Account');
   await fireEvent.press(screen.getByLabelText('Edit account'));
-  await fireEvent.changeText(
-    screen.getByLabelText('Profile picture URL'),
-    ' https://cdn.example.com/alice.png ',
-  );
+  await fireEvent.press(screen.getByLabelText('Gallery'));
+  await fireEvent.press(await screen.findByLabelText('Preset 1'));
   await fireEvent.press(screen.getByLabelText('Save changes'));
-  expect(accounts.updateMe).toHaveBeenCalledWith('test-token', {
-    picture_url: 'https://cdn.example.com/alice.png',
+  expect(savePicture).toHaveBeenCalledWith(auth.token, 'users', user.id, {
+    preset: '1',
+    data_url: 'data:image/png;base64,test',
+  });
+  expect(accounts.updateMe).not.toHaveBeenCalled();
+  expect(auth.updateCurrentUser).toHaveBeenCalledWith({
+    ...user,
+    picture_url: '/pictures/users/' + user.id,
   });
 });
-it('removes an existing profile picture with an empty value', async () => {
+it('removes an existing profile picture with Delete', async () => {
   jest.mocked(useAuth).mockReturnValue({
     ...auth,
     user: { ...user, picture_url: 'https://cdn.example.com/alice.png' },
@@ -143,11 +152,10 @@ it('removes an existing profile picture with an empty value', async () => {
   );
   await screen.findByText('Account');
   await fireEvent.press(screen.getByLabelText('Edit account'));
-  await fireEvent.changeText(screen.getByLabelText('Profile picture URL'), '');
+  await fireEvent.press(screen.getByLabelText('Remove picture'));
   await fireEvent.press(screen.getByLabelText('Save changes'));
-  expect(accounts.updateMe).toHaveBeenCalledWith('test-token', {
-    picture_url: '',
-  });
+  expect(savePicture).toHaveBeenCalledWith(auth.token, 'users', user.id, null);
+  expect(accounts.updateMe).not.toHaveBeenCalled();
 });
 it('clears the revoked local session after changing the current password', async () => {
   jest.mocked(accounts.updateMe).mockResolvedValue(user);
@@ -446,4 +454,34 @@ it('reloads retained user rows when a refresh fails', async () => {
   expect(
     await screen.findByLabelText('View profile for renamed'),
   ).toBeOnTheScreen();
+});
+
+it('allows an administrator to remove an avatar and retry after a rejected request', async () => {
+  const admin = {
+    ...user,
+    role: 'admin' as const,
+    picture_url: 'https://example.test/legacy.png',
+  };
+  jest.mocked(useAuth).mockReturnValue({ ...auth, user: admin });
+  jest.mocked(accounts.getUser).mockResolvedValue(admin);
+  jest
+    .mocked(savePicture)
+    .mockRejectedValueOnce(new Error('invalid'))
+    .mockResolvedValueOnce(undefined);
+  await render(<AdminUserScreen />);
+  await fireEvent.press(await screen.findByLabelText('Remove picture'));
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(await screen.findByText(/Image not saved/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Save changes'));
+  expect(savePicture).toHaveBeenLastCalledWith(
+    auth.token,
+    'users',
+    user.id,
+    null,
+  );
+  expect(auth.updateCurrentUser).toHaveBeenCalledWith({
+    ...admin,
+    picture_url: null,
+  });
+  expect(accounts.updateUser).not.toHaveBeenCalled();
 });

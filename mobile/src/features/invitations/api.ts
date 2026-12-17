@@ -2,11 +2,13 @@ import { authenticatedRequest, ApiError } from '@/lib/api';
 import { accountId, authenticatedHeaders, getUser } from '@/features/users/api';
 import { getTeam, getTournamentTeam } from '@/features/teams/api';
 import { getTournament } from '@/features/tournaments/api';
+import { spectatorsApi } from '@/features/spectators/api';
 
 export const invitationTypes = [
   'team',
   'tournament_team',
   'tournament',
+  'group',
 ] as const;
 export const invitationStatuses = [
   'pending',
@@ -135,15 +137,21 @@ export async function invitationResource(
   type: InvitationType,
   id: string,
 ) {
+  if (type === 'group') return spectatorsApi(token).group(id);
   if (type === 'team') return getTeam(token, id);
   if (type === 'tournament_team') return getTournamentTeam(token, id);
   return getTournament(token, id);
 }
 export async function invitationNames(token: string, invitation: Invitation) {
   const [resource, inviter, recipient] = await Promise.all([
-    invitationResource(token, invitation.type, invitation.resource_id).catch(
-      () => null,
-    ),
+    // A targeted invitation does not grant access to a private group.
+    invitation.type === 'group' && invitation.status !== 'accepted'
+      ? null
+      : invitationResource(
+          token,
+          invitation.type,
+          invitation.resource_id,
+        ).catch(() => null),
     getUser(token, invitation.inviter_id).catch(() => null),
     invitation.recipient_id
       ? getUser(token, invitation.recipient_id).catch(() => null)

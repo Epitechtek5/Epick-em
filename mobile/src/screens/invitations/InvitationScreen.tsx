@@ -3,6 +3,9 @@ import { Alert, ScrollView, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ArrowLeft01Icon from '@hugeicons/core-free-icons/ArrowLeft01Icon';
+import UserAdd01Icon from '@hugeicons/core-free-icons/UserAdd01Icon';
+import { ArenaBackground } from '@/components/agenda/HomeMatchHero';
+import { ParticipantEmblem } from '@/components/agenda/ParticipantEmblem';
 import { Icon } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -28,6 +31,13 @@ import {
 } from '@/features/invitations/navigation';
 import { useTranslation } from '@/i18n';
 import { useInvitationActivity } from '@/features/invitations/activity';
+
+const openResourceLabels = {
+  team: 'invitations.openTeam',
+  tournament_team: 'invitations.openTeam',
+  tournament: 'invitations.openTournament',
+  group: 'invitations.openGroup',
+} as const;
 
 export default function InvitationScreen() {
   const { id, token: secret } = useLocalSearchParams<{
@@ -174,7 +184,12 @@ function Details({ id, secret }: { id?: string; secret?: string }) {
       void activity.refresh();
       clear();
       if (action === 'accept') {
-        setAccepted(resourceTarget(result.type, result.resource_id));
+        const target = resourceTarget(result.type, result.resource_id);
+        setAccepted(target);
+        if (result.type === 'group') {
+          router.replace(target);
+          return;
+        }
         setMessage(
           result.type === 'tournament'
             ? 'invitations.acceptedTournament'
@@ -219,6 +234,54 @@ function Details({ id, secret }: { id?: string; secret?: string }) {
         onRetry={() => void state.reload()}
       />
     );
+  if (preview.type === 'group' && pending && (secret || recipient)) {
+    const name = preview.resource_name ?? t('invitations.types.group');
+    return (
+      <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4">
+        <View className="items-center gap-2.5 overflow-hidden rounded-2xl px-3 py-6">
+          <ArenaBackground />
+          <ParticipantEmblem
+            participant={{
+              participant_id: invitation?.resource_id ?? name,
+              name,
+            }}
+            size="hero"
+          />
+          <Text
+            accessibilityRole="header"
+            className="text-center text-2xl font-bold text-white"
+          >
+            {name}
+          </Text>
+          {preview.inviter_username ? (
+            <Text className="text-center text-sm text-violet-100">
+              {t('invitations.from', { name: preview.inviter_username })}
+            </Text>
+          ) : null}
+        </View>
+        {error ? <FormMessage>{t(error)}</FormMessage> : null}
+        <Button
+          className="rounded-xl"
+          disabled={busy}
+          onPress={() => void perform('accept')}
+        >
+          <Icon icon={UserAdd01Icon} tone="primary-foreground" />
+          <Text>{t(busy ? 'common.loading' : 'invitations.joinGroup')}</Text>
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onPress={() =>
+            router.canGoBack()
+              ? router.back()
+              : router.replace('/(authenticated)/(tabs)/invitations')
+          }
+        >
+          <Text className="text-primary">{t('invitations.later')}</Text>
+        </Button>
+      </ScrollView>
+    );
+  }
   return (
     <ScrollView className="flex-1" contentContainerClassName="gap-5 px-5 py-5">
       <Card className="gap-4 p-5">
@@ -263,13 +326,7 @@ function Details({ id, secret }: { id?: string; secret?: string }) {
       ) : null}
       {destination ? (
         <Button onPress={() => router.replace(destination)}>
-          <Text>
-            {t(
-              preview.type === 'tournament'
-                ? 'invitations.openTournament'
-                : 'invitations.openTeam',
-            )}
-          </Text>
+          <Text>{t(openResourceLabels[preview.type])}</Text>
         </Button>
       ) : null}
       {pending && (secret || recipient) ? (

@@ -1,9 +1,10 @@
 import { useTournamentSource } from '@/features/tournaments/source-context';
 import HelpCircleIcon from '@hugeicons/core-free-icons/HelpCircleIcon';
-import HierarchySquare01Icon from '@hugeicons/core-free-icons/HierarchySquare01Icon';
+import { SpectatorLinks } from '@/components/matches/SpectatorLinks';
 import { Icon } from '@/components/ui/icon';
-import { MenuRow, SegmentBar } from '@/components/ui/navigation';
+import { SegmentBar } from '@/components/ui/navigation';
 import { TourAnchor } from '@/features/guide/Tour';
+import { MatchFollowButton } from '@/components/matches/MatchFollowButton';
 import { MatchActivityPanel } from '@/components/matches/MatchActivityPanel';
 import { MatchGames } from '@/components/matches/MatchGames';
 import { MatchPredictionPanel } from '@/components/matches/MatchPredictionPanel';
@@ -121,6 +122,21 @@ export default function MatchDetailsScreen() {
     ]);
   }
 
+  const links = (
+    <SpectatorLinks
+      tournamentId={tournamentId}
+      openTree={
+        elimination(data.step) && data.step.match_type === 'duel'
+          ? () =>
+              router.push({
+                pathname:
+                  '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches',
+                params: { tournamentId, stepId, selectedMatchId: id },
+              })
+          : undefined
+      }
+    />
+  );
   const navigation = (
     <View className="flex-row items-center gap-2">
       <View className="flex-1">
@@ -175,23 +191,20 @@ export default function MatchDetailsScreen() {
 
       {!showPredictionHero ? navigation : null}
       {!showPredictionHero ? (
-        <MatchScoreboard match={match} data={data} />
+        <MatchScoreboard
+          match={match}
+          data={data}
+          live={!!state.live}
+          follow={
+            <MatchFollowButton
+              key={id}
+              tournamentId={tournamentId}
+              matchId={id}
+            />
+          }
+        />
       ) : null}
-      {match.status === 'ongoing' &&
-        !readOnly &&
-        (state.live ? (
-          <Text className="font-semibold text-primary">
-            {t('predictions.live')}
-          </Text>
-        ) : (
-          Number.isFinite(Date.parse(match.updated_at)) && (
-            <Text variant="muted">
-              {t('navigation.updated', {
-                date: new Date(match.updated_at).toLocaleString(i18n.language),
-              })}
-            </Text>
-          )
-        ))}
+      {section === 'score' && !showPredictionHero && links}
       {section === 'games' && !source && (
         <MatchGames
           match={match}
@@ -219,20 +232,8 @@ export default function MatchDetailsScreen() {
             heroStep={showPredictionHero ? data.step : undefined}
             readOnly={readOnly}
           />
+          {showPredictionHero && links}
           {showPredictionHero ? navigation : null}
-          {elimination(data.step) && data.step.match_type === 'duel' && (
-            <MenuRow
-              icon={HierarchySquare01Icon}
-              label={t('navigation.openTree')}
-              onPress={() =>
-                router.push({
-                  pathname:
-                    '/(authenticated)/tournaments/[tournamentId]/steps/[stepId]/matches',
-                  params: { tournamentId, stepId },
-                })
-              }
-            />
-          )}
 
           {match.next_match_id ? (
             <Button

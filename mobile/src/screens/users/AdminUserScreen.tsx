@@ -1,3 +1,8 @@
+import {
+  savePicture,
+  picturePath,
+  type PictureChoice,
+} from '@/features/pictures/api';
 import { AccountSummary } from '@/components/account-summary';
 import { ScreenState, FormMessage } from '@/components/ui/feedback';
 import { Card, CardContent } from '@/components/ui/card';
@@ -75,11 +80,25 @@ export default function AdminUserScreen() {
 
   if (!isAdmin) return <Redirect href="/(authenticated)/(tabs)/games" />;
 
-  async function saveUser(changes: UpdateUserRequest) {
+  async function saveUser(changes: UpdateUserRequest, picture?: PictureChoice) {
     if (!token || currentUser?.role !== 'admin') {
       throw new Error('errors.unauthorized');
     }
 
+    if (picture !== undefined && user) {
+      try {
+        await savePicture(token, 'users', userId, picture);
+      } catch {
+        throw new Error('pictures.error');
+      }
+      const next = {
+        ...user,
+        picture_url: picture ? picturePath('users', userId) : null,
+      };
+      setUser(next);
+      if (userId === currentUser.id) updateCurrentUser(next);
+      if (!Object.keys(changes).length) return;
+    }
     try {
       const updated = await updateUser(token, userId, changes);
       setUser(updated);

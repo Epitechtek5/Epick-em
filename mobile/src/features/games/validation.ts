@@ -19,16 +19,7 @@ export function validateGame(values: GameValues): GameFieldErrors {
   if (Array.from(values.description).length > 2000) {
     errors.description = 'games.validation.description';
   }
-  // Rust validates URL byte length, while names/descriptions count Unicode scalars.
-  if (
-    values.images.length > 10 ||
-    values.images.some(
-      (url) =>
-        !/^https?:\/\/.+/i.test(url) ||
-        /\s/u.test(url) ||
-        new TextEncoder().encode(url).length > 2048,
-    )
-  ) {
+  if (values.images.length > 10 || values.images.some((image) => !image)) {
     errors.images = 'games.validation.images';
   }
   return errors;
@@ -42,7 +33,5 @@ export function changedGameFields(
   if (original.name !== next.name.trim()) changes.name = next.name.trim();
   if (original.description !== next.description)
     changes.description = next.description;
-  if (JSON.stringify(original.images) !== JSON.stringify(next.images))
-    changes.images = next.images;
   return changes;
 }

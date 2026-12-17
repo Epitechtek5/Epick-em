@@ -99,9 +99,7 @@
     "identifier": "UUID de cuenta",
     "recoveryEmail": "Correo electrónico de recuperación",
     "recoveryEmailMissing": "No hay ningún correo electrónico de recuperación configurado",
-    "recoveryEmailHint": "Utilice esta dirección para iniciar sesión y recuperar su cuenta.",
-    "pictureUrl": "URL de la imagen de perfil",
-    "pictureUrlHint": "Ingrese una URL de imagen HTTP(S) o déjela vacía para eliminar la imagen."
+    "recoveryEmailHint": "Utilice esta dirección para iniciar sesión y recuperar su cuenta."
   },
   "users": {
     "title": "Usuarios",
@@ -140,8 +138,7 @@
     "passwordSpecial": "La contraseña debe contener al menos un carácter especial.",
     "match": "Las contraseñas no coinciden.",
     "email": "Ingrese una dirección de correo electrónico válida.",
-    "emailRemovalUnsupported": "Actualmente no se puede eliminar un correo electrónico de recuperación.",
-    "pictureUrl": "Introduzca una URL HTTP(S) de 2048 bytes como máximo."
+    "emailRemovalUnsupported": "Actualmente no se puede eliminar un correo electrónico de recuperación."
   },
   "form": {
     "noChanges": "No hay cambios para guardar.",
@@ -208,8 +205,8 @@
     "formHint": "Se requiere un nombre. La descripción y las imágenes son opcionales.",
     "name": "Nombre",
     "descriptionField": "Descripción",
-    "images": "URL de imágenes",
-    "imagesHint": "Hasta 10 URL HTTP(S). La primera imagen es la imagen principal.",
+    "images": "Imágenes",
+    "imagesHint": "Hasta 10 imágenes. La primera es la portada.",
     "imageNumber": "Imagen {{number}}",
     "moveUp": "Mover imagen {{number}} hacia arriba",
     "moveDown": "Mover imagen {{number}} hacia abajo",
@@ -233,7 +230,7 @@
     "validation": {
       "name": "Introduzca un nombre de 1 a 64 caracteres después del recorte.",
       "description": "La descripción debe contener como máximo 2000 caracteres.",
-      "images": "Utilice hasta 10 URL HTTP(S), sin espacios en blanco, con un máximo de 2048 bytes UTF-8 cada una.",
+      "images": "Elige una imagen para cada espacio o elimina los espacios vacíos.",
       "fileSize": "Seleccione un archivo que no esté vacío y no supere los 256 KiB.",
       "fileFormat": "Seleccione un archivo .json o .csv.",
       "fileContent": "El archivo debe contener texto UTF-8 válido y JSON válido cuando se utiliza .json."
@@ -370,6 +367,27 @@
     "withdraw": "Retirar",
     "removeParticipant": "Retirar",
     "confirmSelfWithdrawal": "¿Retirarte de este torneo?",
+    "roster": {
+      "players": "{{count}} / {{capacity}} jugadores",
+      "teams": "{{count}} / {{capacity}} equipos",
+      "full": "Completo",
+      "searchTeam": "Buscar un equipo",
+      "searchPlayer": "Buscar un jugador",
+      "all": "Todos",
+      "registered": "Inscritos",
+      "pending": "Pendiente",
+      "waitlisted": "Lista de espera",
+      "registeredTeam": "Inscrito",
+      "checkedIn": "Presente",
+      "empty": "No se encontraron participantes.",
+      "join": "Inscribir mi equipo",
+      "leave": "Retirar mi equipo",
+      "starters_one": "{{count}} titular",
+      "starters_other": "{{count}} titulares",
+      "substitutes_one": "{{count}} suplente",
+      "substitutes_other": "{{count}} suplentes",
+      "registeredAt": "Inscripción · {{date}}"
+    },
     "emptyParticipants": "Aún no hay participantes.",
     "emptyRanking": "Las clasificaciones aún no están disponibles.",
     "emptyRules": "No hay reglas de puntuación configuradas.",
@@ -383,6 +401,10 @@
     "coefficient": "coeficiente",
     "pointsTable": "Tabla de valor por puntos (JSON)",
     "pointsTableHint": "Ejemplo: {\"1\": 8, \"2\": 7}",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "timeLabel": "Hora (HH:MM)",
+    "invalidTime": "La fecha o la hora local no es válida.",
     "chooseDate": "Elige fecha y hora",
     "clearDate": "Borrar fecha",
     "transition": "Mover a {{status}}",
@@ -439,6 +461,20 @@
       "required": "Obligatorio"
     },
     "editor": {
+      "untitled": "Nombre del torneo",
+      "optional": "Opcional",
+      "choose": "Elegir",
+      "tournament": "Torneo",
+      "schedule": "Fechas",
+      "settings": "Modalidad y visibilidad",
+      "info": "Descripción y reglas",
+      "eventDates": "Fechas del torneo",
+      "advanced": "Horarios avanzados",
+      "capacity": "Capacidad",
+      "custom": "Formulario personalizado",
+      "modify": "Editar",
+      "submit": "Crear torneo",
+      "next": "Continuar",
       "general": "Información general",
       "generalHelp": "Nombra el torneo y elige su juego.",
       "dates": "Fechas e inscripción",
@@ -670,7 +706,6 @@
     "fields": {
       "name": "Nombre del equipo",
       "tag": "Etiqueta",
-      "picture_url": "URL de la imagen de perfil",
       "game_id": "juego"
     },
     "roles": {
@@ -681,7 +716,6 @@
     "validation": {
       "name": "Introduzca un nombre de 1 a 64 caracteres.",
       "tag": "La etiqueta debe contener como máximo 8 caracteres.",
-      "picture": "Introduzca una URL HTTP(S) de 2048 bytes como máximo.",
       "game": "Selecciona un juego.",
       "fileFormat": "Elija un archivo JSON o CSV.",
       "fileSize": "El archivo debe tener entre 1 byte y 256 KiB.",
@@ -708,6 +742,7 @@
     "noGames": "No hay juegos disponibles."
   },
   "matches": {
+    "liveUpdated": "Resultados del torneo actualizados.",
     "title": "Ver partidos",
     "detail": "Detalles del partido",
     "create": "Programar un partido",
@@ -981,6 +1016,32 @@
     "verified": "Correo electrónico verificado",
     "unverified": "Correo electrónico no verificado"
   },
+  "activity": {
+    "title": "Actividad",
+    "badge_one": "Actividad, 1 sin leer",
+    "badge": "Actividad, {{count}} sin leer",
+    "unread": "{{count}} sin leer",
+    "unread_one": "1 sin leer",
+    "read": "Todo leído",
+    "all": "Marcar como leídas",
+    "denied": "Solo alertas en la aplicación",
+    "prediction_reminder": "Cierre del pronóstico",
+    "pickem_reminder": "Cierre del Pick’em",
+    "match_followed_result": "Resultado del partido seguido",
+    "pickem_question_cancelled": "Pregunta cancelada",
+    "prediction_points": "Pronóstico",
+    "pickem_points": "Pick’em",
+    "award_granted": "Premio obtenido",
+    "award_revoked": "Premio retirado",
+    "predict": "Pronosticar",
+    "lock": "Cierra en {{minutes}} min",
+    "more": "Ver más",
+    "error": "No se pudieron sincronizar las alertas.",
+    "new": "Sin leer",
+    "seen": "Leído",
+    "invitation": "Invitación",
+    "empty": "Sin actividad por ahora"
+  },
   "invitations": {
     "to": "Para {{name}}",
     "title": "Invitaciones",
@@ -1028,15 +1089,16 @@
       "link": "Compartir un enlace"
     },
     "ttl": {
-      "default": "Duración predeterminada del servidor",
       "24": "24 horas",
-      "168": "7 días"
+      "168": "7 días",
+      "default": "Duración predeterminada del servidor"
     },
     "types": {
       "all": "Todos los tipos",
       "team": "Equipo",
       "tournament_team": "Equipo de torneo",
-      "tournament": "Torneo"
+      "tournament": "Torneo",
+      "group": "Grupo privado"
     },
     "statuses": {
       "all": "Todos los estados",
@@ -1076,7 +1138,10 @@
     "dismiss": "Cerrar notificación",
     "badgeLabel": "Invitaciones, {{count}} invitaciones pendientes o nuevas respuestas",
     "newResponses": "Ver nuevas respuestas ({{count}})",
-    "markRead": "Marcar respuestas como leídas"
+    "markRead": "Marcar respuestas como leídas",
+    "joinGroup": "Unirme",
+    "later": "Más tarde",
+    "openGroup": "Abrir el grupo"
   },
   "matchGames": {
     "format": "Formato del encuentro",
@@ -1509,5 +1574,80 @@
       "step_qualifiers": "¿Quién se clasificará para la siguiente fase?",
       "stepQualifiersAt": "¿Quién se clasificará en la fase {{step}}?"
     }
+  },
+  "spectators": {
+    "follow": "Seguir",
+    "following": "Siguiendo",
+    "unfollow": "Dejar de seguir este partido",
+    "missingQuestion": "Esta pregunta ya no está disponible.",
+    "missingEntry": "Este cambio de puntos ya no está disponible.",
+    "allQuestions": "Todas las preguntas",
+    "voidAnswer": "Tu respuesta ya no cuenta para la clasificación.",
+    "synced": "Al día",
+    "myRank": "Mi puesto",
+    "offline": "Sin conexión",
+    "connecting": "Conectando…",
+    "predict": "Pronosticar",
+    "title": "Clasificaciones",
+    "global": "Global",
+    "season": "Temporada",
+    "group": "Grupo",
+    "groups": "Mis grupos",
+    "members_one": "Grupo privado · {{count}} miembro",
+    "members_other": "Grupo privado · {{count}} miembros",
+    "awards": "Recompensas",
+    "points": "Mis puntos",
+    "unavailable": "Grupo no disponible",
+    "unranked": "Sin clasificar",
+    "leave": "Salir del grupo",
+    "confirm": "¿Salir del grupo?",
+    "warning": "Necesitarás otra invitación para volver.",
+    "emptySeason": "Sin temporadas",
+    "emptyTournament": "Sin torneos",
+    "badges": "Insignias de racha",
+    "streak": "Aciertos seguidos",
+    "level": "{{count}} seguidos",
+    "earned": "Conseguido",
+    "locked": "Pendiente",
+    "revoked": "Retirado",
+    "titleAward": "Título",
+    "best": "Mejor pronosticador",
+    "removed": "Título retirado tras corrección",
+    "history": "Historial",
+    "result": "Resultado",
+    "correction": "Corrección",
+    "cancelled": "Cancelado",
+    "emptyHistory": "Todavía sin puntos",
+    "match": "Partido",
+    "question": "Pick’em",
+    "noAwards": "Sin recompensas"
+  },
+  "friendPicks": {
+    "match": "Pronósticos del grupo",
+    "question": "Respuestas del grupo",
+    "afterLock": "Visible tras el cierre",
+    "empty": "Sin pronósticos",
+    "noGroups": "Sin grupos",
+    "group": "Grupo",
+    "you": "Tú"
+  },
+  "pictures": {
+    "users": "Foto de perfil",
+    "teams": "Logo del equipo",
+    "tournaments": "Imagen del torneo",
+    "games": "Imagen del juego",
+    "hint": "PNG, JPEG o WebP · 2 MB máx.",
+    "upload": "Importar",
+    "gallery": "Galería",
+    "remove": "Quitar imagen",
+    "preview": "Vista previa",
+    "preset": "Modelo {{id}}",
+    "tooLarge": "La imagen supera los 2 MB.",
+    "format": "Elige una imagen PNG, JPEG o WebP.",
+    "loadFailed": "No se pudo cargar. Inténtalo de nuevo.",
+    "error": "Imagen no guardada. Comprueba el formato y las dimensiones (4096 × 4096 máx.).",
+    "saveFailed": "Datos guardados. Inténtalo de nuevo para guardar la imagen.",
+    "tournament-teams": "Logo del equipo",
+    "replaceLegacy": "Sustituye o elimina todas las imágenes enlazadas anteriores para editar esta galería."
   }
 }

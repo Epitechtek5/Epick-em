@@ -28,7 +28,7 @@ jest.mock('@/features/agenda/live', () => ({
 const teamId = '11111111-1111-4111-8111-111111111111';
 const tournamentTeamId = '22222222-2222-4222-8222-222222222222';
 const before = 'https://logos.example.test/before.png';
-const after = 'https://logos.example.test/after.png';
+const after = 'data:image/png;base64,test';
 const routes = {
   _layout: Slot,
   '(authenticated)/(tabs)/home': HomeScreen,
@@ -110,12 +110,24 @@ it.each([
         const url = new URL(String(input));
         const method = options?.method ?? 'GET';
         calls.push(method + ' ' + url.pathname);
-        if (url.pathname === path + '/' + id) {
-          if (method === 'PATCH') {
-            const changes = JSON.parse(String(options?.body));
-            expect(changes).toEqual({ picture_url: replacement });
-            picture = changes.picture_url || null;
+        if (url.pathname === '/pictures/defaults')
+          return response([{ id: '1', data_url: after }]);
+        if (url.pathname === '/pictures' + path + '/' + id) {
+          if (method === 'PUT') {
+            expect(JSON.parse(String(options?.body))).toEqual({ preset: '1' });
+            picture = url.pathname;
+            return response(null, 204);
           }
+          if (method === 'DELETE') {
+            picture = null;
+            return response(null, 204);
+          }
+          return picture === url.pathname
+            ? response({ data_url: after })
+            : response(null, 204);
+        }
+        if (url.pathname.startsWith('/pictures/')) return response(null, 204);
+        if (url.pathname === path + '/' + id) {
           return response({
             id,
             name: 'Orbit',
@@ -153,14 +165,15 @@ it.each([
         ? '/(authenticated)/teams/[id]/edit'
         : '/(authenticated)/tournament-teams/[id]/edit';
     await act(() => router.push({ pathname: editRoute, params: { id } }));
-    const input = await screen.findByLabelText(
-      i18n.t('teams.fields.picture_url'),
-    );
-    await fireEvent.changeText(input, replacement);
+    if (replacement) {
+      await fireEvent.press(await screen.findByLabelText('Gallery'));
+      await fireEvent.press(await screen.findByLabelText('Preset 1'));
+    } else
+      await fireEvent.press(await screen.findByLabelText('Remove picture'));
     await fireEvent.press(screen.getByText('Save changes'));
     expect(await screen.findByText('Team details')).toBeOnTheScreen();
-    expect(calls.filter((call) => call.startsWith('PATCH '))).toEqual([
-      'PATCH ' + path + '/' + id,
+    expect(calls.filter((call) => !call.startsWith('GET '))).toEqual([
+      (replacement ? 'PUT ' : 'DELETE ') + '/pictures' + path + '/' + id,
     ]);
     for (const tab of [
       '/(authenticated)/(tabs)/home',

@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
+import * as live from '@/features/predictions/live';
 import { ApiError } from '@/lib/api';
 import { getGame, listGames } from '../src/features/games/api';
 import { listGameStats } from '../src/features/stats/api';
@@ -60,6 +61,17 @@ it('paginates the catalog, filters registrations, and restores the unfiltered fi
   await press('Previous');
   expect(await screen.findByText('Cup 0')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Show tournament filters'));
+  await press(i18n.t('tournaments.status.ongoing'));
+  expect(api.listTournaments).toHaveBeenLastCalledWith(
+    'token',
+    expect.objectContaining({ status: 'ongoing', offset: 0 }),
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'All' }));
+  expect(api.listTournaments).toHaveBeenLastCalledWith(
+    'token',
+    expect.objectContaining({ status: undefined, offset: 0 }),
+  );
+  await fireEvent.press(screen.getByLabelText('Advanced filters'));
   await fireEvent.press(
     screen.getByLabelText(
       i18n.t('teams.filterSelection', { game: i18n.t('teams.allGames') }),
@@ -80,20 +92,20 @@ it('paginates the catalog, filters registrations, and restores the unfiltered fi
   await press(i18n.t('common.confirm'));
   await fireEvent.press(screen.getByRole('tab', { name: 'My tournaments' }));
   await waitFor(() => expect(api.listParticipants).toHaveBeenCalled());
-  await fireEvent.press(screen.getByLabelText('Show tournament filters'));
+  await fireEvent.press(screen.getByLabelText('Advanced filters'));
   await press('Reset all filters');
   await press(i18n.t('common.confirm'));
   await enter('Search tournaments', 'Cup 20');
   expect(await screen.findByText('Cup 20')).toBeTruthy();
   expect(screen.queryByText('Cup 0')).toBeNull();
-  await fireEvent.press(screen.getByLabelText('Show tournament filters'));
+  await fireEvent.press(screen.getByLabelText('Advanced filters'));
   await press('Reset all filters');
   await press(i18n.t('common.confirm'));
   expect(await screen.findByText('Cup 0')).toBeTruthy();
   for (const [label, path] of [
     ['games.title', '(tabs)/games'],
     ['teams.title', '(tabs)/teams'],
-    ['tournaments.create', 'tournaments/create'],
+    ['navigation.catalogCreate', 'tournaments/create'],
     ['tournaments.transfer', 'tournaments/transfer'],
     ['external.import', 'tournaments/external-import'],
     ['external.imports', 'tournaments/external-imports'],
@@ -101,6 +113,23 @@ it('paginates the catalog, filters registrations, and restores the unfiltered fi
     await press(i18n.t(label));
     expect(router.push).toHaveBeenLastCalledWith('/(authenticated)/' + path);
   }
+});
+
+it('features an ongoing tournament once and keeps the remaining order and links', async () => {
+  jest.mocked(api.listTournaments).mockResolvedValue([
+    { ...tournament, id: 'old', name: 'Old Cup', status: 'finished' },
+    { ...tournament, id: 'live', name: 'Live Cup', status: 'ongoing' },
+    { ...tournament, id: 'next', name: 'Next Cup', status: 'registration' },
+  ]);
+  await render(<TournamentsScreen />);
+  expect(
+    (await screen.findAllByText(/ Cup$/)).map((item) => item.props.children),
+  ).toEqual(['Live Cup', 'Old Cup', 'Next Cup']);
+  await press('Old Cup');
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/(authenticated)/tournaments/[tournamentId]',
+    params: { tournamentId: 'old' },
+  });
 });
 
 it('creates, edits and removes a scoring rule and keeps validation failures visible', async () => {
@@ -160,6 +189,39 @@ it('creates, edits and removes a scoring rule and keeps validation failures visi
     confirm!.onPress!();
   });
   expect(api.deleteScoringRule).toHaveBeenCalledWith('token', id, 'rule');
+});
+
+it('retains standings through an outage, retries current points and clears them after a revoked permission', async () => {
+  const updates = jest.spyOn(live, 'useLiveUpdates').mockReturnValue(true);
+  const rank = {
+    rank: 1,
+    participant_id: 'p1',
+    display_name: 'Alice',
+    user_id: null,
+    tournament_team_id: null,
+    points: 10,
+  };
+  jest
+    .mocked(api.getPlayerRanking)
+    .mockResolvedValueOnce([rank])
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([{ ...rank, points: 12 }])
+    .mockRejectedValueOnce(new ApiError(403, 'forbidden'));
+  jest.mocked(api.getTeamRanking).mockResolvedValue([]);
+  await render(<TournamentRankingScreen />);
+  expect(await screen.findByText('10 points')).toBeOnTheScreen();
+  expect(updates.mock.lastCall?.[0]).toBe('tournament:' + id);
+  const update = async () =>
+    act(async () => {
+      await updates.mock.lastCall![2]();
+    });
+  await update();
+  expect(screen.getByText('10 points')).toBeOnTheScreen();
+  await press(i18n.t('common.retry'));
+  expect(await screen.findByText('12 points')).toBeOnTheScreen();
+  await update();
+  expect(screen.queryByText('12 points')).toBeNull();
+  expect(screen.getByText(i18n.t('errors.forbidden'))).toBeOnTheScreen();
 });
 
 it('keeps individual ranks when a user lookup fails and displays the aggregate team ranking', async () => {

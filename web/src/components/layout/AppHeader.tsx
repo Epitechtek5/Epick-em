@@ -7,7 +7,9 @@ import {
   Mail01Icon,
   RankingIcon,
   Target02Icon,
+  Tv01Icon,
   UserGroupIcon,
+  UserMultiple02Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { Link, NavLink } from 'react-router'
@@ -30,6 +32,8 @@ const NAV_ITEMS: Array<{ to: string; label: MessageKey; icon: IconSvgElement }> 
   { to: '/tournaments', label: 'nav.tournaments', icon: ChampionIcon },
   { to: '/predictions', label: 'nav.predictions', icon: Target02Icon },
   { to: '/leaderboard', label: 'nav.leaderboard', icon: RankingIcon },
+  { to: '/live', label: 'nav.live', icon: Tv01Icon },
+  { to: '/groups', label: 'nav.groups', icon: UserMultiple02Icon },
   { to: '/invitations', label: 'nav.invitations', icon: Mail01Icon },
 ]
 

@@ -361,35 +361,23 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
     );
 
     let scope = format!("&tournament_id={}", private.id);
-    let next_logo = "https://images.example.test/current.png";
-    for (path, picture, directory, registered) in [
-        (
-            format!("/teams/{}", global_team.id),
-            next_logo,
-            Some(next_logo),
-            Some(logo),
-        ),
-        (
-            format!("/tournament-teams/{}", team.id),
-            "",
-            Some(next_logo),
-            None,
-        ),
-        (
-            format!("/tournament-teams/{}", team.id),
-            logo,
-            Some(next_logo),
-            Some(logo),
-        ),
-        (format!("/teams/{}", global_team.id), "", None, Some(logo)),
+    let directory_path = format!("/pictures/teams/{}", global_team.id);
+    let registered_path = format!("/pictures/tournament-teams/{}", team.id);
+    let next_logo = directory_path.as_str();
+    let new_logo = registered_path.as_str();
+    for (path, upload, directory, registered) in [
+        (next_logo, true, Some(next_logo), Some(logo)),
+        (new_logo, false, Some(next_logo), None),
+        (new_logo, true, Some(next_logo), Some(new_logo)),
+        (next_logo, false, None, Some(new_logo)),
     ] {
-        let (status, body) = call(
-            &service,
-            request(TestRequest::patch(), &path, Some(&token(&member)))
-                .set_json(json!({ "picture_url": picture })),
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK, "{body}");
+        let method = if upload {
+            TestRequest::put().set_json(json!({"preset":"1"}))
+        } else {
+            TestRequest::delete()
+        };
+        let (status, body) = call(&service, request(method, path, Some(&token(&member)))).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
         for (page, expected) in [
             (get!(&member, ""), directory),
             (get!(&member, &scope), registered),
@@ -404,7 +392,7 @@ async fn contract(store: Arc<dyn AuthStore>, pool: Option<sqlx::PgPool>) {
     }
     assert!(store.delete_team(global_team.id).await.unwrap());
     for page in [get!(&member, ""), get!(&member, &scope)] {
-        assert_eq!(participant_on_page(&page, ids[0])["image_url"], logo);
+        assert_eq!(participant_on_page(&page, ids[0])["image_url"], new_logo);
         assert_eq!(participant_on_page(&page, ids[2])["image_url"], local_logo);
     }
 

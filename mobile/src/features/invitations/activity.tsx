@@ -13,6 +13,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Cancel01Icon from '@hugeicons/core-free-icons/Cancel01Icon';
+import Notification01Icon from '@hugeicons/core-free-icons/Notification01Icon';
 import Mail01Icon from '@hugeicons/core-free-icons/Mail01Icon';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -20,9 +21,22 @@ import { Icon } from '@/components/ui/icon';
 import { invalidateQueries } from '@/lib/api';
 import { useAuth } from '@/features/auth/session';
 import { useTranslation } from '@/i18n';
+import {
+  alertSnapshot,
+  readAlerts,
+  alertTarget,
+  type AlertItem,
+} from '@/features/notifications/inbox';
 import { listInvitations, type Invitation } from './api';
 
 interface Activity {
+  alerts: AlertItem[];
+  invitations: Invitation[];
+  unread: number;
+  failed: boolean;
+  loaded: boolean;
+  banner: AlertItem | null;
+  read: (item?: AlertItem) => Promise<boolean>;
   count: number;
   responses: number;
   notice: {
@@ -35,6 +49,13 @@ interface Activity {
   dismiss: () => void;
 }
 const emptyActivity: Activity = {
+  alerts: [],
+  invitations: [],
+  unread: 0,
+  failed: false,
+  loaded: false,
+  banner: null,
+  read: async () => false,
   count: 0,
   responses: 0,
   notice: null,
@@ -79,6 +100,17 @@ function AccountActivity({
 }) {
   const { token } = useAuth();
   const [count, setCount] = useState(0);
+  const [snapshot, setSnapshot] = useState<{
+    items: AlertItem[];
+    total: number;
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [banner, setBanner] = useState<AlertItem | null>(null);
+  const latestAlert = useRef<string | null>(null);
+  const revision = useRef(0);
+  const mounted = useRef(false);
+  const reading = useRef(false);
   const [responses, setResponses] = useState(0);
   const [notice, setNotice] = useState<Activity['notice']>(null);
   const readThrough = useRef(0);
@@ -91,17 +123,84 @@ function AccountActivity({
   const acknowledge = useCallback(() => {
     readThrough.current = latestStamp.current;
     setResponses(0);
+    setInvitations((items) => items.filter((i) => i.inviter_id !== accountId));
     setCount(pendingCount.current);
     setNotice(null);
     void SecureStore.setItemAsync(
       storageKey,
       String(readThrough.current),
     ).catch(() => undefined);
-  }, [storageKey]);
-  const dismiss = useCallback(() => setNotice(null), []);
+  }, [accountId, storageKey]);
+  const dismiss = useCallback(() => {
+    setNotice(null);
+    setBanner(null);
+  }, []);
+  const read = useCallback(
+    async (item?: AlertItem) => {
+      if (!token || !mounted.current || reading.current) return false;
+      if (item?.read_at) return true;
+      try {
+        reading.current = true;
+        await readAlerts(token, item?.id);
+        if (!mounted.current) return false;
+        revision.current++;
+        setBanner((current) =>
+          !item || current?.id === item.id ? null : current,
+        );
+        const now = new Date().toISOString();
+        setSnapshot(
+          (previous) =>
+            previous && {
+              total: item ? Math.max(0, previous.total - 1) : 0,
+              items: previous.items.map((row) =>
+                !row.read_at && (!item || row.id === item.id)
+                  ? { ...row, read_at: now }
+                  : row,
+              ),
+            },
+        );
+        void refresh();
+        return true;
+      } catch {
+        return false;
+      } finally {
+        reading.current = false;
+      }
+    },
+    [token, refresh],
+  );
 
   useEffect(() => {
+    mounted.current = true;
     let active = true;
+    async function syncAlerts() {
+      if (!token) return;
+      const request = ++revision.current;
+      try {
+        const next = await alertSnapshot(token);
+        if (!active || request !== revision.current) return;
+        setSnapshot(next);
+        setFailed(false);
+        const first = next.items[0];
+        if (
+          latestAlert.current !== null &&
+          first &&
+          !first.read_at &&
+          first.id !== latestAlert.current
+        ) {
+          setBanner(first);
+        } else
+          setBanner(
+            (current) =>
+              next.items.find(
+                (row) => row.id === current?.id && !row.read_at,
+              ) ?? null,
+          );
+        latestAlert.current = first?.id ?? '';
+      } catch {
+        if (active && request === revision.current) setFailed(true);
+      }
+    }
     let loading = false;
     let ready = false;
     let queued = false;
@@ -118,6 +217,7 @@ function AccountActivity({
       )
         return;
       loading = true;
+      const alertsReady = syncAlerts();
       try {
         const incoming = await listInvitations(token, {
           direction: 'incoming',
@@ -158,6 +258,7 @@ function AccountActivity({
           ...incoming.items.map((item) => Date.parse(item.updated_at)),
           ...outgoing.map((item) => Date.parse(item.updated_at)),
         );
+        setInvitations([...incoming.items, ...replies]);
         pendingCount.current = incoming.total;
         setResponses(replies.length);
         setCount(incoming.total + replies.length);
@@ -181,6 +282,7 @@ function AccountActivity({
       } catch {
         // Keep the last known count offline; retry on resume or the next interval.
       } finally {
+        await alertsReady;
         loading = false;
         if (queued && active) {
           queued = false;
@@ -200,12 +302,13 @@ function AccountActivity({
       });
     const timer = setInterval(() => void poll(), 60_000);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void poll();
+      if (state === 'active') void poll(true);
     });
     const notifications = Notifications.addNotificationReceivedListener(
       () => void poll(true),
     );
     return () => {
+      mounted.current = false;
       active = false;
       refreshRef.current = async () => {};
       clearInterval(timer);
@@ -214,36 +317,60 @@ function AccountActivity({
     };
   }, [accountId, storageKey, token]);
 
+  const unread = snapshot?.total ?? 0;
+  const combined = count + unread;
   useEffect(() => {
-    void Notifications.setBadgeCountAsync(count).catch(() => undefined);
-    return () => {
+    void Notifications.setBadgeCountAsync(combined).catch(() => undefined);
+  }, [combined]);
+  useEffect(
+    () => () => {
       void Notifications.setBadgeCountAsync(0).catch(() => undefined);
-    };
-  }, [count]);
-
+    },
+    [],
+  );
   useEffect(() => {
     onChange({
       accountId,
-      value: { count, responses, notice, refresh, acknowledge, dismiss },
+      value: {
+        count: combined,
+        responses,
+        notice,
+        refresh,
+        acknowledge,
+        dismiss,
+        read,
+        alerts: snapshot?.items ?? [],
+        invitations,
+        unread,
+        banner,
+        failed,
+        loaded: !!snapshot,
+      },
     });
   }, [
     accountId,
-    count,
+    combined,
     responses,
     notice,
     refresh,
     acknowledge,
     dismiss,
+    read,
+    snapshot,
+    invitations,
+    unread,
+    banner,
+    failed,
     onChange,
   ]);
   return null;
 }
 
 export function InvitationActivityBanner() {
-  const { notice, dismiss } = useInvitationActivity();
+  const { notice, dismiss, banner, read } = useInvitationActivity();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  if (!notice) return null;
+  if (!notice && !banner) return null;
   return (
     <View
       className="absolute right-4 left-4 flex-row items-center gap-2 rounded-xl border border-primary bg-card p-3 shadow-md"
@@ -254,6 +381,14 @@ export function InvitationActivityBanner() {
         variant="ghost"
         className="flex-1 justify-start"
         onPress={() => {
+          if (banner) {
+            const target = alertTarget(banner);
+            void read(banner).then((ok) => {
+              if (ok && target) router.push(target);
+            });
+            return;
+          }
+          if (!notice) return;
           dismiss();
           router.push({
             pathname: '/invitations/[id]',
@@ -261,8 +396,18 @@ export function InvitationActivityBanner() {
           });
         }}
       >
-        <Icon icon={Mail01Icon} tone="primary" size={20} />
-        <Text className="flex-1 text-left">{t(notice.message)}</Text>
+        <Icon
+          icon={banner ? Notification01Icon : Mail01Icon}
+          tone="primary"
+          size={20}
+        />
+        <Text className="flex-1 text-left">
+          {banner
+            ? t('activity.' + banner.kind.replace('.', '_')) +
+              ' · ' +
+              banner.payload.tournament_name
+            : notice && t(notice.message)}
+        </Text>
       </Button>
       <Button
         variant="ghost"

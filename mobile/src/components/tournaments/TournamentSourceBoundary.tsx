@@ -6,6 +6,7 @@ import {
   useLocalSearchParams,
   usePathname,
 } from 'expo-router';
+import { useLiveUpdates } from '@/features/predictions/live';
 import { useAuth } from '@/features/auth/session';
 import {
   externalApi,
@@ -20,6 +21,8 @@ import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ScreenState } from '@/components/ui/feedback';
+
+const sourceEvents = ['tournament.updated', 'tournament.deleted'];
 
 export function withTournamentSource(Screen: ComponentType, write = false) {
   return function TournamentSourceBoundary() {
@@ -47,18 +50,31 @@ export function withTournamentSource(Screen: ComponentType, write = false) {
     const source = result?.key === key ? result.source : undefined;
     const importing = Boolean(source && !source.last_success_at);
 
+    const revalidateOnFocus = useRef(Boolean(source));
+    const refreshSource = useRef<(() => void) | null>(null);
+    useLiveUpdates(
+      source && !write ? 'tournament:' + tournamentId : undefined,
+      sourceEvents,
+      () => refreshSource.current?.(),
+    );
+
     useFocusEffect(
       useCallback(() => {
         let active = true;
         let inFlight = false;
+        let queued = false;
         async function load(force = false) {
           if (
             !token ||
-            inFlight ||
+            !active ||
             AppState.currentState === 'background' ||
             AppState.currentState === 'inactive'
           )
             return;
+          if (inFlight) {
+            queued ||= force;
+            return;
+          }
           if (force)
             invalidateQueries('/tournaments/' + tournamentId + '/source');
           inFlight = true;
@@ -85,15 +101,26 @@ export function withTournamentSource(Screen: ComponentType, write = false) {
             }
           } finally {
             inFlight = false;
+            if (queued) {
+              queued = false;
+              void load(true);
+            }
           }
         }
-        void load(write);
+        refreshSource.current = () => void load(true);
+        const resume = AppState.addEventListener('change', (state) => {
+          if (state === 'active') void load(true);
+        });
+        void load(write || revalidateOnFocus.current);
+        revalidateOnFocus.current = true;
         const timer = setInterval(
           () => void load(importing),
           importing ? 5_000 : 30_000,
         );
         return () => {
           active = false;
+          refreshSource.current = null;
+          resume.remove();
           clearInterval(timer);
         };
       }, [key, token, tournamentId, retry, importing]),

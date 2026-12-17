@@ -108,6 +108,7 @@ it.each([
   ['team', '/teams/'],
   ['tournament_team', '/tournament-teams/'],
   ['tournament', '/tournaments/'],
+  ['group', '/groups/'],
 ] as const)(
   'resolves %s invitation names even when a user profile is unavailable',
   async (type, resourcePrefix) => {
@@ -116,6 +117,7 @@ it.each([
       id,
       type,
       resource_id: id,
+      status: 'accepted',
       inviter_id: sender,
       recipient_id: null,
     } as Invitation;
@@ -144,6 +146,23 @@ it.each([
     expect(fetch).toHaveBeenCalledTimes(3);
   },
 );
+
+it('does not request private group details for a pending recipient', async () => {
+  const invite = {
+    id,
+    type: 'group',
+    resource_id: id,
+    status: 'pending',
+    inviter_id: id,
+    recipient_id: '33333333-3333-4333-8333-333333333333',
+  } as Invitation;
+  expect((await invitationNames('access', invite)).resource).toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch).not.toHaveBeenCalledWith(
+    expect.stringContaining('/groups/'),
+    expect.anything(),
+  );
+});
 
 it.each([
   [401, 'errors.unauthorized'],

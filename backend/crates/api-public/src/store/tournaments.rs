@@ -320,6 +320,8 @@ text_enum! {
 /// Tournoi d'un jeu.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct Tournament {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picture_url: Option<String>,
     pub id: Uuid,
     pub game_id: Uuid,
     #[schema(example = "TFT Open")]

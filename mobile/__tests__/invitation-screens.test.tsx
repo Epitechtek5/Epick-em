@@ -116,6 +116,87 @@ it('lets the recipient accept once and open the joined team', async () => {
     params: { id },
   });
 });
+const groupInvitation: api.Invitation = {
+  ...invitation,
+  type: 'group',
+  resource_id: sender,
+  role: null,
+};
+const groupDestination = {
+  pathname: '/(authenticated)/leaderboard',
+  params: { scope: 'group', groupId: sender },
+};
+
+it('opens the group leaderboard only after accepting the targeted invite', async () => {
+  jest.mocked(api.getInvitation).mockResolvedValue(groupInvitation);
+  jest.mocked(api.invitationNames).mockResolvedValue({
+    resource: undefined,
+    inviter: 'alice',
+    recipient: 'bob',
+  });
+  jest.mocked(api.actOnInvitation).mockResolvedValue({
+    ...groupInvitation,
+    status: 'accepted',
+  });
+  await render(<InvitationScreen />);
+  await screen.findByText(i18n.t('invitations.types.group'));
+  expect(router.replace).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText(i18n.t('invitations.joinGroup')));
+  expect(api.actOnInvitation).toHaveBeenCalledWith('access', id, 'accept');
+  expect(router.replace).toHaveBeenCalledWith(groupDestination);
+});
+
+it('reopens an accepted group invitation without submitting it again', async () => {
+  jest.mocked(api.getInvitation).mockResolvedValue({
+    ...groupInvitation,
+    status: 'accepted',
+  });
+  await render(<InvitationScreen />);
+  await fireEvent.press(
+    await screen.findByText(i18n.t('invitations.openGroup')),
+  );
+  expect(router.replace).toHaveBeenCalledWith(groupDestination);
+  expect(api.actOnInvitation).not.toHaveBeenCalled();
+});
+
+it('allows deferring a group invitation without responding', async () => {
+  jest.mocked(api.getInvitation).mockResolvedValue(groupInvitation);
+  jest.mocked(router.canGoBack).mockReturnValueOnce(true);
+  await render(<InvitationScreen />);
+  await fireEvent.press(await screen.findByText(i18n.t('invitations.later')));
+  expect(router.back).toHaveBeenCalled();
+  expect(api.actOnInvitation).not.toHaveBeenCalled();
+});
+
+it('keeps a failed group link private and opens the returned group on retry', async () => {
+  const token = 'z'.repeat(64);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ token });
+  jest.mocked(api.resolveInvitationLink).mockResolvedValue({
+    type: 'group',
+    resource_name: 'Challengers',
+    inviter_username: 'Alex',
+    role: null,
+    expires_at: invitation.expires_at,
+  });
+  jest
+    .mocked(api.acceptInvitationLink)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({
+      invitation_id: id,
+      type: 'group',
+      resource_id: sender,
+      role: null,
+    });
+  await render(<InvitationScreen />);
+  await screen.findByText('Challengers');
+  await fireEvent.press(screen.getByText(i18n.t('invitations.joinGroup')));
+  await screen.findByText(i18n.t('invitations.errors.network'));
+  expect(router.replace).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText(i18n.t('invitations.joinGroup')));
+  expect(api.acceptInvitationLink).toHaveBeenCalledWith('access', token);
+  expect(router.replace).toHaveBeenCalledWith(groupDestination);
+});
+
 it('requires confirmation before declining and hides sender actions', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await render(<InvitationScreen />);
@@ -374,6 +455,36 @@ describe('invitation creation', () => {
       alert.mockRestore();
       share.mockRestore();
     }
+  });
+
+  it('creates a group invitation without a team role', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({
+      type: 'group',
+      resourceId: id,
+    });
+    jest.mocked(api.invitationResource).mockResolvedValue({
+      id,
+      name: 'Challengers',
+      owner_id: recipient,
+      members: [{ user_id: recipient, username: 'bob' }],
+    });
+    jest
+      .mocked(listUsers)
+      .mockResolvedValue([{ id: sender, username: 'Alice', role: 'user' }]);
+    jest.mocked(api.createInvitation).mockResolvedValue({
+      ...groupInvitation,
+      resource_id: id,
+      token: null,
+      link: null,
+    });
+    await render(<CreateInvitationScreen />);
+    await fireEvent.press(await screen.findByText('Alice'));
+    await fireEvent.press(screen.getByText(i18n.t('invitations.send')));
+    expect(api.createInvitation).toHaveBeenCalledWith('access', {
+      type: 'group',
+      resource_id: id,
+      recipient_id: sender,
+    });
   });
 
   it('rejects unknown invitation types before loading a resource', async () => {

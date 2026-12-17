@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/features/auth/session';
 import {
@@ -94,6 +95,80 @@ beforeEach(() => {
       json: async () => value,
     } as Response;
   });
+});
+
+it('reconciles an open bracket on results, resync and resume and only announces changed scores', async () => {
+  const socket = {
+    close: jest.fn(),
+    send: jest.fn(),
+    onmessage: undefined as ((message: { data: string }) => void) | undefined,
+  };
+  const connection = jest
+    .spyOn(globalThis, 'WebSocket')
+    .mockImplementation(() => socket as unknown as WebSocket);
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
+  const states = jest.mocked(AppState.addEventListener);
+  try {
+    const topic = 'tournament:' + tournamentId;
+    const event = async (message: object) =>
+      act(async () => {
+        socket.onmessage?.({ data: JSON.stringify(message) });
+      });
+    const { result, unmount } = await renderHook(() =>
+      useMatchContext(undefined, undefined, { tournamentId, stepId }, 'list'),
+    );
+    await waitFor(() => expect(result.current.data?.visible).toEqual([match]));
+    await event({ type: 'ready' });
+    expect(socket.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'subscribe', topic }),
+    );
+    await event({ type: 'subscribed', topic });
+    expect(result.current.live).toBe(true);
+    const changed = (points: number) => [
+      {
+        ...match,
+        participants: match.participants.map((p) => ({ ...p, points })),
+      },
+    ];
+    routes[matches] = changed(10);
+    await event({
+      type: 'event',
+      event: 'tournament.updated',
+      topic: 'tournament:another',
+    });
+    await event({ type: 'event', event: 'predictions.updated', topic });
+    expect(result.current.data?.visible).toEqual([match]);
+    await event({ type: 'event', event: 'tournament.updated', topic });
+    await waitFor(() =>
+      expect(result.current.data?.visible).toEqual(changed(10)),
+    );
+    await event({ type: 'resync' });
+    expect(announce).toHaveBeenCalledTimes(1);
+    routes[matches] = changed(3);
+    await event({ type: 'resync' });
+    await waitFor(() =>
+      expect(result.current.data?.visible).toEqual(changed(3)),
+    );
+    expect(announce).toHaveBeenCalledTimes(2);
+    const changeState = async (state: 'background' | 'active') =>
+      act(async () => {
+        for (const [type, dispatch] of states.mock.calls)
+          if (type === 'change') dispatch(state);
+      });
+    await changeState('background');
+    routes[matches] = changed(5);
+    await changeState('active');
+    await waitFor(() =>
+      expect(result.current.data?.visible).toEqual(changed(5)),
+    );
+    await unmount();
+    expect(socket.close).toHaveBeenCalledTimes(2);
+  } finally {
+    connection.mockRestore();
+    announce.mockRestore();
+  }
 });
 
 it('keeps the filtered list separate and resolves team, player and game roster identities', async () => {

@@ -1,3 +1,4 @@
+import type { PictureInput } from '@/features/pictures'
 import type { Authorization } from '@/lib/auth/google-flow'
 import type { AuthTokens } from '@/lib/auth/token-store'
 import { ApiError, httpRequest } from './http'
@@ -12,6 +13,7 @@ export interface Credentials {
 }
 
 export interface Registration {
+  picture?: PictureInput
   username: string
   email: string
   password: string

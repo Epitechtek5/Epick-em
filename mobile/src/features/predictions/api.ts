@@ -180,8 +180,9 @@ export function predictionsApi(token: string) {
       const path = tournamentId
         ? `/tournaments/${tournamentId}/leaderboard`
         : '/leaderboard';
-      return request<LeaderboardRow[]>(
+      return authenticatedRequest<LeaderboardRow[]>(
         `${path}?limit=${limit}&offset=${offset}`,
+        { headers: authenticatedHeaders(token), cache: 'no-store' },
       );
     },
   };

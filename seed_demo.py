@@ -684,6 +684,73 @@ DEMO_TOURNAMENTS = (
 )
 
 
+DEMO_SEASON = "DEMO - Saison hiver 2026"
+# Groupes privés : (nom, propriétaire, membres invités). Le compte admin de test est membre de
+# l'un et propriétaire de l'autre, pour tout voir depuis une seule session.
+DEMO_GROUPS = (
+    ("DEMO - Les potes", "alice_test", ("ADMIN", "bob_test", "charlie_test", "nina_test")),
+    ("DEMO - Bureau", "ADMIN", ("emma_test", "felix_test", "grace_test")),
+)
+
+
+def seed_spectators(api: Api, admin_name: str) -> dict[str, Any]:
+    """Season over the DEMO tournaments and private groups; safe to run again (idempotent)."""
+    admin = api.login(f"{admin_name.lower()}@example.test")
+    tournaments = [
+        t for t in api.get("/tournaments?limit=100&offset=0", admin)
+        if t["name"].startswith("DEMO - ") and t.get("status") not in ("draft", "cancelled")
+    ]
+    season = next((s for s in api.get("/seasons", admin) if s["name"] == DEMO_SEASON), None)
+    if season is None:
+        season = api.post("/seasons", {
+            "name": DEMO_SEASON, "starts_at": iso(-24 * 30), "ends_at": iso(24 * 90),
+        }, admin)
+        print(f"  season: {DEMO_SEASON}")
+    for tournament in tournaments:
+        if tournament["id"] not in season["tournament_ids"]:
+            season = api.request("PUT", f"/seasons/{season['id']}/tournaments/{tournament['id']}",
+                                 token=admin, expected=(200,))
+
+    tokens: dict[str, str] = {}
+    ids: dict[str, str] = {}
+
+    def account(name: str) -> str:
+        name = admin_name if name == "ADMIN" else name
+        if name not in tokens:
+            tokens[name] = api.login(f"{name.lower()}@example.test")
+            ids[name] = api.get("/me", tokens[name])["id"]
+        return name
+
+    groups: dict[str, str] = {}
+    for group_name, owner, members in DEMO_GROUPS:
+        owner = account(owner)
+        group = next((g for g in api.get("/groups", tokens[owner]) if g["name"] == group_name), None)
+        if group is None:
+            group = api.post("/groups", {"name": group_name}, tokens[owner])
+            print(f"  group: {group_name} (owner {owner})")
+        present = {member["user_id"] for member in group["members"]}
+        # Même chemin que l'interface : invitation du propriétaire, acceptée par l'invité.
+        for member in members:
+            member = account(member)
+            if ids[member] in present:
+                continue
+            try:
+                invitation = api.post("/invitations", {
+                    "type": "group", "resource_id": group["id"], "recipient_id": ids[member],
+                }, tokens[owner])
+            except ApiFailure as exc:
+                # Seed interrompu entre l'invitation et l'acceptation : l'invitation en attente sert.
+                if "invitation_already_pending" not in str(exc):
+                    raise
+                pending = api.get("/invitations?direction=incoming&type=group&status=pending&limit=100",
+                                  tokens[member])["items"]
+                invitation = next(item for item in pending if item["resource_id"] == group["id"])
+            api.request("POST", f"/invitations/{invitation['id']}/accept", token=tokens[member],
+                        expected=(200,))
+        groups[group_name] = group["id"]
+    return {"season": {"id": season["id"], "tournaments": season["tournament_ids"]}, "groups": groups}
+
+
 def seed_state(api: Api, admin_name: str) -> str:
     """Classify a fresh, complete, older complete, or interrupted local seed."""
     try:
@@ -877,6 +944,8 @@ def main() -> int:
         "/me/settings": ("get", "patch"),
         "/me/push-tokens": ("post", "delete"),
         "/me/update": ("patch",),
+        "/seasons": ("get", "post"),
+        "/groups": ("get", "post"),
     }
     for path, methods in required_routes.items():
         for method in methods:
@@ -887,9 +956,13 @@ def main() -> int:
     state = seed_state(api, args.admin)
     if state == "needs_predictions":
         extend_prediction_demo(api, args)
+        print("Adding the spectator season and private groups...")
+        seed_spectators(api, args.admin)
         return 0
     if state == "seeded":
-        print("Demo data already present: nothing to do (reset with `make reset`).")
+        # Seed complet plus ancien : saison et groupes sont ajoutés s'ils manquent.
+        print("Demo data already present: checking the spectator season and private groups...")
+        seed_spectators(api, args.admin)
         return 0
     if state == "partial":
         raise RuntimeError(
@@ -960,6 +1033,9 @@ def main() -> int:
         api, admin, users, cs2["id"], kills["id"], global_teams, args.prediction_lock_minutes,
     )
 
+    print("Creating the spectator season and private groups...")
+    spectators = seed_spectators(api, args.admin)
+
     manifest = {
         "api": args.url,
         "users": {username: info["id"] for username, info in users.items()},
@@ -970,6 +1046,7 @@ def main() -> int:
             key: {"id": value.id, "steps": value.step_ids, "registrations": value.registrations}
             for key, value in created.items()
         } | prediction_fixtures,
+        "spectators": spectators,
     }
     finish_manifest(args.output, manifest)
     print(f"All {len(users)} accounts use the requested development password.")
