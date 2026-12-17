@@ -11,6 +11,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { EmptyState, PageHero, SectionCard } from '@/components/common/page-blocks'
+import { AudienceQuestions } from '@/components/dashboard/AudienceQuestions'
+import { AudienceRankings } from '@/components/dashboard/AudienceRankings'
+import { AudienceSplits } from '@/components/dashboard/AudienceSplits'
 import { LiveCompetition, type CompetitionView } from '@/components/dashboard/LiveCompetition'
 import { LiveMatchFeed, type FeedContext } from '@/components/dashboard/LiveMatchFeed'
 import { StateMessage } from '@/components/games/StateMessage'
@@ -19,7 +22,8 @@ import { FilterSelect, type FilterOption } from '@/components/spectators/FilterS
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DASHBOARD_EVENTS, getDashboard } from '@/features/dashboard/api'
-import { LiveDashboardContext, type LiveDashboardValue } from '@/features/dashboard/context'
+import { audienceKey, rankingRows } from '@/features/dashboard/audience'
+import { LiveDashboardContext, type LiveDashboardValue, type RankingScope } from '@/features/dashboard/context'
 import type { DashboardSnapshot, DashboardStep } from '@/features/dashboard/types'
 import { groupIndexes, matchesPath, matchNumbers } from '@/features/matches/organize'
 import type { Match } from '@/features/matches/types'
@@ -29,8 +33,8 @@ import { isUuid } from '@/features/teams/validation'
 import { getTournament } from '@/features/tournaments/api'
 import { tournamentErrorKey } from '@/features/tournaments/errors'
 import type { Tournament, TournamentStatus } from '@/features/tournaments/types'
-import { useAnnouncement } from '@/hooks/use-announcement'
 import { useAsyncResource } from '@/hooks/use-async-resource'
+import { useDashboardAnnouncement } from '@/hooks/use-dashboard-announcement'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFullscreen } from '@/hooks/use-fullscreen'
 import { useLiveUpdates } from '@/hooks/use-live-updates'
@@ -65,10 +69,18 @@ const resultsKey = (snapshot: DashboardSnapshot) =>
     .map((match) => `${match.id}:${match.status}:${match.participants.map((p) => `${p.participant_id}=${p.points}/${p.rank}/${p.result}/${p.games_won}`).join(',')}`)
     .join(';')
 
+interface Loaded {
+  snapshot: DashboardSnapshot
+  // Groupe dont l'instantané contient le classement.
+  groupId: string | null
+  groupDenied: boolean
+}
+
 // Tableau de bord en direct d'un tournoi (/live?tournament=…), à projeter en plein écran pendant
-// une LAN : fil des matchs (en cours, à venir, derniers résultats) et compétition (tableau ou
-// classement, liste par ronde). Un seul instantané (GET /tournaments/{id}/dashboard) alimente tous
-// les panneaux, y compris ceux de l'audience (#253) via LiveDashboardContext ; il se relit à chaque
+// une LAN : fil des matchs (en cours, à venir, derniers résultats), compétition (tableau ou
+// classement, liste par ronde) et audience (classements des spectateurs, répartition des pronostics,
+// réussite au Pick'em). Un seul instantané (GET /tournaments/{id}/dashboard) alimente tous
+// les panneaux, ceux de l'audience via LiveDashboardContext ; il se relit à chaque
 // événement du tournoi et après une reconnexion, sans recharger la page.
 export default function LiveDashboardPage() {
   const { t, lang } = useI18n()
@@ -86,6 +98,8 @@ export default function LiveDashboardPage() {
   const rawGroup = params.get('group')
   const groupId = rawGroup && isUuid(rawGroup) ? rawGroup : null
 
+  const ranking: RankingScope = groupId ? 'group' : params.get('ranking') === 'overall' ? 'overall' : 'tournament'
+
   const update = (changes: Record<string, string | null>) =>
     setParams(
       (current) => {
@@ -100,20 +114,28 @@ export default function LiveDashboardPage() {
     )
 
   // Un groupe refusé (non-membre, groupe supprimé) ne bloque pas l'écran : son classement est retiré.
-  const { state, reload, refresh } = useAsyncResource(async (signal) => {
+  const { state, reload, refresh } = useAsyncResource<Loaded | null>(async (signal) => {
     if (!tournamentId) return null
     try {
-      return { snapshot: await getDashboard(tournamentId, { groupId: groupId ?? undefined }, signal), groupDenied: false }
+      return { snapshot: await getDashboard(tournamentId, { groupId: groupId ?? undefined }, signal), groupId, groupDenied: false }
     } catch (error) {
       if (!groupId || !(error instanceof ApiError) || error.status !== 404) throw error
-      return { snapshot: await getDashboard(tournamentId, {}, signal), groupDenied: true }
+      return { snapshot: await getDashboard(tournamentId, {}, signal), groupId: null, groupDenied: true }
     }
   }, [tournamentId, groupId])
-  const loaded = state.status === 'success' ? state.data : null
+  // Changer de classement ou actualiser garde l'écran affiché pendant la relecture.
+  const [kept, setKept] = useState<Loaded | null>(null)
+  const fresh = state.status === 'success' ? state.data : null
+  if (fresh && fresh !== kept) setKept(fresh)
+  const loaded = fresh ?? (state.status === 'loading' && kept?.snapshot.tournament.id === tournamentId ? kept : null)
   const snapshot = loaded?.snapshot ?? null
   const groupDenied = loaded?.groupDenied ?? false
+  const groupPending = loaded !== null && loaded.groupId !== groupId
+  const [groupUnavailable, setGroupUnavailable] = useState(false)
   useEffect(() => {
-    if (groupDenied) update({ group: null })
+    if (!groupDenied) return
+    setGroupUnavailable(true)
+    update({ group: null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupDenied])
 
@@ -127,15 +149,12 @@ export default function LiveDashboardPage() {
   const live = useLiveUpdates(topic, DASHBOARD_EVENTS, refresh, (event) => event.event !== 'predictions.updated' || event.data.match_id === undefined)
   useLiveUpdates(topic, ['tournament.updated'], people.refresh)
 
-  const { message, announce } = useAnnouncement()
-  const seen = useRef<{ id: string; key: string } | null>(null)
-  useEffect(() => {
-    if (!snapshot) return
-    const key = resultsKey(snapshot)
-    const last = seen.current
-    if (last && last.id === snapshot.tournament.id && last.key !== key) announce(t('liveDashboard.updated'))
-    seen.current = { id: snapshot.tournament.id, key }
-  }, [snapshot, announce, t])
+  const message = useDashboardAnnouncement(
+    snapshot ? { scope: snapshot.tournament.id, key: resultsKey(snapshot) } : null,
+    snapshot && !groupPending
+      ? { scope: `${snapshot.tournament.id} ${ranking} ${groupId ?? ''}`, key: audienceKey(snapshot, rankingRows(snapshot, ranking) ?? []) }
+      : null,
+  )
 
   // Étape affichée (dans l'URL, stable pendant les relectures) et vue de la compétition.
   const steps = useMemo(() => snapshot?.steps ?? [], [snapshot])
@@ -207,14 +226,23 @@ export default function LiveDashboardPage() {
         ]
       : options
 
+  function selectRanking(changes: { ranking: string | null; group: string | null }) {
+    setGroupUnavailable(false)
+    update(changes)
+  }
+
   const context: LiveDashboardValue | null = snapshot
     ? {
         tournamentId: snapshot.tournament.id,
         snapshot,
-        groupId: groupDenied ? null : groupId,
-        setGroupId: (value) => update({ group: value }),
+        ranking,
+        groupId,
+        groupPending,
+        groupUnavailable,
+        selectTournamentRanking: () => selectRanking({ ranking: null, group: null }),
+        selectOverallRanking: () => selectRanking({ ranking: 'overall', group: null }),
+        selectGroupRanking: (id) => selectRanking({ ranking: null, group: id }),
         projection,
-        live,
       }
     : null
 
@@ -241,6 +269,7 @@ export default function LiveDashboardPage() {
             disabled={tournaments.state.status === 'loading' && choices.length === 0}
             onChange={(value) => {
               setHighlight(null)
+              setGroupUnavailable(false)
               update({ tournament: value, step: null })
             }}
           />
@@ -309,7 +338,7 @@ export default function LiveDashboardPage() {
       {!tournamentId && tournaments.state.status === 'loading' ? <StateMessage kind="loading">{t('liveDashboard.loadingTournaments')}</StateMessage> : null}
       {!tournamentId && tournaments.state.status === 'success' ? <EmptyState icon={Tv01Icon}>{t('liveDashboard.noTournaments')}</EmptyState> : null}
       {requested && !isUuid(requested) ? <StateMessage kind="error">{t('tournaments.errors.invalidId')}</StateMessage> : null}
-      {tournamentId && state.status === 'loading' ? <StateMessage kind="loading">{t('liveDashboard.loading')}</StateMessage> : null}
+      {tournamentId && state.status === 'loading' && !snapshot ? <StateMessage kind="loading">{t('liveDashboard.loading')}</StateMessage> : null}
       {state.status === 'error' ? (
         <StateMessage
           kind="error"
@@ -322,7 +351,6 @@ export default function LiveDashboardPage() {
           {t(tournamentErrorKey(state.error))}
         </StateMessage>
       ) : null}
-      {groupDenied ? <StateMessage kind="error">{t('liveDashboard.groupUnavailable')}</StateMessage> : null}
 
       {snapshot && context ? (
         <LiveDashboardContext.Provider value={context}>
@@ -346,7 +374,11 @@ export default function LiveDashboardPage() {
               />
             </SectionCard>
           </div>
-          {/* Panneaux d'audience (#253) : ils lisent l'instantané et la sélection avec useLiveDashboard(). */}
+          <div className="grid grid-cols-1 items-start gap-6 2xl:grid-cols-2">
+            <AudienceRankings />
+            <AudienceSplits context={feedContext} />
+          </div>
+          <AudienceQuestions identity={people.identity} />
         </LiveDashboardContext.Provider>
       ) : null}
     </div>
