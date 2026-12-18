@@ -21,6 +21,9 @@ loadtest/simulate-local.sh --scenario load  --seed 42 --spectators 2000 --concur
 Le compte rendu Markdown est écrit dans `loadtest/results/simulator-<date>.md`. Le code de sortie
 est non nul si un total de spectateur est faux ou si un contrôle de la charge échoue.
 
+Pour la démonstration web, avec le site et l'écran à projeter : `loadtest/demo-web.sh`
+([guide de l'opérateur](demonstration-web.md)).
+
 Contre une pile déjà lancée (api-public **et** api-internal) :
 
 ```bash
