@@ -1,0 +1,140 @@
+{
+  "provider": "jsonfile",
+  "external_id": "simulated-league",
+  "name": "Ligue simulée",
+  "starts_at": 1767225600,
+  "state": "completed",
+  "events": [
+    {
+      "external_id": "principal",
+      "name": "Tableau principal",
+      "game": "Simulated Arena",
+      "state": "completed",
+      "entrant_count": 4,
+      "phases": [
+        {
+          "external_id": "tableau",
+          "name": "Tableau",
+          "order": 1,
+          "format": "single_elimination",
+          "state": "completed",
+          "groups": [
+            {
+              "external_id": "tableau-1",
+              "label": "1",
+              "format": "single_elimination",
+              "state": "completed",
+              "url": null
+            }
+          ]
+        }
+      ],
+      "entrants": [
+        {
+          "external_id": "aurores",
+          "name": "Les Aurores",
+          "seed": 1,
+          "players": []
+        },
+        {
+          "external_id": "brumes",
+          "name": "Les Brumes",
+          "seed": 2,
+          "players": []
+        },
+        {
+          "external_id": "cimes",
+          "name": "Les Cimes",
+          "seed": 3,
+          "players": []
+        },
+        {
+          "external_id": "dunes",
+          "name": "Les Dunes",
+          "seed": 4,
+          "players": []
+        }
+      ],
+      "matches": [
+        {
+          "external_id": "demi-1",
+          "phase_id": "tableau",
+          "round": 1,
+          "state": "completed",
+          "slots": [
+            {
+              "entrant_id": "aurores",
+              "score": 3
+            },
+            {
+              "entrant_id": "dunes",
+              "score": 1
+            }
+          ],
+          "winner_entrant_id": "aurores",
+          "forfeit": false,
+          "games": [],
+          "group_id": "tableau-1"
+        },
+        {
+          "external_id": "demi-2",
+          "phase_id": "tableau",
+          "round": 1,
+          "state": "completed",
+          "slots": [
+            {
+              "entrant_id": "brumes",
+              "score": 0
+            },
+            {
+              "entrant_id": "cimes",
+              "score": 3
+            }
+          ],
+          "winner_entrant_id": "cimes",
+          "forfeit": false,
+          "games": [],
+          "group_id": "tableau-1"
+        },
+        {
+          "external_id": "finale",
+          "phase_id": "tableau",
+          "round": 2,
+          "state": "completed",
+          "slots": [
+            {
+              "entrant_id": "aurores",
+              "score": 3
+            },
+            {
+              "entrant_id": "cimes",
+              "score": 2
+            }
+          ],
+          "winner_entrant_id": "aurores",
+          "forfeit": false,
+          "games": [],
+          "group_id": "tableau-1"
+        }
+      ],
+      "standings": [
+        {
+          "entrant_id": "aurores",
+          "placement": 1
+        },
+        {
+          "entrant_id": "cimes",
+          "placement": 2
+        },
+        {
+          "entrant_id": "brumes",
+          "placement": 3
+        },
+        {
+          "entrant_id": "dunes",
+          "placement": 3
+        }
+      ]
+    }
+  ]
+}
