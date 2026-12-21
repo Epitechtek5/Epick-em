@@ -38,6 +38,18 @@ If semantic-release itself fails after creating a tag or release, mobile source 
 
 Only the asset upload job receives `contents: write`; native compilation receives read-only repository permissions and no signing secrets. Existing semantic-release and container-image permissions remain intact. Nothing was published during implementation.
 
+## Android demo in GitHub Packages
+
+After the Android build succeeds on a push to `main`, the separate `publish-apk` job verifies the source SHA and publishes the same APK and commit file as an OCI artifact in **Packages → epick-em/android-apk**. The build job keeps read-only permissions. Publication uses the workflow's `GITHUB_TOKEN` and requires no Expo credentials. Manual releases keep their existing release assets and skip package publication.
+
+Use [ORAS](https://oras.land/) to download both files into an empty directory. Authenticate to `ghcr.io` with read access first for private packages.
+
+```sh
+oras pull ghcr.io/epitechtek5/epick-em/android-apk:latest
+```
+
+Replace `latest` with a full commit SHA for a specific build. Only the current head of `main` updates `latest`. For a browser download use the **Mobile native artifacts** run in Actions. If publication fails, the Actions artifact remains available and the publish job can be retried while it is retained.
+
 ## Signed device builds
 
 Run **Signed mobile device builds** manually on `main` after provisioning [EAS credentials](development.md#push-notifications). Select Android, iOS or both. The job uses the protected `prod` GitHub environment and its `EXPO_TOKEN` build credential. This is separate from the backend push token. Set up signing interactively with the team before using the non-interactive job. Check EAS quota before starting it. Download the internal builds from EAS. The job does not deploy the backend, create a release or submit to stores.

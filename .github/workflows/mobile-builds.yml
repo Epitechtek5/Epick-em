@@ -15,6 +15,8 @@ permissions:
 
 jobs:
   native:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -107,3 +109,47 @@ jobs:
           retention-days: 30
           overwrite: true
           compression-level: 0
+
+  publish-apk:
+    name: Publish Android APK to GitHub Packages
+    needs: native
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: epickem-android-demo
+      - name: Verify the Android artifact
+        run: |
+          test -s epickem-android-demo.apk
+          test "$(cat epickem-android-demo.commit)" = "$GITHUB_SHA"
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1
+        with:
+          version: 1.3.0
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the APK and source commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          package="ghcr.io/${GITHUB_REPOSITORY,,}/android-apk"
+          oras push "$package:$GITHUB_SHA" \
+            --artifact-type application/vnd.android.package-archive \
+            --annotation "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --annotation "org.opencontainers.image.description=Epick'em Android demo APK" \
+            epickem-android-demo.apk:application/vnd.android.package-archive \
+            epickem-android-demo.commit:text/plain
+
+          # A rerun of an older build must not replace the current APK.
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+            oras tag "$package:$GITHUB_SHA" latest
+          fi
