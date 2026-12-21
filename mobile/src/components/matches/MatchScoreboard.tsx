@@ -1,3 +1,4 @@
+import { LiveDuel } from './LiveDuel';
 import { useTournamentSource } from '@/features/tournaments/source-context';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -14,8 +15,12 @@ import { matchNumber } from './MatchCard';
 export function MatchScoreboard({
   match,
   data,
+  live,
+  follow,
 }: {
+  follow?: React.ReactNode;
   match: Match;
+  live?: boolean;
   data: MatchContext;
 }) {
   const { t, i18n } = useTranslation();
@@ -39,37 +44,62 @@ export function MatchScoreboard({
 
   return (
     <View className="overflow-hidden rounded-2xl border border-border bg-card">
-      <View className="gap-2 bg-violet-950 p-4">
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
-          <Text className="font-semibold text-violet-100">
-            {number ? t('matches.number', { number }) : t('matches.detail')}
+      {data.step.match_type === 'duel' && match.participants.length === 2 ? (
+        <>
+          <LiveDuel match={match} data={data} live={!!live} follow={follow} />
+          <Text className="px-3 pt-2 text-xs text-muted-foreground">
+            {[
+              ...metadata.filter(
+                (item) => item !== match.context?.tournament_name,
+              ),
+              match.scheduled_at &&
+                formatTournamentDate(match.scheduled_at, i18n.language),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
-          <StatusBadge
-            status={match.status}
-            label={t('matches.status.' + match.status)}
-          />
-        </View>
+        </>
+      ) : (
+        <View className="gap-2 bg-violet-950 p-4">
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Text className="font-semibold text-violet-100">
+              {number ? t('matches.number', { number }) : t('matches.detail')}
+            </Text>
+            {live && match.status === 'ongoing' && (
+              <Text className="text-xs font-bold text-violet-100">
+                {t('predictions.live')}
+              </Text>
+            )}
+            {follow}
+            <StatusBadge
+              status={match.status}
+              label={t('matches.status.' + match.status)}
+            />
+          </View>
 
-        <Text
-          accessibilityRole="header"
-          className="text-2xl font-bold text-white"
-        >
-          {match.participants
-            .map(
-              (p) =>
-                data.names[p.participant_id] || t('steps.unknownParticipant'),
-            )
-            .join(data.step.match_type === 'duel' ? '  ·  ' : ', ') ||
-            t('matches.awaiting')}
-        </Text>
-        <Text className="text-sm text-violet-100">{metadata.join(' · ')}</Text>
-
-        {match.scheduled_at ? (
+          <Text
+            accessibilityRole="header"
+            className="text-2xl font-bold text-white"
+          >
+            {match.participants
+              .map(
+                (p) =>
+                  data.names[p.participant_id] || t('steps.unknownParticipant'),
+              )
+              .join(data.step.match_type === 'duel' ? '  ·  ' : ', ') ||
+              t('matches.awaiting')}
+          </Text>
           <Text className="text-sm text-violet-100">
-            {formatTournamentDate(match.scheduled_at, i18n.language)}
+            {metadata.join(' · ')}
           </Text>
-        ) : null}
-      </View>
+
+          {match.scheduled_at ? (
+            <Text className="text-sm text-violet-100">
+              {formatTournamentDate(match.scheduled_at, i18n.language)}
+            </Text>
+          ) : null}
+        </View>
+      )}
       <View>
         {participants.map((participant, index) => {
           const hasResult =

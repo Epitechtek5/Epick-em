@@ -9,7 +9,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from seed_demo import (
     DEMO_TOURNAMENTS, NOTIFICATION_CATEGORIES, PREDICTION_TOURNAMENTS, TEAMS, USERS,
-    configure_accounts, seed_mobile_predictions, seed_prediction_questions, seed_state,
+    DEMO_GROUPS, DEMO_SEASON, configure_accounts, create_global_teams, picture_presets,
+    seed_mobile_predictions, seed_prediction_questions,
+    seed_spectators, seed_state,
 )
 
 
@@ -19,12 +21,13 @@ class FakeApi:
         self.profiles = {}
 
     def request(self, method, path, payload, token, expected):
-        assert method == "PATCH"
-        assert expected == (200,)
         if path == "/me/settings":
+            assert (method, expected) == ("PATCH", (200,))
             self.settings[token] = copy.deepcopy(payload)
-        elif path == "/me/update":
-            self.profiles[token] = {"picture_url": payload["picture_url"] or None}
+        elif path == "/pictures/users/" + token.removeprefix("token-"):
+            assert (method, expected) == ("PUT", (204,))
+            assert payload == {"preset": "sample"}
+            self.profiles[token] = {"picture_url": path}
         else:
             raise AssertionError(path)
 
@@ -32,17 +35,46 @@ class FakeApi:
         if path == "/me/settings":
             return copy.deepcopy(self.settings[token])
         if path == "/me":
-            return self.profiles[token].copy()
+            return self.profiles.get(token, {"picture_url": None}).copy()
         raise AssertionError(path)
 
 
 class AccountFixtureTests(unittest.TestCase):
     def setUp(self):
-        self.users = {name: {"token": f"token-{name}"} for name in ["seed_admin", *USERS]}
+        self.users = {name: {"id": name, "token": f"token-{name}"} for name in ["seed_admin", *USERS]}
 
     def configure(self, api):
         with contextlib.redirect_stdout(io.StringIO()):
-            return configure_accounts(api, self.users)
+            return configure_accounts(api, self.users, ["sample"])
+
+    def test_requires_available_pictures_before_creating_accounts(self):
+        class EmptyApi:
+            def request(self, method, path):
+                assert (method, path) == ("GET", "/pictures/defaults")
+                return []
+
+        with self.assertRaisesRegex(RuntimeError, "no default pictures"):
+            picture_presets(EmptyApi())
+
+    def test_team_pictures_use_the_owner_after_creation(self):
+        uploads = []
+
+        class TeamApi:
+            def post(self, path, payload, token):
+                if path == "/teams":
+                    assert "picture_url" not in payload
+                    return {"id": payload["name"]}
+                assert path.endswith("/members") and token == "admin"
+
+            def request(self, method, path, payload, token, expected):
+                uploads.append((method, path, payload, token, expected))
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            create_global_teams(TeamApi(), self.users, "game", "admin", ["sample"])
+        self.assertEqual(uploads, [
+            ("PUT", f"/pictures/teams/{name}", {"preset": "sample"}, f"token-{owner}", (204,))
+            for name, _, owner, _, _ in TEAMS
+        ])
 
     def test_profiles_cover_languages_themes_channels_and_avatar_fallback(self):
         profiles = self.configure(FakeApi())
@@ -195,6 +227,82 @@ class PredictionSeedTests(unittest.TestCase):
         cancellation = ("POST", "/tournaments/cancelled/status", {"status": "cancelled"}, "admin")
         self.assertLess(api.calls.index(answer), api.calls.index(cancellation))
         self.assertNotIn("spectator", str(fixtures))
+
+
+class SpectatorSeedTests(unittest.TestCase):
+    class SpectatorApi:
+        """In-memory season, groups and invitations, keyed by fake tokens (= usernames)."""
+
+        def __init__(self):
+            self.calls = []
+            self.seasons = []
+            self.groups = []
+            self.invitations = {}
+
+        def login(self, email):
+            return email.split("@")[0]
+
+        def get(self, path, token):
+            return self.request("GET", path, token=token)
+
+        def post(self, path, payload, token):
+            return self.request("POST", path, payload, token)
+
+        def request(self, method, path, payload=None, token=None, expected=(200,)):
+            self.calls.append((method, path, token))
+            if path == "/tournaments?limit=100&offset=0":
+                return [
+                    {"id": "live", "name": "DEMO - Live", "status": "ongoing"},
+                    {"id": "draft", "name": "DEMO - Draft tournament", "status": "draft"},
+                    {"id": "other", "name": "Not a demo", "status": "ongoing"},
+                ]
+            if path == "/me":
+                return {"id": "id-" + token}
+            if path == "/seasons" and method == "GET":
+                return copy.deepcopy(self.seasons)
+            if path == "/seasons":
+                self.seasons.append({"id": "season", "name": payload["name"], "tournament_ids": []})
+                return copy.deepcopy(self.seasons[-1])
+            if path.startswith("/seasons/season/tournaments/"):
+                self.seasons[0]["tournament_ids"].append(path.rsplit("/", 1)[1])
+                return copy.deepcopy(self.seasons[0])
+            if path == "/groups" and method == "GET":
+                return [g for g in copy.deepcopy(self.groups)
+                        if "id-" + token in {m["user_id"] for m in g["members"]}]
+            if path == "/groups":
+                group = {"id": "g%d" % len(self.groups), "name": payload["name"],
+                         "members": [{"user_id": "id-" + token}]}
+                self.groups.append(group)
+                return copy.deepcopy(group)
+            if path == "/invitations":
+                invitation = {"id": "inv%d" % len(self.invitations), **payload}
+                self.invitations[invitation["id"]] = invitation
+                return invitation
+            if path.endswith("/accept"):
+                invitation = self.invitations[path.split("/")[2]]
+                assert invitation["recipient_id"] == "id-" + token
+                group = next(g for g in self.groups if g["id"] == invitation["resource_id"])
+                group["members"].append({"user_id": invitation["recipient_id"]})
+                return invitation
+            raise AssertionError((method, path))
+
+    def test_season_and_groups_are_created_once(self):
+        api = self.SpectatorApi()
+        with contextlib.redirect_stdout(io.StringIO()):
+            first = seed_spectators(api, "seed_admin")
+            second = seed_spectators(api, "seed_admin")
+        self.assertEqual(first, second)
+        self.assertEqual(api.seasons, [{"id": "season", "name": DEMO_SEASON, "tournament_ids": ["live"]}])
+        self.assertEqual([g["name"] for g in api.groups], [name for name, _, _ in DEMO_GROUPS])
+        for (_, owner, members), group in zip(DEMO_GROUPS, api.groups):
+            expected = [owner, *members]
+            self.assertEqual(
+                [m["user_id"] for m in group["members"]],
+                ["id-" + ("seed_admin" if name == "ADMIN" else name) for name in expected],
+            )
+        self.assertEqual(len(api.invitations), sum(len(members) for _, _, members in DEMO_GROUPS))
+        self.assertTrue(all(name in USERS or name == "ADMIN"
+                            for _, owner, members in DEMO_GROUPS for name in (owner, *members)))
 
 
 if __name__ == "__main__":

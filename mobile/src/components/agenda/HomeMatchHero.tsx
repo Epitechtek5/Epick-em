@@ -17,7 +17,11 @@ import { useTranslation } from '@/i18n';
 
 const arcRadii = Array.from({ length: 12 }, (_, index) => 18 + index * 33);
 
-export function ArenaBackground() {
+export function ArenaBackground({
+  gradient = ['#411077', '#5922a5', '#742d89'],
+}: {
+  gradient?: readonly [string, string, string];
+}) {
   return (
     <View
       pointerEvents="none"
@@ -33,9 +37,9 @@ export function ArenaBackground() {
       >
         <Defs>
           <LinearGradient id="arenaFill" x1="0%" y1="0%" x2="100%" y2="35%">
-            <Stop offset="0" stopColor="#411077" />
-            <Stop offset={0.55} stopColor="#5922a5" />
-            <Stop offset="1" stopColor="#742d89" />
+            <Stop offset="0" stopColor={gradient[0]} />
+            <Stop offset={0.55} stopColor={gradient[1]} />
+            <Stop offset="1" stopColor={gradient[2]} />
           </LinearGradient>
           <LinearGradient
             id="arenaArcs"
@@ -232,7 +236,7 @@ export function HomeMatchHero({
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={open}
-        className="min-h-11 flex-row items-center justify-between gap-2 rounded-[10px] bg-[#f8f2ff] px-3 py-2 active:bg-[#e2d4f0]"
+        className="min-h-12 flex-row items-center justify-between gap-2 rounded-[10px] bg-[#f8f2ff] px-3 py-2 active:bg-[#e2d4f0]"
       >
         <Text className="text-[14px] font-bold text-[#391158]">
           {t('navigation.homeView.open')}

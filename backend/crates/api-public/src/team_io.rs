@@ -135,7 +135,7 @@ pub(crate) async fn export_teams(
             owner: username(store.as_ref(), &mut usernames, team.owner_id).await?,
             name: team.name,
             tag: team.tag,
-            picture_url: team.picture_url,
+            picture_url: None,
             members: exported,
         });
     }

@@ -57,6 +57,20 @@ Session tests mock fetch and SecureStore to verify login contracts, restoration,
 
 With a configured emulator, build `npm run build:apk`, install `binaries/epickem.apk` with ADB and use a reachable HTTPS backend according to the existing release network policy. Register a new account, confirm the inbox link, sign in with invalid then valid credentials, restart the app, edit username/password, browse pages/details, and confirm/cancel account deletion. Verify user/watcher cannot open administrative routes and a real backend administrator can edit/delete accounts and safely demote/delete itself. Check refresh after backend access expiry, revoked refresh tokens and logout followed by restart. On macOS repeat these flows on an iOS simulator. Report native testing separately from bundle exports and mocked tests; never use fixture accounts in production code.
 
+### Security settings recovery
+
+1. Sign in with an ordinary demo account. Open Profile → Account and settings. Verify the Google and two-factor statuses without starting enrollment.
+2. Return to Profile, disconnect the emulator and open Account and settings again. Wait for the request to fail. A connection error must not report an expired sign-in challenge.
+3. Reconnect and press Retry once. Both statuses must return and the error and Retry button must disappear. Leave the screen and open it again to check that the result persists.
+4. Repeat while changing the system font scale and after restarting the app. The security section must wait for session restoration. The component tests also simulate a late response from an earlier access token.
+
+## Tournament ownership and uploaded pictures
+
+1. Sign in with an ordinary user account. From Tournaments, tap + Create. Select a game, name and preset, then expand mode, visibility, description and rules. In Dates, pick a day, enter local time and confirm. Check invalid dates and cancellation, then set the end, registration deadline and advanced registration and check-in windows. In Participants, switch between solo and team, set starter limits and substitutes, capacity, registration approval, waiting list and a required question. Go back to confirm the previous values and submit. Check the draft, its owner and the picture in the list and details.
+2. Edit only the picture. Import a PNG, JPEG or WebP up to 2 MiB. Refresh on the web with the same account, replace it there, and check the result after reopening on Android. Remove the picture and verify the fallback returns.
+3. Repeat preset selection and file replacement in Profile → Account → Edit account, at registration, and in Tournaments → Teams on an owned team. Verify the roster emblem. As an administrator, add and reorder game images, save, and reopen the game. Check picker cancellation, oversized files and offline retries. No retry should duplicate the tournament. Check imported start.gg entries separately.
+4. Sign in as an unrelated user. Check that the tournament is protected from edits. A watcher cannot create a tournament.
+
 ## Advanced tournaments (#148)
 
 Use the local demo seed's `seed_admin@example.test` account to review registration requests, waiting lists, custom responses, check-in, roles, invitations, duplication and templates. The password is defined in the root `seed_demo.py`. Existing demo rules and field labels can be updated without resetting registrations with `python3 seed_demo.py --bootstrap-admin --refresh-demo-labels` from the repository root.
@@ -140,6 +154,23 @@ Android runtime verification on 2026-11-24 used the real generic JSON-file conne
 
 Validation passed: 459 mobile tests in 60 suites, lint, TypeScript, formatting, Expo compatibility/configuration, strict dependency audits (zero vulnerabilities), Android/iOS JavaScript exports, and the Android Release APK build. The external API suite passed eleven tests plus its separately enabled PostgreSQL/Redis integration test, now exercising background acceptance and eventual projection. The updated APK preserved the signed-in Google account and opened the existing live start.gg tournament and its phases. A fresh interactive Google login remains a manual verification step.
 
+## Live spectator journey (#250)
+
+Use a signed-in spectator, a second member of the same private group, an organizer, a tournament with a live elimination stage and an open Pick’em question, and a separate imported tournament with scores.
+
+1. Open Tournaments → tournament → Bracket. Select a scheduled match and save a prediction. Open Pick’em, save an answer, and go back. Verify the same match and saved selection are present.
+2. Open My rank and Group. Verify both use the same tournament, including group picks. Return to the bracket and leave it open while the organizer reports a result. Check the winner and the next round without reloading. Correct the result and verify the adjusted points in Group.
+3. With the app backgrounded, change the result and resume. Repeat with connectivity interrupted and restored. Verify the latest result and selected stage, without a manual refresh.
+4. Open an imported competition and change its provider results. Trigger a sync and verify updated matches and standings. With a screen reader focused on a match, check that a score update is announced without moving focus.
+
+## Spectator rankings and rewards (#242)
+
+1. Prepare two spectators with resolved picks, a private group, a third non-member and a season containing the tournament. Invite the spectators through the existing invitation service.
+2. On Android, accept the invitation from Profile → Invitations. Compare the personal rank, podium and totals in Global, Tournament, Season and Group. Verify that tied players retain the server rank.
+3. From My groups, open a match before and after lock and a closed Pick’em question. Only closed choices should identify members. Check that the non-member cannot open the private standings and that signing out closes authenticated views.
+4. Correct a result that changes the leader and breaks a streak. Check the live point delta, the old and new points in My points, and the revoked badge with TalkBack. Repeat with the app backgrounded and verify reconciliation on resume.
+5. Confirm leaving the group, return to its previous screen and verify that the standings and named choices have disappeared. The owner cannot leave.
+
 ## Mobile predictions and Pick’em (#238)
 
 Use an isolated demo database and the Android development build described in
@@ -202,6 +233,47 @@ The manifest records the open tournament, phase, semifinals, final and question 
    Verify the primary actions remain visible and reachable at larger font sizes. Record
    the device, backend revision, tested locale and which steps completed.
 
+## Native simulator walkthrough (#258)
+
+Use the [Android demo build](builds.md) with the emulator profile and
+`EXPO_PUBLIC_API_URL=http://10.0.2.2:8080`. Keep both APIs, PostgreSQL and Redis on
+the same isolated stack as [the simulator](../../docs/simulateur.md). The disposable
+standalone load script removes its database on exit. Use the existing-stack command
+below for the resume check.
+
+1. Start with the fresh Nina fixture above. For this run, save **only** Alpha 2–1
+   over Delta in the first semifinal and Alpha as the tournament winner in **Pick’em**.
+   Follow the match, reopen it before lock and leave the match visible. Have the
+   organizer finish both semifinals (Alpha and Bravo win 2–1), then the final
+   (Alpha wins 2–1) and the tournament. The mobile match should update in place.
+2. Check the match award (10 + 5), the resolved winner question (+10), then
+   **Mon rang** (25 points). The position depends on the other spectators.
+   Open the bell and follow a points notification to its history.
+3. Check **FFA demo → Mon rang** against the [web runbook](../../docs/demonstration-web.md)
+   and open both imported tournaments’ **Pick’em** results. With seed 42 the top
+   FFA totals are 85, 82 and 80. The winner answers are MACKA | Beefy and ChuChu.
+4. Sign out. In `backend/`, with `DATABASE_URL` set to the same disposable database,
+   run this once per fresh stack. The simulator writes the load picks itself.
+
+   ```sh
+   cargo run --release -p simulator -- --target http://127.0.0.1:8080 --scenario load --seed 42 --tag rang --spectators 2000 --concurrency 64
+   ```
+
+   Sign in as `rang.s1.zorqui68@example.test` with the simulator password from the
+   web runbook as soon as the account exists. Open **Charge rang → Mon rang**.
+   For a timed capture, prepare the credentials before launching and open
+   `epickem://tournaments/<tournament-id>/leaderboard` when the tournament appears.
+   Record the first frame showing the personal rank against the match's
+   `ended_at` on a synchronized clock. Turn airplane mode on, background the app,
+   restore connectivity and resume. Check rank 1 (tied), 10 points and a single
+   0 → 10 entry in **Activité → +10 pts**.
+
+Local run on 2026-12-21, 97b1e24 plus local audit fixes, Pixel 9 Pro emulator
+(Android 17, x86_64). Nina saw the 2–1 result in the foreground and ranked second
+with 25 points. Under load the API reported 503 ms. The last loading capture
+started at +2.36 s and the first visible rank capture spanned +2.81 to +3.09 s.
+This includes screen navigation and sampling. Rank and points survived resume.
+
 ## Mobile query budgets
 
 Use an authenticated development build and the Network tab in React Native DevTools. Filter on the local API, clear the trace, open the agenda and tournament catalog, then return to the same agenda page within 30 seconds. Count GET requests by path and query. The return should add zero agenda, invitation or profile GETs in the absence of an event. Opening a new filter or cursor fetches its own page. Pull to refresh must fetch current data. Do not retain traces containing authorization headers or personal data.
@@ -215,6 +287,17 @@ For a cold start with saved credentials, delay the API response beyond eight sec
 For a connected match prediction, clear the trace, save once and wait for its WebSocket notification. The expected trace is one PUT and one pair of GETs (personal prediction and aggregate), including when the notification arrives before the PUT response. A disconnected subscription reads immediately; a missing notification triggers reconciliation after 1.5 seconds. Later events, including another spectator's write, still refresh the panel.
 
 The Jest suites `query-cache`, `session-client`, `match-context`, `predictions-screens` and `tournament-catalog-and-scoring` verify request counts, concurrency, refresh, authorization changes, scoped live updates, and catalog attribution.
+
+## Spectator activity and tournament discovery (#254)
+
+Use two signed-in test accounts in turn, a visible solo tournament with a scheduled duel and a team tournament accepting registrations. Enable at least one channel for each spectator category on the server. Deny notification permission on the device for the first pass.
+
+1. Open Tournaments, search by title and game, filter by status and switch between all and personal registrations. Check the featured tournament, the compact cards and read-only source attribution.
+2. Open a tournament, expand dates, rules and stages, then check the bracket, Pick’em, rank and group shortcuts. Open Participants, search and expand a player. On the team tournament, compare the registered count with capacity, filter pending and waitlisted teams and expand the roster. Register an eligible owned team, then cancel withdrawal at the confirmation prompt.
+3. Follow a scheduled match, reopen it to check persistence, unfollow and follow again. Leave it unanswered. Inside the server reminder window, wait for the worker and foreground reconciliation. Open Activity from the bell. The reminder appears once, including without push permission. Tap Predict to open that match and decrement the unread count once.
+4. Have the organizer finish a followed match and resolve a correct prediction. Open the result and the points alert separately. Confirm the exact match, highlighted history entry and points change, including negative corrections. Check a Pick’em reminder and a cancelled question with its reason.
+5. Keep a pending invitation while marking alerts read. The invitation must remain counted. Resume after a remote read, retry offline, sign out and change accounts. Verify the badge and content belong to the active account only.
+6. On a signed physical build with delivery configured (#212), repeat taps in the foreground, after backgrounding and after terminating the app. Expect one navigation after session restoration. Confirm launcher badge support on the device. Expo Go does not validate remote delivery.
 
 ## Production push delivery
 

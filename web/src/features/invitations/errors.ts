@@ -8,6 +8,7 @@ const CODES: Record<string, MessageKey> = {
   invitation_expired: 'invitations.errors.expired',
   invitation_unavailable: 'invitations.errors.unavailable',
   already_team_member: 'invitations.errors.alreadyMember',
+  already_group_member: 'invitations.errors.alreadyGroupMember',
   player_already_registered: 'invitations.errors.alreadyMember',
   already_registered: 'invitations.errors.alreadyRegistered',
   tournament_full: 'invitations.errors.full',

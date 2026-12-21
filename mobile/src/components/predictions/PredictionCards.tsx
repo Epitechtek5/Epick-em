@@ -16,12 +16,14 @@ export function PredictionHero({
   title,
   detail,
   status,
+  action,
   children,
 }: {
   eyebrow: string;
   title: string;
   detail?: string;
   status?: string;
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -29,6 +31,7 @@ export function PredictionHero({
       <ArenaBackground />
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <Text className="text-xs font-semibold text-[#f5eaff]">{eyebrow}</Text>
+        {action}
         {status ? (
           <View className="flex-row items-center gap-1.5 rounded-full border border-white/40 bg-[#2c1059] px-2 py-1">
             <View className="h-1.5 w-1.5 rounded-full bg-[#dfc7ff]" />
@@ -50,12 +53,14 @@ export function PredictionHero({
 
 export function PredictionCard({
   icon = Target02Icon,
+  hero,
   scope,
   detail,
   points,
   children,
 }: {
   icon?: IconSvgElement;
+  hero?: ReactNode;
   scope: string;
   detail?: string;
   points?: string;
@@ -63,6 +68,7 @@ export function PredictionCard({
 }) {
   return (
     <View className="overflow-hidden rounded-[15px] border border-border bg-card">
+      {hero}
       <View className="flex-row flex-wrap items-center gap-2 border-b border-border bg-muted px-3 py-2">
         <View className="size-8 items-center justify-center rounded-[9px] bg-accent">
           <Icon icon={icon} size={18} tone="primary" />

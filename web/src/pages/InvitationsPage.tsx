@@ -202,7 +202,7 @@ export default function InvitationsPage() {
       ) : null}
 
       {state.status === 'success' && total > INVITATIONS_PAGE_SIZE ? (
-        <nav aria-label={t('invitations.pagination')} className="flex items-center justify-between gap-3">
+        <nav aria-label={t('invitations.pagination')} className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" disabled={page <= 1} onClick={() => update({ page: page - 1 })}>
             <Icon icon={ArrowLeft01Icon} />
             {t('games.previous')}

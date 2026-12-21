@@ -4,6 +4,596 @@
  */
 
 export interface paths {
+    "/2fa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Désactive la double authentification et révoque les jetons de rafraîchissement du compte. */
+        post: operations["disable_totp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/2fa/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Active la double authentification avec un premier code, et renvoie les codes de récupération. */
+        post: operations["enable_totp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/2fa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remplace les codes de récupération (les anciens deviennent inutilisables) et révoque les
+         *     jetons de rafraîchissement du compte : une session ouverte avec un ancien code ne survit pas.
+         */
+        post: operations["regenerate_recovery_codes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/2fa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Génère un secret TOTP en attente de confirmation (remplace un enrôlement non confirmé). */
+        post: operations["setup_totp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/google/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Démarre la liaison d'un compte Google au compte courant. */
+        post: operations["link_authorize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/google/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lie le compte Google au compte courant. */
+        post: operations["link_google"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/google/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Délie le compte Google ; refusé si c'est la dernière méthode de connexion. Révoque les
+         *     jetons de rafraîchissement du compte.
+         */
+        post: operations["unlink_google"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Méthodes de connexion du compte courant. */
+        get: operations["account_security"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_agenda"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Démarre une connexion (ou une inscription) avec Google. */
+        post: operations["google_authorize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Termine la connexion Google : jetons (ou défi de second facteur), en créant le compte si
+         *     l'identité Google est inconnue.
+         */
+        post: operations["google_callback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les sources configurées sur ce serveur (administrateur). */
+        get: operations["list_connectors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connectors/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reconnaît l'URL d'un tournoi et liste ses épreuves, à choisir avant l'import
+         *     (administrateur). Seuls les hôtes des sources configurées sont acceptés ; l'URL n'est
+         *     jamais appelée telle quelle.
+         */
+        post: operations["resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connectors/{provider}/tournaments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cherche des tournois par nom chez une source (administrateur). */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enroll-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-tournaments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les tournois externes importés et l'état de leur synchronisation (administrateur). */
+        get: operations["list_sources"];
+        put?: never;
+        /**
+         * Import an external tournament once. By default the first snapshot is synchronous and
+         *     failures roll back; background mode registers a durable source for asynchronous recovery.
+         */
+        post: operations["import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-tournaments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un tournoi externe, avec son dernier instantané (administrateur). */
+        get: operations["get_source"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime un tournoi externe : la source, ses événements et le tournoi local
+         *     (administrateur).
+         */
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-tournaments/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resynchronise un tournoi externe maintenant (administrateur). En cas d'échec de la source,
+         *     la réponse est quand même `200` : le dernier instantané reste servi, marqué `stale`, avec
+         *     l'erreur et la date de la prochaine tentative.
+         */
+        post: operations["sync_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envoie un lien de réinitialisation à l'adresse du compte.
+         * @description Répond 204 que l'adresse corresponde à un compte ou non.
+         */
+        post: operations["forgot_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste des jeux. */
+        get: operations["list_games"];
+        put?: never;
+        /** Crée un jeu (administrateur). */
+        post: operations["create_game"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exporte tous les jeux et leurs statistiques (administrateur). */
+        get: operations["export_games"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importe des jeux et leurs statistiques depuis un fichier JSON ou CSV (administrateur).
+         * @description Un jeu du fichier dont le nom (sans tenir compte de la casse) existe déjà met à jour ce
+         *     jeu ; sinon il est créé. Le fichier est validé en entier avant toute écriture.
+         */
+        post: operations["import_games"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{game_id}/stats/{stat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Lie une statistique à un jeu (administrateur). Sans effet si elle l'est déjà. */
+        put: operations["link_stat"];
+        post?: never;
+        /** Délie une statistique d'un jeu (administrateur). */
+        delete: operations["unlink_stat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{game_id}/stats/{stat_id}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options d'une statistique `select` pour un jeu, dans l'ordre d'affichage. */
+        get: operations["list_stat_options"];
+        /**
+         * Remplace les options d'une statistique `select` pour un jeu (administrateur).
+         * @description Chaque option a une clé stable (slug, identifiant stocké dans les résultats) et un libellé.
+         *     Les résultats déjà saisis gardent leur clé ; une clé retirée n'est plus acceptée pour de
+         *     nouveaux résultats.
+         */
+        put: operations["set_stat_options"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un jeu. */
+        get: operations["get_game"];
+        put?: never;
+        post?: never;
+        /** Supprime un jeu (administrateur). */
+        delete: operations["delete_game"];
+        options?: never;
+        head?: never;
+        /** Modifie un jeu (administrateur). */
+        patch: operations["update_game"];
+        trace?: never;
+    };
+    "/games/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statistiques d'un jeu. */
+        get: operations["list_game_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mes groupes. */
+        get: operations["my_groups"];
+        put?: never;
+        /** Crée un groupe ; l'appelant en est le propriétaire et le premier membre. */
+        post: operations["create_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un groupe dont je suis membre. */
+        get: operations["get_group"];
+        put?: never;
+        post?: never;
+        /** Supprime le groupe (propriétaire). Les points de chacun ne changent pas. */
+        delete: operations["delete_group"];
+        options?: never;
+        head?: never;
+        /** Renomme le groupe (propriétaire). */
+        patch: operations["rename_group"];
+        trace?: never;
+    };
+    "/groups/{id}/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement des membres du groupe : général, d'un tournoi ou d'une saison. */
+        get: operations["group_leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retire un membre : le propriétaire retire n'importe quel autre membre, un membre se retire
+         *     lui-même (quitter le groupe). Le propriétaire ne quitte pas son groupe : il le supprime.
+         */
+        delete: operations["remove_group_member"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{id}/tournaments/{tournament_id}/matches/{match_id}/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pronostics nommés des membres du groupe sur un match, une fois le match fermé. */
+        get: operations["group_match_predictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{id}/tournaments/{tournament_id}/pickem/questions/{question_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Réponses nommées des membres du groupe à une question de Pick'em, une fois la question fermée. */
+        get: operations["group_question_answers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -37,6 +627,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invitation-links/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolves an invitation link without revealing private resource data.
+         *     Unknown, expired, revoked and exhausted links all return 404.
+         */
+        get: operations["resolve_link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitation-links/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rejoint la ressource en acceptant un lien valide. Le lien est à usage limité : une fois
+         *     `max_uses` acceptations atteintes, il est épuisé.
+         */
+        post: operations["accept_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invitations reçues ou envoyées, paginées et filtrables par statut et par type. */
+        get: operations["list_invitations"];
+        put?: never;
+        /**
+         * Crée une invitation à un compte, ou un lien partageable.
+         * @description Équipe ou équipe de tournoi : réservé au propriétaire. Tournoi (solo, avant son ouverture ou
+         *     pendant les inscriptions) : réservé aux administrateurs.
+         */
+        post: operations["create_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une invitation, pour l'invitant, l'invité et les administrateurs. */
+        get: operations["get_invitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accepte l'invitation (invité uniquement) : l'adhésion ou l'inscription est créée, après
+         *     revalidation des règles de la ressource, dans la même transaction.
+         */
+        post: operations["accept_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse l'invitation (invité uniquement). */
+        post: operations["decline_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historique de l'invitation : création et chaque changement de statut. */
+        get: operations["list_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queues another delivery without extending the invitation lifetime. */
+        post: operations["resend_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Révoque l'invitation (invitant ou administrateur) ; son lien cesse aussitôt de fonctionner. */
+        post: operations["revoke_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement général des spectateurs, tous tournois confondus. */
+        get: operations["global_leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/login": {
         parameters: {
             query?: never;
@@ -48,6 +822,23 @@ export interface paths {
         put?: never;
         /** Échange des identifiants contre un jeton d'accès et un jeton de rafraîchissement. */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/login/2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Termine une connexion avec un code TOTP ou un code de récupération. */
+        post: operations["login_second_factor"];
         delete?: never;
         options?: never;
         head?: never;
@@ -68,6 +859,437 @@ export interface paths {
          *     autre compte (dans ce cas il n'est pas révoqué).
          */
         post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the authenticated owner's private account view. */
+        get: operations["get_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/awards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mes récompenses, tous tournois confondus. */
+        get: operations["my_awards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprime son propre compte et révoque ses jetons de rafraîchissement. */
+        delete: operations["delete_me"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tournois et matchs suivis par le compte, du plus récent au plus ancien. */
+        get: operations["my_follows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/mobile-tour/v1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_mobile_tour"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["advance_mobile_tour"];
+        trace?: never;
+    };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activité de spectateur du compte, de la plus récente à la plus ancienne. */
+        get: operations["my_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marque lus tous les éléments du compte. */
+        post: operations["read_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Non-lus du compte, pour le badge de l'application. */
+        get: operations["unread_counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marque un élément lu ; le refaire ne change rien. */
+        post: operations["read_one"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/push-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enregistre l'appareil courant pour les notifications push. Enregistrer deux fois le même
+         *     jeton est sans effet ; un jeton déjà lié à un autre compte lui est retiré (l'appareil a
+         *     changé de compte). Au-delà de 10 appareils, les plus anciens sont retirés.
+         */
+        post: operations["register_push_token"];
+        /** Révoque un appareil du compte (à la déconnexion, par exemple). */
+        delete: operations["revoke_push_token"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/score-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mon historique des points, par `id` croissant. */
+        get: operations["my_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Réglages du compte, toujours complets. */
+        get: operations["get_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie les réglages du compte (mise à jour partielle). */
+        patch: operations["update_settings"];
+        trace?: never;
+    };
+    "/me/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie son propre compte. Le rôle ne peut pas être changé ici. */
+        patch: operations["update_me"];
+        trace?: never;
+    };
+    "/pictures/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pictures/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_picture"];
+        put: operations["put_picture"];
+        post?: never;
+        delete: operations["delete_picture"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mes pronostics, du plus récent au plus ancien, éventuellement d'un seul tournoi. */
+        get: operations["my_predictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/pictures/tournaments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["public_picture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tournois publics (inscriptions ouvertes, en cours ou terminés), par date de début. */
+        get: operations["list_public_tournaments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un tournoi public. */
+        get: operations["get_public_tournament"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments/{id}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inscrits en lice d'un tournoi public (`registered` et `checked_in`), par date d'inscription. */
+        get: operations["public_participants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments/{id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement des joueurs d'un tournoi solo public. */
+        get: operations["public_ranking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments/{id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Étapes d'un tournoi public (déroulé du tournoi). */
+        get: operations["public_steps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments/{id}/steps/{step_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Matchs d'une étape d'un tournoi public : calendrier, résultats et chaînage du tableau
+         *     (`next_match_id`, `bracket`). Le détail par joueur des statistiques d'équipe n'est pas
+         *     exposé.
+         */
+        get: operations["public_matches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments/{id}/steps/{step_id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement de chaque groupe d'une étape d'un tournoi public. */
+        get: operations["public_step_ranking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tournaments/{id}/team-ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement des équipes d'un tournoi public. */
+        get: operations["public_team_ranking"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -103,8 +1325,1841 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Crée un compte. */
+        /** Crée un compte et renvoie directement les jetons, comme `/login`. */
         post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resend-verification-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choisit un nouveau mot de passe à partir du jeton reçu par e-mail.
+         * @description Les sessions ouvertes sont déconnectées (jetons de rafraîchissement révoqués).
+         */
+        post: operations["reset_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saisons, de la plus récente à la plus ancienne. */
+        get: operations["list_seasons"];
+        put?: never;
+        /** Crée une saison (administrateur). */
+        post: operations["create_season"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seasons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une saison et ses tournois. */
+        get: operations["get_season"];
+        put?: never;
+        post?: never;
+        /** Supprime une saison (administrateur) ; ses tournois et leurs points restent. */
+        delete: operations["delete_season"];
+        options?: never;
+        head?: never;
+        /** Modifie le nom et les dates d'une saison (administrateur). */
+        patch: operations["update_season"];
+        trace?: never;
+    };
+    "/seasons/{id}/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement des spectateurs sur les tournois de la saison. */
+        get: operations["season_leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seasons/{id}/tournaments/{tournament_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rattache un tournoi à la saison (administrateur) ; il quitte sa saison précédente. */
+        put: operations["add_tournament"];
+        post?: never;
+        /** Retire un tournoi de la saison (administrateur). */
+        delete: operations["remove_tournament"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste des statistiques. */
+        get: operations["list_stats"];
+        put?: never;
+        /** Crée une statistique (administrateur). */
+        post: operations["create_stat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exporte toutes les statistiques et leur liaison aux jeux (administrateur). */
+        get: operations["export_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importe des statistiques et leur liaison aux jeux depuis un fichier JSON ou CSV
+         *     (administrateur).
+         * @description Une statistique du fichier dont la clé existe déjà met à jour cette statistique ; sinon elle
+         *     est créée. Ses jeux liés sont remplacés par ceux du fichier, qui doivent tous exister. Le
+         *     fichier est validé en entier avant toute écriture.
+         */
+        post: operations["import_stats"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une statistique. */
+        get: operations["get_stat"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime une statistique et ses liaisons aux jeux (administrateur).
+         * @description Refusée tant que le barème d'un tournoi `ongoing` s'en sert.
+         */
+        delete: operations["delete_stat"];
+        options?: never;
+        head?: never;
+        /** Modifie une statistique (administrateur). */
+        patch: operations["update_stat"];
+        trace?: never;
+    };
+    "/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste des équipes globales. */
+        get: operations["list_teams"];
+        put?: never;
+        /** Crée une équipe ; l'appelant en devient le propriétaire et le premier membre. */
+        post: operations["create_team"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teams/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exporte toutes les équipes globales et leurs membres (administrateur). */
+        get: operations["export_teams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teams/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importe des équipes globales et leurs membres depuis un fichier JSON ou CSV (administrateur).
+         * @description Une équipe du fichier dont le jeu et le nom (sans tenir compte de la casse) existent déjà met
+         *     à jour cette équipe et **remplace** ses membres ; sinon elle est créée. Les jeux et les
+         *     comptes du fichier doivent exister. Le fichier est validé en entier avant toute écriture.
+         */
+        post: operations["import_teams"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teams/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une équipe globale. */
+        get: operations["get_team"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime une équipe et ses membres (propriétaire). Les équipes de tournoi copiées depuis
+         *     celle-ci sont conservées.
+         */
+        delete: operations["delete_team"];
+        options?: never;
+        head?: never;
+        /** Modifie une équipe (propriétaire). */
+        patch: operations["update_team"];
+        trace?: never;
+    };
+    "/teams/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Membres d'une équipe, actuels et anciens (`left_at` renseigné). */
+        get: operations["list_members"];
+        put?: never;
+        /** Ajoute directement un compte à l'équipe (administrateur uniquement). */
+        post: operations["add_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teams/{id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retire un membre de l'équipe (propriétaire) : il est conservé dans l'historique avec
+         *     `left_at`. Le propriétaire ne peut pas être retiré.
+         */
+        delete: operations["remove_member"];
+        options?: never;
+        head?: never;
+        /** Change le rôle d'un membre actif (propriétaire). Le rôle du propriétaire est fixe. */
+        patch: operations["update_member"];
+        trace?: never;
+    };
+    "/tournament-teams/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une équipe de tournoi. */
+        get: operations["get_tournament_team"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime une équipe de tournoi et ses membres (propriétaire). N'a aucun effet sur l'équipe
+         *     globale d'origine.
+         */
+        delete: operations["delete_tournament_team"];
+        options?: never;
+        head?: never;
+        /** Modifie une équipe de tournoi (propriétaire). N'a aucun effet sur l'équipe globale d'origine. */
+        patch: operations["update_tournament_team"];
+        trace?: never;
+    };
+    "/tournament-teams/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Membres d'une équipe de tournoi. */
+        get: operations["list_tournament_team_members"];
+        put?: never;
+        /** Ajoute directement un compte à l'équipe de tournoi (administrateur uniquement). */
+        post: operations["add_tournament_team_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournament-teams/{id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retire un membre de l'équipe de tournoi (propriétaire). Le propriétaire ne peut pas être
+         *     retiré.
+         */
+        delete: operations["remove_tournament_team_member"];
+        options?: never;
+        head?: never;
+        /** Change le rôle d'un membre (propriétaire). Le rôle du propriétaire est fixe. */
+        patch: operations["update_tournament_team_member"];
+        trace?: never;
+    };
+    "/tournament-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Modèles de tournoi (administrateur global). */
+        get: operations["list_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournament-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un modèle (administrateur global). */
+        get: operations["get_template"];
+        put?: never;
+        post?: never;
+        /** Supprime un modèle (administrateur global). */
+        delete: operations["delete_template"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournament-templates/{id}/tournaments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crée un tournoi `draft` depuis un modèle (administrateur global). */
+        post: operations["create_from_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste des tournois. */
+        get: operations["list_tournaments"];
+        put?: never;
+        /** Crée un tournoi au statut `draft`. Le créateur devient propriétaire. */
+        post: operations["create_tournament"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exporte tous les tournois, leur barème et leurs inscrits (administrateur). */
+        get: operations["export_tournaments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importe des tournois, leur barème et leurs inscrits depuis un fichier JSON ou CSV
+         *     (administrateur).
+         * @description Un tournoi du fichier dont le jeu et le nom (sans tenir compte de la casse) existent déjà met
+         *     à jour ce tournoi et **remplace** son barème, ses inscrits, ses équipes, ses étapes et ses
+         *     matchs ; sinon il est créé. Les jeux, statistiques (liées au jeu) et comptes du fichier
+         *     doivent exister, et un tournoi existant `ongoing` ou `finished` est refusé. Le fichier est
+         *     validé en entier avant toute écriture.
+         */
+        post: operations["import_tournaments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/import/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Applique un aperçu confirmé, en une seule transaction (administrateur).
+         * @description L'aperçu est à usage unique et refusé s'il est inconnu, expiré ou déjà appliqué (`410`), si le
+         *     fichier ou l'état de la base ont changé depuis (`409`, `import_preview_stale`), ou si l'import
+         *     remplace des données existantes sans `confirm_destructive` (`409`,
+         *     `import_confirmation_required`). Les résultats de matchs sont traités comme par l'API : points
+         *     d'après le barème, rangs, progression des vainqueurs, totaux et classement d'étape. En cas
+         *     d'erreur, rien n'est modifié.
+         */
+        post: operations["apply_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aperçu d'un import de tournois, sans rien écrire (administrateur).
+         * @description Lit et valide le fichier comme `POST /tournaments/import`, puis décrit les changements : ce qui
+         *     est créé, mis à jour, remplacé ou supprimé (barème, inscrits, équipes, étapes, matchs), les
+         *     conséquences en aval (résultats traités, classements recalculés, données écrasées), les
+         *     avertissements et les erreurs de validation. Un fichier valide reçoit un `preview_id` valable
+         *     dix minutes, à confirmer avec `POST /tournaments/import/apply` ; il est lié au fichier et à
+         *     l'état de la base, et refusé si l'un ou l'autre a changé.
+         */
+        post: operations["preview_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un tournoi. */
+        get: operations["get_tournament"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime un tournoi, ses équipes, son barème et ses inscriptions (administrateur). Un
+         *     tournoi en cours ne se supprime pas.
+         */
+        delete: operations["delete_tournament"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifie un tournoi (administrateur). Dès `ongoing`, la capacité et le mode de score
+         *     d'équipe sont verrouillés.
+         */
+        patch: operations["update_tournament"];
+        trace?: never;
+    };
+    "/tournaments/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Droits de l'appelant sur le tournoi (tout compte qui voit le tournoi). */
+        get: operations["my_access"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/awards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Récompenses d'un tournoi : titres et badges de ses spectateurs. */
+        get: operations["tournament_awards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/bracket-predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_brackets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/check-in/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clôture le pointage maintenant (organisateur), sans attendre `check_in_close_at` : les
+         *     inscrits `registered` qui n'ont pas pointé deviennent `absent`, puis la liste d'attente est
+         *     promue dans la limite de la capacité. Sans effet si la clôture a déjà été traitée. Renvoie le
+         *     tournoi.
+         */
+        post: operations["close_check_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instantané du tableau de bord en direct d'un tournoi. */
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duplique un tournoi (administrateur global) : configuration, barème et étapes, au statut
+         *     `draft`, sans inscrits ni résultats.
+         */
+        post: operations["duplicate_tournament"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Suit un tournoi : résultats de tous ses matchs et rappels avant chaque fermeture. */
+        put: operations["follow_tournament"];
+        post?: never;
+        /** Ne suit plus le tournoi (sans effet s'il n'était pas suivi). */
+        delete: operations["unfollow_tournament"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comptes invités à un tournoi `invitation_only` (organisateurs). */
+        get: operations["list_tournament_invitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/invitations/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Invite un compte : il voit alors le tournoi privé et peut s'y inscrire (organisateurs).
+         *     Sans effet si le compte est déjà invité.
+         */
+        put: operations["invite"];
+        post?: never;
+        /** Retire une invitation (organisateurs). */
+        delete: operations["uninvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement des spectateurs d'un tournoi : points des pronostics et du Pick'em. */
+        get: operations["tournament_leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/matches/{match_id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Suit un match : son résultat et un rappel avant la fermeture du pronostic. */
+        put: operations["follow_match"];
+        post?: never;
+        /** Ne suit plus le match (sans effet s'il n'était pas suivi). */
+        delete: operations["unfollow_match"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/matches/{match_id}/prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mon pronostic sur un match. */
+        get: operations["get_prediction"];
+        /** Crée ou remplace mon pronostic sur un match, tant qu'il n'est pas verrouillé. */
+        put: operations["put_prediction"];
+        post?: never;
+        /** Supprime mon pronostic sur un match, tant qu'il n'est pas verrouillé. */
+        delete: operations["delete_prediction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/matches/{match_id}/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pronostics de tous les spectateurs sur un match : leur nombre avant le verrouillage, le
+         *     détail et la répartition après.
+         */
+        get: operations["match_predictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inscrits du tournoi, par date d'inscription. */
+        get: operations["list_participants"];
+        put?: never;
+        /**
+         * Inscrit un joueur ou une équipe.
+         * @description Le tournoi doit être au statut `registration`, dans sa fenêtre d'inscription. En solo, le
+         *     joueur s'inscrit seul, ou pour une équipe du tournoi dont il est membre. Dans un tournoi
+         *     par équipes, le propriétaire inscrit son équipe, dont le nombre de titulaires doit être
+         *     compris entre `team_min_starters` et `team_max_starters` et le nombre de remplaçants ne pas
+         *     dépasser `team_max_substitutes`.
+         *
+         *     Le statut initial vaut `pending` si les inscriptions sont soumises à approbation
+         *     (`registration_policy` = `approval_required`), `registered` sinon, ou `waitlisted` quand la
+         *     capacité est atteinte et que la liste d'attente est activée ; sans liste d'attente, une
+         *     inscription au-delà de la capacité est refusée (409). Les `responses` sont validées contre
+         *     les `registration_fields` du tournoi.
+         */
+        post: operations["register_participant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/participants/{participant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retire une inscription (l'inscrit, le propriétaire de son équipe ou un administrateur).
+         *     Impossible une fois le tournoi `ongoing` : l'inscrit se retire alors avec le statut
+         *     `withdrawn`.
+         */
+        delete: operations["remove_participant"];
+        options?: never;
+        head?: never;
+        /**
+         * Change le statut d'un inscrit. Un administrateur fixe n'importe quel statut (disqualification,
+         *     correction) ; l'inscrit ou le propriétaire de son équipe peut seulement se retirer
+         *     (`withdrawn`).
+         */
+        patch: operations["update_participant"];
+        trace?: never;
+    };
+    "/tournaments/{id}/participants/{participant_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approuve une inscription `pending` (organisateur). L'inscrit devient `registered`, ou
+         *     `waitlisted` si le tournoi est complet et que la liste d'attente est activée ; sans liste
+         *     d'attente, le tournoi complet refuse l'approbation (409).
+         */
+        post: operations["approve_participant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/participants/{participant_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pointe un inscrit (l'inscrit, le propriétaire de son équipe, un arbitre ou un administrateur),
+         *     tant que le tournoi est au statut `registration` et dans la fenêtre de pointage
+         *     (`check_in_open_at` / `check_in_close_at`, appliquée côté serveur). Sans effet s'il est déjà
+         *     pointé ; seuls les inscrits au statut `registered` peuvent pointer.
+         */
+        post: operations["check_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/participants/{participant_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse une inscription `pending` ou `waitlisted` (organisateur). */
+        post: operations["reject_participant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/pickem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick'em du tournoi : ses questions, leur fermeture et mes réponses. */
+        get: operations["get_pickem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/pickem/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajoute une question au Pick'em, à partir d'un modèle disponible (administrateur). */
+        post: operations["create_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/pickem/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a question before answers open (administrator). */
+        delete: operations["delete_question"];
+        options?: never;
+        head?: never;
+        /** Changes points or closing time before answers open (administrator). */
+        patch: operations["update_question"];
+        trace?: never;
+    };
+    "/tournaments/{id}/pickem/questions/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Crée ou remplace ma réponse à une question, tant qu'elle est ouverte. */
+        put: operations["answer_question"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/pickem/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Modèles de question et leur disponibilité pour ce tournoi (administrateur). */
+        get: operations["list_pickem_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/prediction-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Réglages des pronostics du tournoi : le défaut, puis chaque étape avec sa valeur effective. */
+        get: operations["get_config"];
+        /** Règle le défaut du tournoi (administrateur). */
+        put: operations["put_tournament_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Classement des joueurs (tournoi solo), par points décroissants. Le gagnant est le premier
+         *     rang. Les inscrits retirés ou disqualifiés n'y figurent pas ; un tournoi par équipes n'a
+         *     pas de classement de joueurs. Les points viennent des résultats des étapes (#52) : tant
+         *     qu'aucun n'est enregistré, tous les joueurs sont à 0.
+         */
+        get: operations["player_ranking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/role-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal des attributions, révocations et transferts de rôles (organisateurs). */
+        get: operations["role_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Propriétaire, administrateurs et arbitres du tournoi (organisateurs). */
+        get: operations["list_roles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/roles/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Désigne (ou change) l'administrateur ou l'arbitre d'un tournoi (propriétaire). Le
+         *     propriétaire ne reçoit pas de rôle délégué.
+         */
+        put: operations["assign_role"];
+        post?: never;
+        /** Retire le rôle d'un compte sur le tournoi (propriétaire). */
+        delete: operations["revoke_role"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/scoring-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Barème du tournoi, par statistique. */
+        get: operations["list_scoring_rules"];
+        put?: never;
+        /** Ajoute une règle au barème (administrateur). Verrouillé dès `ongoing`. */
+        post: operations["create_scoring_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/scoring-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Retire une règle du barème (administrateur). Verrouillé dès `ongoing`. */
+        delete: operations["delete_scoring_rule"];
+        options?: never;
+        head?: never;
+        /** Remplace le calcul des points d'une règle (administrateur). Verrouillé dès `ongoing`. */
+        patch: operations["update_scoring_rule"];
+        trace?: never;
+    };
+    "/tournaments/{id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Source d'un tournoi importé (tout compte) ; `404` si le tournoi est géré localement. */
+        get: operations["tournament_source"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change le statut du tournoi (administrateur).
+         * @description Transitions : `draft` → `registration`, `registration` → `ongoing`, `ongoing` →
+         *     `finished`, et `draft`, `registration` ou `ongoing` → `cancelled`. Le passage en `ongoing`
+         *     exige au moins deux inscrits actifs (ni `withdrawn` ni `disqualified`) et, pour un tournoi
+         *     par équipes, un nombre de titulaires entre `team_min_starters` et `team_max_starters` (et pas
+         *     plus de `team_max_substitutes` remplaçants) dans chaque équipe inscrite. La clôture du
+         *     pointage est alors traitée (absents marqués, liste d'attente promue). Le
+         *     chaînage des étapes, s'il y en a, doit être valide (voir `POST /tournaments/{id}/steps`).
+         */
+        post: operations["set_status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Étapes du tournoi, par position. */
+        get: operations["list_steps"];
+        put?: never;
+        /**
+         * Crée une étape `pending` (administrateur). Le chaînage des étapes (capacité du tournoi,
+         *     qualifiés de l'étape précédente, un seul qualifié à la fin) est vérifié au passage du
+         *     tournoi en `ongoing`.
+         */
+        post: operations["create_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une étape. */
+        get: operations["get_step"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime une étape, ses groupes et ses participants (administrateur), tant que le tournoi
+         *     n'est pas `ongoing`.
+         */
+        delete: operations["delete_step"];
+        options?: never;
+        head?: never;
+        /** Modifie une étape (administrateur), tant que le tournoi n'est pas `ongoing`. */
+        patch: operations["update_step"];
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/bracket-prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_bracket"];
+        put: operations["put_bracket"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clôture l'étape (administrateur) : classe chaque groupe selon les points, qualifie les
+         *     `advance_per_group` premiers (`qualified`) et élimine les autres (`eliminated`), puis ouvre
+         *     l'étape suivante avec les qualifiés, tirés au sort dans ses groupes, si elle existe et si
+         *     leur nombre convient. À égalité de points, les critères `tiebreak` de l'étape départagent
+         *     (confrontation directe, différentiel de manches, Buchholz), puis l'ordre d'inscription ; les
+         *     qualifiés sont placés dans l'étape suivante selon `rules.qualification`. Le statut du tournoi
+         *     ne change pas : il se termine par `POST /tournaments/{id}/status`.
+         */
+        post: operations["close_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Génère les matchs de départ de l'étape lancée (administrateur).
+         * @description Selon le format : poule en duel → round-robin complet (`matches_per_group` aller-retour) ;
+         *     poule en ffa → `matches_per_group` manches réunissant tout le groupe ; suisse → première ronde
+         *     (les suivantes avec `POST .../rounds`) ; élimination simple ou double → tableau complet avec
+         *     byes pour les meilleures têtes de série, liens vainqueur/perdant et manche de « reset » de la
+         *     grande finale. Les participants sont placés d'après leurs têtes de série. Chaque match reçoit
+         *     la série (`best_of`) configurée pour sa ronde. Refusé s'il existe déjà des matchs.
+         */
+        post: operations["generate_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/generation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_step"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Matchs de l'étape, par groupe puis par manche, avec leurs participants. */
+        get: operations["list_matches"];
+        put?: never;
+        /** Crée un match `scheduled` dans un groupe de l'étape (administrateur). */
+        post: operations["create_match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un match avec ses participants. */
+        get: operations["get_match"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime un match `scheduled`, `ongoing` ou `cancelled` et ses participants (administrateur).
+         *     Un match `finished` compte dans les points de l'étape : il ne se supprime pas.
+         */
+        delete: operations["delete_match"];
+        options?: never;
+        head?: never;
+        /** Modifie un match `scheduled` ou `ongoing` (administrateur). */
+        patch: operations["update_match"];
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/correction-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_correction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["correct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/evidence/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put: operations["upload"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parties du match, par numéro, avec les résultats de leurs participants. */
+        get: operations["list_match_games"];
+        put?: never;
+        /**
+         * Ouvre la partie suivante d'un match `scheduled` ou `ongoing` (administrateur).
+         * @description Le match passe en `ongoing` s'il ne l'était pas ; la partie reprend ses participants, qui
+         *     doivent être au bon nombre. Une seule partie est ouverte à la fois, et jamais plus que
+         *     `best_of` : terminez la précédente d'abord.
+         */
+        post: operations["create_match_game"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une partie. */
+        get: operations["get_match_game"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime une partie en cours (administrateur). Une partie terminée compte dans le résultat
+         *     du match : elle ne se supprime pas.
+         */
+        delete: operations["delete_match_game"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games/{number}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Termine une partie en cours (administrateur) et, si elle décide la série, le match.
+         * @description Chaque participant doit avoir des statistiques ou un rang ; les rangs et résultats absents
+         *     sont déduits des points. Dès qu'un participant a gagné la majorité des parties (ou que
+         *     toutes sont jouées), le match se termine avec les statistiques et les points cumulés des
+         *     parties, un rang d'après les parties gagnées, et les mécanismes habituels : points de
+         *     l'étape, vainqueur placé dans le match suivant, clôture de l'étape.
+         */
+        post: operations["finish_game"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games/{number}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enregistre les attributs et les statistiques des participants d'une partie en cours
+         *     (administrateur) et calcule leurs points d'après le barème du tournoi.
+         * @description Les statistiques numériques seules entrent dans le barème ; les choix (`select`) et les
+         *     attributs (carte, MVP) sont validés d'après les options du jeu et les participants du match.
+         *     La partie se termine par `POST .../finish`.
+         */
+        put: operations["save_game_results"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enregistre les statistiques des participants d'un match `scheduled` ou `ongoing`
+         *     (administrateur) et calcule leurs points d'après le barème du tournoi.
+         * @description Les clés de `stats` sont les statistiques liées au jeu, avec une valeur numérique (0 à 100
+         *     pour un pourcentage). Le match se termine par `POST .../status`.
+         */
+        put: operations["save_results"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change le statut d'un match (administrateur) : `scheduled` → `ongoing` → `finished`, ou
+         *     `cancelled` tant qu'il n'est pas terminé. Un match peut aussi passer directement de
+         *     `scheduled` à `finished`.
+         * @description Lancer ou terminer un match exige le bon nombre de participants : exactement 2 en `duel`, de
+         *     2 à `group_size` en `ffa`. Pour le terminer, chaque participant doit avoir des statistiques
+         *     ou un rang ; les rangs et résultats absents sont déduits des points. En élimination, le
+         *     vainqueur (`win`) est placé dans le match suivant (`next_match_id`). Quand tous les matchs de
+         *     tous les groupes de l'étape sont terminés ou annulés, l'étape est clôturée (`step_closed`).
+         */
+        post: operations["set_match_status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/matches/{match_id}/workflow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_workflow"];
+        put?: never;
+        post: operations["update_workflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/prediction-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Règle une étape, qui l'emporte sur le défaut du tournoi (administrateur). Impossible une
+         *     fois l'étape commencée : les pronostics déjà posés ne changent pas de règle en route.
+         */
+        put: operations["put_step_config"];
+        post?: never;
+        /** Retire le réglage d'une étape : elle reprend celui du tournoi (administrateur). */
+        delete: operations["delete_step_config"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Classement de chaque groupe de l'étape. Vide tant que l'étape n'est pas lancée. */
+        get: operations["step_ranking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Génère la ronde suivante d'une étape suisse (administrateur) d'après le classement courant :
+         *     les participants se rencontrent dans leur groupe de points, sans revanche tant que c'est
+         *     possible ; un nombre impair donne un bye (victoire) au dernier du classement qui n'en a pas
+         *     encore eu. La ronde en cours doit être terminée et `matches_per_group` rondes ne peuvent pas
+         *     être dépassées.
+         */
+        post: operations["next_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/rounds/{round}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["schedule_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/steps/{step_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lance l'étape (administrateur) : fixe les têtes de série, répartit les participants dans les
+         *     groupes en serpentin puis ouvre l'étape (`ongoing`).
+         * @description L'étape 1 réunit les inscrits actifs du tournoi (ni `withdrawn` ni `disqualified`), les
+         *     suivantes les qualifiés de l'étape précédente. Le tournoi doit être `ongoing`, les étapes
+         *     précédentes `finished`, et leur chaînage valide. Il faut au moins deux participants par
+         *     groupe et au plus `group_count × group_size`. Les têtes de série suivent `rules.seeding` :
+         *     `manual` (corps `seed_order`, tous les participants), `random`, ou `ranking` (ordre de
+         *     qualification de l'étape précédente, ou points du tournoi s'ils départagent les inscrits ;
+         *     refusé sans classement fiable). Une étape précédente configurée en `rank` ou `group_rank`
+         *     impose cet ordre aux qualifiés (sauf seeding `manual`). Les matchs se génèrent ensuite
+         *     (`POST .../generate`) ou se créent à la main (`POST .../matches`).
+         */
+        post: operations["start_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/team-ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Classement des équipes, par points décroissants. Le gagnant est le premier rang.
+         * @description Dans un tournoi par équipes, l'équipe marque ses propres points. En solo, les points des
+         *     joueurs d'une même équipe sont agrégés selon `team_scoring_mode` (`sum`, `best` ou `top_n`) ;
+         *     avec `none`, le classement est vide.
+         */
+        get: operations["team_ranking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enregistre la configuration d'un tournoi comme modèle réutilisable (administrateur global). */
+        post: operations["save_as_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/transfer-ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfère la propriété du tournoi (propriétaire ou administrateur global). L'ancien
+         *     propriétaire devient administrateur du tournoi ; le nouveau perd son éventuel rôle délégué.
+         *     L'opération est atomique : si le propriétaire a changé entre-temps, elle échoue (409).
+         */
+        post: operations["transfer_ownership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/waiting-list/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promeut la liste d'attente (organisateur) : les inscrits `waitlisted` passent `registered`,
+         *     dans l'ordre d'inscription, tant qu'il reste des places. Renvoie les inscrits promus.
+         */
+        post: operations["promote_waiting_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{tournament_id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Équipes d'un tournoi. */
+        get: operations["list_tournament_teams"];
+        put?: never;
+        /**
+         * Inscrit une équipe à un tournoi.
+         * @description Avec `team_id`, copie l'équipe globale (nom, tag, photo, propriétaire, membres) : l'appelant
+         *     doit en être le propriétaire. Sans, crée une équipe de zéro dont l'appelant est le
+         *     propriétaire. Une équipe globale ne s'inscrit qu'une fois par tournoi et un joueur n'est que
+         *     dans une équipe par tournoi.
+         */
+        post: operations["create_tournament_team"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profil d'un compte. */
+        get: operations["get_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprime un compte (administrateur). */
+        delete: operations["delete_user"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie un compte (administrateur). */
+        patch: operations["update_user"];
+        trace?: never;
+    };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste des comptes. */
+        get: operations["list_users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verify_email"];
         delete?: never;
         options?: never;
         head?: never;
@@ -115,10 +3170,721 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Adhésion ou inscription obtenue en acceptant un lien. */
+        AcceptedLink: {
+            /** Format: uuid */
+            invitation_id: string;
+            /** Format: uuid */
+            resource_id: string;
+            role?: components["schemas"]["TeamRole"] | null;
+            type: components["schemas"]["InvitationType"];
+        };
+        /** @description Compte à ajouter à une équipe, avec son rôle (`member` ou `substitute`). */
+        AddMemberRequest: {
+            role: components["schemas"]["TeamRole"];
+            /** Format: uuid */
+            user_id: string;
+        };
+        Address: {
+            email: string;
+        };
+        AgendaMatch: {
+            /** Format: int32 */
+            best_of: number;
+            /** Format: int32 */
+            current_game_number?: number | null;
+            /** Format: uuid */
+            game_id: string;
+            game_name: string;
+            /** Format: uuid */
+            id: string;
+            match_type: components["schemas"]["MatchType"];
+            /** Format: int32 */
+            number?: number | null;
+            participants: components["schemas"]["AgendaParticipant"][];
+            predictable: boolean;
+            /** Format: int32 */
+            round?: number | null;
+            scheduled_at?: string | null;
+            started_at?: string | null;
+            status: components["schemas"]["MatchStatus"];
+            step_format: components["schemas"]["StepFormat"];
+            /** Format: uuid */
+            step_id: string;
+            /** Format: int32 */
+            step_position: number;
+            /** Format: uuid */
+            tournament_id: string;
+            tournament_name: string;
+        };
+        AgendaPage: {
+            items: components["schemas"]["AgendaMatch"][];
+            next_cursor?: string | null;
+        };
+        AgendaParticipant: {
+            /** Format: int32 */
+            games_won?: number | null;
+            image_url?: string | null;
+            name: string;
+            /** Format: uuid */
+            participant_id: string;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            rank?: number | null;
+            result?: components["schemas"]["MatchResult"] | null;
+            /** Format: uuid */
+            team_id?: string | null;
+        };
+        /** @description Réponse d'un spectateur à une question. */
+        Answer: {
+            /** @description `{"participant_id": "…"}` ou `{"participant_ids": ["…"]}` selon le modèle. */
+            answer: Record<string, never>;
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["PickOutcome"];
+            /** Format: double */
+            points: number;
+            /** Format: uuid */
+            question_id: string;
+            /** Format: uuid */
+            tournament_id: string;
+            updated_at: string;
+            /** Format: uuid */
+            user_id: string;
+        };
+        /** @description Réponse : un inscrit (`tournament_winner`, `top_scorer`) ou plusieurs (`step_qualifiers`). */
+        AnswerRequest: {
+            /** @description Clé d'une option, pour `most_picked`. */
+            choice?: string | null;
+            /**
+             * Format: int32
+             * @description Nombre entier, pour `total` ; zéro est une réponse valable.
+             */
+            count?: number | null;
+            /** Format: uuid */
+            participant_id?: string | null;
+            /** @description Plusieurs inscrits : `step_qualifiers` (sans ordre), `ranking` (du premier au dernier). */
+            participant_ids?: string[] | null;
+            /** @description Oui ou non, pour `yes_no`. */
+            yes?: boolean | null;
+        };
+        /** @description Confirmation d'un aperçu. */
+        ApplyRequest: {
+            /** @description Obligatoire quand l'aperçu `requires_confirmation`. */
+            confirm_destructive?: boolean;
+            /** Format: uuid */
+            preview_id: string;
+        };
+        Attendance: {
+            /** Format: uuid */
+            actor_id: string;
+            reason?: string | null;
+            status: components["schemas"]["AttendanceStatus"];
+            updated_at: string;
+        };
+        /** @enum {string} */
+        AttendanceStatus: "expected" | "present" | "late" | "absent" | "forfeit";
+        AuthorizationResponse: {
+            /** @description URL Google vers laquelle rediriger le navigateur. */
+            authorization_url: string;
+            /** @description À comparer au `state` reçu sur l'URL de retour, puis à renvoyer au serveur. */
+            state: string;
+        };
+        /** @description Récompense enregistrée. */
+        Award: {
+            awarded_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["AwardKind"];
+            /**
+             * Format: int32
+             * @description Palier d'une série ; `0` pour un titre.
+             */
+            level: number;
+            /** @description Instant de la révocation par une correction ; `null` tant qu'elle est acquise. */
+            revoked_at?: string | null;
+            /** Format: uuid */
+            tournament_id: string;
+            /** Format: uuid */
+            user_id: string;
+        };
+        /**
+         * @description Nature d'une récompense : `best_predictor` (meilleur pronostiqueur d'un tournoi terminé,
+         *     titre partagé par les ex æquo) ou `streak` (série de pronostics justes d'affilée, `level`
+         *     est le palier atteint).
+         * @enum {string}
+         */
+        AwardKind: "best_predictor" | "streak";
+        /**
+         * @description Tableau d'un match en double élimination.
+         * @enum {string}
+         */
+        Bracket: "winners" | "losers" | "grand_final";
+        BracketMatch: {
+            /** Format: double */
+            awarded_points?: number | null;
+            bracket?: components["schemas"]["Bracket"] | null;
+            /** @description The second grand-final match may be cancelled if the bracket does not reset. */
+            conditional: boolean;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number?: number | null;
+            outcome?: components["schemas"]["PickOutcome"] | null;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            round?: number | null;
+            slots: (components["schemas"]["Slot"] | null)[];
+            /** Format: uuid */
+            winner_id?: string | null;
+        };
+        BracketRequest: {
+            picks: components["schemas"]["Pick"][];
+        };
+        BracketSummary: {
+            locked: boolean;
+            locks_at?: string | null;
+            picked: number;
+            /**
+             * Format: double
+             * @description Sum of the weighted points of all competitive matches, excluding byes.
+             */
+            possible_points: number;
+            rounds: components["schemas"]["RoundScoring"][];
+            /** Format: uuid */
+            step_id: string;
+            /** Format: int32 */
+            step_position: number;
+            total: number;
+        };
+        BracketView: {
+            locked: boolean;
+            locks_at?: string | null;
+            matches: components["schemas"]["BracketMatch"][];
+            /** Format: uuid */
+            step_id: string;
+            /** Format: int32 */
+            step_position: number;
+        };
+        /**
+         * @description Pourquoi une question est annulée.
+         * @enum {string}
+         */
+        CancellationReason: "tournament_cancelled" | "subject_removed" | "data_unavailable";
+        CatalogTournament: (components["schemas"]["TournamentSettings"] & {
+            /** @description Instant où la clôture du pointage a été traitée (absents marqués, liste d'attente promue). */
+            check_in_settled_at?: string | null;
+            created_at: string;
+            description?: string | null;
+            end_date: string;
+            /** Format: uuid */
+            game_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Modèle réutilisable : jamais listé avec les tournois, jamais ouvert aux inscriptions. */
+            is_template: boolean;
+            /**
+             * Format: int32
+             * @description Égal à `group_count × group_size` de l'étape 1.
+             */
+            max_participants: number;
+            /** @example TFT Open */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Créateur du tournoi (ou propriétaire actuel après un transfert).
+             */
+            owner_id?: string | null;
+            participant_type: components["schemas"]["ParticipantType"];
+            picture_url?: string | null;
+            registration_close_at?: string | null;
+            registration_open_at?: string | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            start_date: string;
+            status: components["schemas"]["TournamentStatus"];
+            team_scoring_mode: components["schemas"]["TeamScoringMode"];
+            /**
+             * Format: int32
+             * @description Nombre de meilleurs scores retenus, renseigné si et seulement si le mode vaut `top_n`.
+             */
+            team_scoring_n?: number | null;
+            updated_at: string;
+        }) & {
+            game_name?: string | null;
+            source_provider?: string | null;
+            viewer_registered?: boolean | null;
+        };
+        /** @enum {string} */
+        ChangeAction: "create" | "update" | "replace" | "delete";
+        /** @description Préférences d'une catégorie ; un canal omis reste inchangé. */
+        ChannelPatch: {
+            email?: boolean | null;
+            push?: boolean | null;
+        };
+        /** @description Préférences d'une catégorie : un canal absent des réglages enregistrés est activé. */
+        ChannelPreferences: {
+            email: boolean;
+            push: boolean;
+        };
+        /** @description Résultat d'une clôture. */
+        CloseResponse: {
+            next_step?: components["schemas"]["Step"] | null;
+            /** @description L'étape clôturée. */
+            step: components["schemas"]["Step"];
+        };
+        ConfigRequest: {
+            /**
+             * Format: double
+             * @description Points du score exact d'une série (0 à 1000) ; 5 par défaut.
+             */
+            exact_score_bonus?: number | null;
+            /** @description Fermeture des pronostics de l'étape, RFC 3339 en UTC, dans le futur (étape seulement). */
+            locks_at?: string | null;
+            mode: components["schemas"]["PredictionMode"];
+            /**
+             * @description Coefficient de chaque ronde à partir de la première (au plus 32 valeurs de 0 exclu à
+             *     100) ; le dernier vaut pour les rondes suivantes. Vide : aucune pondération.
+             */
+            round_weights?: number[];
+            /**
+             * Format: double
+             * @description Points du bon vainqueur (0 exclu, 1000 au plus) ; 10 par défaut.
+             */
+            winner_points?: number | null;
+        };
+        /** @description Réglage effectif d'une portée : le défaut du tournoi ou une étape. */
+        ConfigView: {
+            /** @description `false` : aucun réglage enregistré à cette portée, valeurs héritées ou historiques. */
+            configured: boolean;
+            /** Format: double */
+            exact_score_bonus: number;
+            /** @description Fermeture enregistrée pour l'étape. */
+            locks_at?: string | null;
+            mode: components["schemas"]["PredictionMode"];
+            /**
+             * @description Fermeture effective des pronostics de l'étape en mode `bracket` : `locks_at`, sinon le
+             *     premier match prévu.
+             */
+            phase_locks_at?: string | null;
+            round_weights: number[];
+            /**
+             * Format: uuid
+             * @description Absent pour le défaut du tournoi.
+             */
+            step_id?: string | null;
+            /** Format: double */
+            winner_points: number;
+        };
+        /** @description Source configurée. */
+        ConnectorInfo: {
+            /**
+             * @description Ce que la source sait fournir (`search`, `url_resolution`, `phases`, `groups`,
+             *     `matches`, `games`, `characters`, `stages`, `seeds`, `standings`, `incremental_sync`).
+             */
+            capabilities: Record<string, never>;
+            /** @example start.gg */
+            display_name: string;
+            /** @example startgg */
+            id: string;
+        };
+        /** @description Nom du nouveau tournoi ou modèle, et dates facultatives (celles de la source par défaut). */
+        CopyRequest: {
+            end_date?: string | null;
+            /** @example TFT Open #2 */
+            name: string;
+            /** @description RFC 3339 en UTC. */
+            start_date?: string | null;
+        };
+        CorrectionInput: {
+            reason: string;
+            report: components["schemas"]["Report"];
+        };
+        CorrectionPreview: {
+            affected: components["schemas"]["Impact"][];
+            requires_resolution: boolean;
+            revision: string;
+        };
+        CorrectionRequest: {
+            /** Format: uuid */
+            operation_id: string;
+            reason: string;
+            report: components["schemas"]["Report"];
+            reset_downstream: boolean;
+            revision: string;
+        };
+        CreateGameRequest: {
+            description?: string | null;
+            /** @example Valorant */
+            name: string;
+        };
+        CreateInvitationRequest: {
+            /**
+             * Format: int64
+             * @description Validité en heures (celle par défaut du serveur si absente, plafonnée).
+             */
+            expires_in_hours?: number | null;
+            /**
+             * Format: int32
+             * @description Acceptations maximales d'un lien (1 par défaut, jusqu'à 1000). Réservé aux liens.
+             */
+            max_uses?: number | null;
+            /**
+             * Format: uuid
+             * @description Compte invité. Absent : une invitation par lien est créée et son jeton renvoyé une seule
+             *     fois.
+             */
+            recipient_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Équipe, équipe de tournoi ou tournoi selon `type`.
+             */
+            resource_id: string;
+            role?: components["schemas"]["TeamRole"] | null;
+            /** @description Ressource visée : `team`, `tournament_team` ou `tournament`. */
+            type: components["schemas"]["InvitationType"];
+        };
+        CreateMatchGameRequest: {
+            /**
+             * @description Attributs de la partie par clé de statistique de portée `match` : une option pour un
+             *     `select` (ex. la carte), un participant ou joueur pour un MVP.
+             */
+            attributes?: Record<string, never> | null;
+        };
+        CreateMatchRequest: {
+            /**
+             * Format: int32
+             * @description Longueur de la série : 1 (par défaut), 3 ou 5 parties.
+             * @example 3
+             */
+            best_of?: number | null;
+            bracket?: components["schemas"]["Bracket"] | null;
+            /**
+             * Format: uuid
+             * @description Groupe de l'étape où se joue le match.
+             */
+            group_id: string;
+            /**
+             * Format: uuid
+             * @description Match de la même étape où va le vainqueur, en élimination seulement.
+             */
+            next_match_id?: string | null;
+            /**
+             * @description Inscrits du groupe qui jouent le match : exactement 2 en `duel`, de 2 à `group_size` en
+             *     `ffa` au moment de le lancer. Vide pour un match d'élimination qui attend son vainqueur.
+             */
+            participant_ids?: string[] | null;
+            /**
+             * Format: int32
+             * @description N° de manche (`pool`), de ronde (`swiss`) ou de tour (élimination), à partir de 1.
+             * @example 1
+             */
+            round?: number | null;
+            /**
+             * @description Horodatage RFC 3339 en UTC (suffixe `Z`).
+             * @example 2026-11-14T18:00:00Z
+             */
+            scheduled_at?: string | null;
+        };
+        CreateQuestionRequest: {
+            kind: components["schemas"]["QuestionKind"];
+            /**
+             * @description Fermeture des réponses, RFC 3339 en UTC, dans le futur ; par défaut le début du tournoi.
+             * @example 2026-11-20T18:00:00Z
+             */
+            locks_at?: string | null;
+            /** @description Opening time; defaults to now. Questions become immutable when answers open. */
+            opens_at?: string | null;
+            /** @description `{"step_id": "…"}` pour `step_qualifiers`, rien pour les autres modèles. */
+            params?: Record<string, never> | null;
+            /**
+             * Format: int32
+             * @description Points d'une réponse entièrement juste (1 à 100) ; par défaut ceux du modèle.
+             */
+            points?: number | null;
+        };
+        /** @description Règle de barème : `linear` (`coefficient`) ou `table` (`points_table`). */
+        CreateScoringRuleRequest: {
+            /**
+             * Format: double
+             * @description Points par unité de la statistique, obligatoire avec `linear`.
+             */
+            coefficient?: number | null;
+            mode: components["schemas"]["ScoringMode"];
+            /** @description Objet valeur vers points, obligatoire avec `table`. */
+            points_table?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description Statistique convertie en points ; elle doit être liée au jeu du tournoi.
+             */
+            stat_id: string;
+        };
+        CreateStatRequest: {
+            /**
+             * @description Slug unique en minuscules, chiffres et `_` (ex. `kills`).
+             * @example kills
+             */
+            key: string;
+            /** @example Éliminations */
+            name: string;
+            scope?: components["schemas"]["StatScope"] | null;
+            /**
+             * @description `flat` (valeur brute), `percent` (pourcentage), `select` (choix parmi les options du jeu)
+             *     ou `mvp` (participant ou joueur désigné meilleur joueur de la partie).
+             */
+            type: components["schemas"]["StatType"];
+        };
+        CreateStepRequest: {
+            /**
+             * Format: int32
+             * @description Qualifiés par groupe, de 1 à `group_size`.
+             * @example 4
+             */
+            advance_per_group: number;
+            format: components["schemas"]["StepFormat"];
+            /**
+             * Format: int32
+             * @description Un seul groupe pour `swiss`, `single_elim` et `double_elim`.
+             * @example 4
+             */
+            group_count: number;
+            /**
+             * Format: int32
+             * @example 8
+             */
+            group_size: number;
+            match_type: components["schemas"]["MatchType"];
+            /**
+             * Format: int32
+             * @description Manches (`pool`) ou rondes (`swiss`) par groupe ; 1 par défaut.
+             */
+            matches_per_group?: number | null;
+            /**
+             * Format: int32
+             * @description Rang de l'étape dans le tournoi, à partir de 1 ; les positions se suivent sans trou.
+             * @example 1
+             */
+            position: number;
+            rules?: components["schemas"]["StepRules"] | null;
+            /**
+             * @description Critères de départage par priorité, en minuscules et underscores (ex. `wins`) ; huit au
+             *     plus, sans doublon. Ils seront évalués avec les résultats des matchs.
+             * @example [
+             *       "head_to_head",
+             *       "game_differential",
+             *       "buchholz"
+             *     ]
+             */
+            tiebreak?: string[] | null;
+        };
+        CreateTeamRequest: {
+            /**
+             * Format: uuid
+             * @description Jeu de l'équipe.
+             */
+            game_id: string;
+            /** @example Karmine Corp */
+            name: string;
+            /** @example KC */
+            tag?: string | null;
+        };
+        CreateTournamentRequest: components["schemas"]["SettingsRequest"] & {
+            description?: string | null;
+            /** @example 2026-11-15T22:00:00Z */
+            end_date: string;
+            /**
+             * Format: uuid
+             * @description Jeu du tournoi.
+             */
+            game_id: string;
+            /**
+             * Format: int32
+             * @description Nombre maximum d'inscrits (joueurs en `solo`, équipes en `team`).
+             * @example 32
+             */
+            max_participants: number;
+            /** @example TFT Open */
+            name: string;
+            participant_type: components["schemas"]["ParticipantType"];
+            registration_close_at?: string | null;
+            registration_open_at?: string | null;
+            /**
+             * @description Horodatages RFC 3339 en UTC (suffixe `Z`).
+             * @example 2026-11-14T18:00:00Z
+             */
+            start_date: string;
+            team_scoring_mode?: components["schemas"]["TeamScoringMode"] | null;
+            /**
+             * Format: int32
+             * @description Nombre de meilleurs scores retenus : obligatoire avec `top_n`, interdit sinon.
+             */
+            team_scoring_n?: number | null;
+        };
+        /**
+         * @description Inscription d'une équipe à un tournoi : soit par copie d'une équipe globale (`team_id`), soit
+         *     de zéro (`name`).
+         */
+        CreateTournamentTeamRequest: {
+            /**
+             * @description Membres de l'équipe globale à copier (le propriétaire l'est toujours) ; tous les membres
+             *     actifs par défaut. Ils doivent être membres actifs de l'équipe globale.
+             */
+            member_ids?: string[] | null;
+            /** @description Nom de l'équipe créée de zéro ; l'appelant en est le propriétaire. */
+            name?: string | null;
+            tag?: string | null;
+            /**
+             * Format: uuid
+             * @description Équipe globale à copier ; l'appelant doit en être le propriétaire. Exclut `name` et `tag`.
+             */
+            team_id?: string | null;
+        };
+        /** @description Invitation créée ; `token` et `link` n'existent que pour un lien et ne sont montrés qu'ici. */
+        CreatedInvitation: components["schemas"]["Invitation"] & {
+            /** @description Lien partageable `{origine publique}/invite/{jeton}`. */
+            link?: string | null;
+            /** @description Jeton secret du lien, à ne partager qu'avec les invités : il n'est pas récupérable. */
+            token?: string | null;
+        };
         Credentials: {
+            /** Format: email */
+            email: string;
             /** Format: password */
             password: string;
-            /** @example alice */
+        };
+        DashboardLeaderboards: {
+            /** @description Classement du groupe demandé sur ce tournoi ; absent sans `group_id`. */
+            group?: components["schemas"]["LeaderboardRow"][] | null;
+            overall: components["schemas"]["LeaderboardRow"][];
+            tournament: components["schemas"]["LeaderboardRow"][];
+        };
+        /** @description Vues bornées par `limit` des matchs, pour le fil du direct. */
+        DashboardMatches: {
+            /** @description Matchs en cours. */
+            current: components["schemas"]["MatchDetail"][];
+            /** @description Derniers résultats, du plus récent au plus ancien. */
+            finished: components["schemas"]["MatchDetail"][];
+            /**
+             * @description Prochains matchs, par heure prévue (les matchs sans heure à la fin), puis étape, ronde et
+             *     numéro.
+             */
+            upcoming: components["schemas"]["MatchDetail"][];
+        };
+        /** @description Instantané du tableau de bord. */
+        DashboardSnapshot: {
+            /** @description Heure du serveur à laquelle l'instantané a été calculé. */
+            generated_at: string;
+            leaderboards: components["schemas"]["DashboardLeaderboards"];
+            matches: components["schemas"]["DashboardMatches"];
+            pick_splits: components["schemas"]["PickSplit"][];
+            questions: components["schemas"]["QuestionStats"][];
+            steps: components["schemas"]["DashboardStep"][];
+            tournament: components["schemas"]["DashboardTournament"];
+        };
+        /** @description Une étape, le classement de chacun de ses groupes et tous ses matchs. */
+        DashboardStep: {
+            /**
+             * Format: int32
+             * @description Participants qualifiés par groupe, au plus `group_size`.
+             */
+            advance_per_group: number;
+            /** @description Horodatages RFC 3339 en UTC. */
+            created_at: string;
+            format: components["schemas"]["StepFormat"];
+            /**
+             * Format: int32
+             * @description Un seul groupe pour `swiss`, `single_elim` et `double_elim`.
+             */
+            group_count: number;
+            /** Format: int32 */
+            group_size: number;
+            /** Format: uuid */
+            id: string;
+            match_type: components["schemas"]["MatchType"];
+            /**
+             * Format: int32
+             * @description Nombre de manches (`pool`) ou de rondes (`swiss`) par groupe.
+             */
+            matches_per_group: number;
+            /**
+             * Format: int32
+             * @description Rang de l'étape dans le tournoi, à partir de 1.
+             */
+            position: number;
+            /** @description Têtes de série, qualification, séries et barème de l'étape. */
+            rules: components["schemas"]["StepRules"];
+            status: components["schemas"]["StepStatus"];
+            /**
+             * @description Critères de départage, par ordre de priorité.
+             * @example [
+             *       "wins",
+             *       "best_placement"
+             *     ]
+             */
+            tiebreak: string[];
+            /** Format: uuid */
+            tournament_id: string;
+            updated_at: string;
+        } & {
+            groups: components["schemas"]["GroupRanking"][];
+            /**
+             * @description Tous les matchs de l'étape, par groupe, ronde et numéro, sans limite : de quoi
+             *     reconstruire le tableau (`next_match_id`) ou la liste par ronde.
+             */
+            matches: components["schemas"]["MatchDetail"][];
+        };
+        DashboardTournament: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            status: components["schemas"]["TournamentStatus"];
+        };
+        /** @enum {string} */
+        Direction: "incoming" | "outgoing";
+        Dispute: {
+            /** Format: uuid */
+            actor_id: string;
+            created_at: string;
+            decision?: components["schemas"]["DisputeDecision"] | null;
+            evidence: string[];
+            /** Format: uuid */
+            id: string;
+            reason: string;
+            /** Format: uuid */
+            submission_id?: string | null;
+        };
+        DisputeDecision: {
+            accepted: boolean;
+            /** Format: uuid */
+            actor_id: string;
+            decided_at: string;
+            reason: string;
+        };
+        Document: {
+            tournaments: components["schemas"]["ExportedTournament"][];
+            /** Format: int32 */
+            version: number;
+        };
+        DuelScore: {
+            /** Format: int32 */
+            loser_games: number;
+            /** Format: int32 */
+            winner_games: number;
+        };
+        /** @description Étape qu'une question `step_qualifiers` peut viser. */
+        EligibleStep: {
+            /** @description Qualifiés à pronostiquer (`advance_per_group × group_count`). */
+            expected: number;
+            /** Format: int32 */
+            position: number;
+            /** Format: uuid */
+            step_id: string;
+        };
+        Enrollment: {
+            email: string;
+            password: string;
             username: string;
         };
         /** @description Corps de toute réponse d'erreur. Documentation uniquement : `ApiError` construit le JSON. */
@@ -134,14 +3900,2212 @@ export interface components {
             } | null;
             message: string;
         };
+        /** @description Épreuve d'un tournoi externe (documentation). */
+        EventRefSchema: {
+            /** Format: int32 */
+            entrant_count?: number | null;
+            external_id: string;
+            game?: string | null;
+            name: string;
+            /** Format: int64 */
+            starts_at?: number | null;
+            /** @example created */
+            state: string;
+            url?: string | null;
+        };
+        EvidenceInfo: {
+            filename: string;
+            /** Format: uuid */
+            id: string;
+            media_type: string;
+            size: number;
+        };
+        ExportedGame: {
+            description?: string;
+            images?: string[];
+            name: string;
+            /** @description Statistiques du jeu, opaques pour ce niveau. */
+            stats?: unknown[];
+        };
+        ExportedMember: {
+            /** @description Horodatage RFC 3339 en UTC ; l'instant de l'import s'il est absent. */
+            joined_at?: string | null;
+            /** @description Renseigné quand le membre a quitté l'équipe. */
+            left_at?: string | null;
+            role: components["schemas"]["TeamRole"];
+            username: string;
+        };
+        ExportedParticipant: {
+            /** @description Horodatage RFC 3339 en UTC ; l'instant de l'import s'il est absent. */
+            registered_at?: string | null;
+            /** @description Réponses aux champs d'inscription du tournoi. */
+            responses?: Record<string, never> | null;
+            status?: components["schemas"]["ParticipantStatus"] | null;
+            /** @description Rang (à partir de 0) de l'équipe dans `teams`. */
+            team?: number | null;
+            /** @description Nom d'utilisateur du joueur ; absent pour une équipe inscrite seule. */
+            user?: string | null;
+        };
+        ExportedRule: {
+            /** Format: double */
+            coefficient?: number | null;
+            mode: components["schemas"]["ScoringMode"];
+            points_table?: Record<string, never> | null;
+            /** @description Clé de la statistique. */
+            stat: string;
+        };
+        /** @description Configuration d'un tournoi dans un fichier. */
+        ExportedSettings: {
+            check_in_close_at?: string | null;
+            check_in_open_at?: string | null;
+            location?: string | null;
+            mode?: components["schemas"]["TournamentMode"] | null;
+            registration_fields?: components["schemas"]["RegistrationField"][] | null;
+            registration_policy?: components["schemas"]["RegistrationPolicy"] | null;
+            rules?: string | null;
+            /** Format: int32 */
+            team_max_starters?: number | null;
+            /** Format: int32 */
+            team_max_substitutes?: number | null;
+            /** Format: int32 */
+            team_min_starters?: number | null;
+            visibility?: components["schemas"]["Visibility"] | null;
+            waiting_list_enabled?: boolean | null;
+        };
+        ExportedStat: {
+            /** @description Noms des jeux auxquels la statistique est liée. */
+            games?: string[];
+            key: string;
+            name: string;
+            /** @description Options d'une statistique `select`, par nom de jeu lié. */
+            options?: {
+                [key: string]: components["schemas"]["StatOption"][];
+            };
+            /** @description `participant` s'il est absent. */
+            scope?: components["schemas"]["StatScope"];
+            type: components["schemas"]["StatType"];
+        };
+        ExportedTeam: {
+            /** @description Nom du jeu de l'équipe. */
+            game: string;
+            members: components["schemas"]["ExportedMember"][];
+            name: string;
+            /** @description Nom d'utilisateur du propriétaire. */
+            owner: string;
+            picture_url?: string | null;
+            tag?: string | null;
+        };
+        ExportedTournament: {
+            description?: string | null;
+            end_date: string;
+            /** @description Nom du jeu du tournoi. */
+            game: string;
+            /** @description Matchs du tournoi, opaques pour ce niveau. */
+            matches?: Record<string, never>[];
+            /** Format: int32 */
+            max_participants: number;
+            name: string;
+            participant_type: components["schemas"]["ParticipantType"];
+            participants?: components["schemas"]["ExportedParticipant"][];
+            registration_close_at?: string | null;
+            registration_open_at?: string | null;
+            scoring_rules?: components["schemas"]["ExportedRule"][];
+            /** @description Configuration ; les valeurs par défaut s'appliquent si elle est absente. */
+            settings?: components["schemas"]["ExportedSettings"];
+            /** @description Horodatages RFC 3339 en UTC (suffixe `Z`). */
+            start_date: string;
+            status?: components["schemas"]["TournamentStatus"] | null;
+            /** @description Étapes du tournoi, opaques pour ce niveau. */
+            steps?: Record<string, never>[];
+            team_scoring_mode?: components["schemas"]["TeamScoringMode"] | null;
+            /** Format: int32 */
+            team_scoring_n?: number | null;
+            /**
+             * Format: int32
+             * @description Ancien format : titulaires par équipe (équivaut à `team_min_starters` et
+             *     `team_max_starters`). Jamais écrit à l'export.
+             */
+            team_size?: number | null;
+            /** @description Équipes du tournoi, opaques pour ce niveau. */
+            teams?: Record<string, never>[];
+        };
+        /** @enum {string} */
+        FeederResult: "winner" | "loser";
+        /**
+         * @description Type d'un champ d'inscription personnalisé.
+         * @enum {string}
+         */
+        FieldType: "text" | "number" | "select" | "boolean";
+        /** @description Tournoi (`match_id` nul) ou match suivi par un spectateur. */
+        Follow: {
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description Match suivi ; absent quand c'est tout le tournoi qui est suivi.
+             */
+            match_id?: string | null;
+            /** Format: uuid */
+            tournament_id: string;
+        };
+        ForgotPasswordRequest: {
+            /**
+             * Format: email
+             * @example alice@example.com
+             */
+            email: string;
+        };
+        /** @enum {string} */
+        Format: "json" | "csv";
+        Game: {
+            description: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Références des images ; la première sert de visuel principal. */
+            images: string[];
+            /** @example League of Legends */
+            name: string;
+        };
+        /** @description Résultat de la fin d'une partie. */
+        GameOutcome: {
+            game: components["schemas"]["MatchGame"];
+            match: ({
+                /**
+                 * Format: int32
+                 * @description Longueur de la série : 1, 3 ou 5 parties. `round` reste la ronde du tournoi.
+                 * @example 1
+                 */
+                best_of: number;
+                bracket?: components["schemas"]["Bracket"] | null;
+                created_at: string;
+                ended_at?: string | null;
+                /** Format: uuid */
+                game_id: string;
+                /**
+                 * Format: uuid
+                 * @description Groupe de l'étape.
+                 */
+                group_id?: string | null;
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Match où va le perdant, en double élimination.
+                 */
+                loser_next_match_id?: string | null;
+                /** Format: int32 */
+                loser_next_slot?: number | null;
+                /**
+                 * Format: uuid
+                 * @description Match où va le vainqueur, en élimination.
+                 */
+                next_match_id?: string | null;
+                /**
+                 * Format: int32
+                 * @description Emplacement (1 ou 2) du vainqueur dans le match suivant.
+                 */
+                next_slot?: number | null;
+                /**
+                 * Format: int32
+                 * @description Rang du match dans sa ronde, pour les matchs générés.
+                 */
+                number?: number | null;
+                /**
+                 * Format: int32
+                 * @description N° de manche (`pool`), de ronde (`swiss`) ou de tour (élimination), à partir de 1.
+                 */
+                round?: number | null;
+                /** @description Horodatages RFC 3339 en UTC. */
+                scheduled_at?: string | null;
+                started_at?: string | null;
+                status: components["schemas"]["MatchStatus"];
+                /**
+                 * Format: uuid
+                 * @description Étape du match.
+                 */
+                step_id: string;
+                updated_at: string;
+            } & {
+                /** @description Parties de la série, par numéro ; vide pour un match saisi directement. */
+                games: components["schemas"]["MatchGame"][];
+                /**
+                 * @description Résultats du match : saisis directement (`best_of` = 1 sans partie) ou agrégés depuis les
+                 *     parties terminées.
+                 */
+                participants: components["schemas"]["MatchParticipant"][];
+            }) & Record<string, never>;
+            /** @description `true` quand cette partie a décidé la série : le match est alors `finished`. */
+            series_finished: boolean;
+            step_closed?: components["schemas"]["CloseResponse"] | null;
+        };
+        /** @description Résultat d'un participant dans la partie. Il remplace le précédent. */
+        GameResultEntry: {
+            /**
+             * Format: uuid
+             * @description Inscrit au tournoi (`tournament_participant.id`), participant du match.
+             */
+            participant_id: string;
+            /**
+             * Format: int32
+             * @description Place dans la partie, de 1 au nombre de participants. Calculée d'après les points si
+             *     aucun participant n'en a, à la fin de la partie.
+             */
+            rank?: number | null;
+            result?: components["schemas"]["MatchResult"] | null;
+            /**
+             * @description Valeur de chaque statistique du jeu de portée `participant`, par clé : un nombre pour une
+             *     statistique numérique, la clé d'une option pour un `select`. Pour une équipe,
+             *     `{"total": {...}, "players": {"<user_id>": {...}}}`.
+             */
+            stats: Record<string, never>;
+        };
+        /** @description Résultats à enregistrer ; ceux des participants non listés ne changent pas. */
+        GameResultsRequest: {
+            /** @description Remplace les attributs de la partie s'il est présent. */
+            attributes?: Record<string, never> | null;
+            results?: components["schemas"]["GameResultEntry"][];
+        };
+        /**
+         * @description Match produit par la génération automatique. `next` et `loser_next` désignent (rang dans la
+         *     liste générée, emplacement 1 ou 2).
+         */
+        GeneratedMatch: {
+            /** Format: int32 */
+            best_of: number;
+            bracket?: components["schemas"]["Bracket"] | null;
+            /**
+             * Format: double
+             * @description Match exempt (bye) : il se termine aussitôt, son unique participant gagne et marque
+             *     `bye_points`.
+             */
+            bye_points?: number | null;
+            /** Format: uuid */
+            group_id: string;
+            loser_next?: [
+                number,
+                number
+            ] | null;
+            next?: [
+                number,
+                number
+            ] | null;
+            /** Format: int32 */
+            number: number;
+            /** @description Inscrits déjà placés, avec leur emplacement. */
+            participants: [
+                string,
+                number | null
+            ][];
+            /** Format: int32 */
+            round: number;
+        };
+        /** @description Server-generated initial pairings and their confirmation fingerprint. */
+        GenerationPreview: {
+            matches: components["schemas"]["GeneratedMatch"][];
+            revision: string;
+        };
+        /** @description Optional revision preserves compatibility with existing generation clients. */
+        GenerationRequest: {
+            revision?: string | null;
+        };
+        /** @description Matchs créés par une génération. */
+        GenerationResponse: {
+            matches: components["schemas"]["MatchDetail"][];
+        };
+        /** @description Réponses des membres du groupe à une question. */
+        GroupAnswers: {
+            /** @description Réponses des membres ; vide avant le verrouillage. */
+            answers: components["schemas"]["NamedAnswer"][];
+            /** @description Les réponses ne sont nommées qu'une fois la question fermée. */
+            locked: boolean;
+        };
+        /** @description Membre d'un groupe. */
+        GroupMember: {
+            /** Format: uuid */
+            user_id: string;
+            username?: string | null;
+        };
+        /** @description Pronostics des membres du groupe sur un match. */
+        GroupPredictions: {
+            /** @description Les pronostics ne sont nommés qu'une fois le match fermé. */
+            locked: boolean;
+            /** @description Pronostics des membres ; vide avant le verrouillage. */
+            predictions: components["schemas"]["NamedPrediction"][];
+        };
+        GroupPreview: {
+            index: number;
+            participants: components["schemas"]["PlacementPreview"][];
+        };
+        /** @description Classement d'un groupe. */
+        GroupRanking: {
+            /** Format: uuid */
+            group_id: string;
+            /**
+             * Format: int32
+             * @description Rang du groupe dans l'étape, à partir de 1.
+             */
+            index: number;
+            participants: components["schemas"]["RankedParticipant"][];
+        };
+        GroupRequest: {
+            /** @description Nom du groupe (1 à 100 caractères). */
+            name: string;
+        };
+        /** @description Groupe d'amis, vu par un de ses membres. */
+        GroupView: {
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            members: components["schemas"]["GroupMember"][];
+            name: string;
+            /** Format: uuid */
+            owner_id: string;
+            updated_at: string;
+        };
+        Impact: {
+            archived: boolean;
+            bracket?: components["schemas"]["Bracket"] | null;
+            /** Format: int32 */
+            group_index?: number | null;
+            /** Format: uuid */
+            match_id: string;
+            /** Format: int32 */
+            number?: number | null;
+            /** Format: int32 */
+            round?: number | null;
+            status: components["schemas"]["MatchStatus"];
+            /** Format: uuid */
+            step_id: string;
+            /** Format: int32 */
+            step_position?: number | null;
+        };
+        /** @description Aperçu d'un import : rien n'a été écrit. */
+        ImportPreview: {
+            /** @description Erreurs de validation du fichier. */
+            errors: string[];
+            /**
+             * Format: int64
+             * @description Durée de validité restante de l'aperçu, en secondes.
+             */
+            expires_in?: number | null;
+            /**
+             * Format: uuid
+             * @description Identifiant à usage unique à confirmer (`POST /tournaments/import/apply`) ; absent si le
+             *     fichier est invalide.
+             */
+            preview_id?: string | null;
+            /** @description Vrai si la confirmation doit être explicite (`confirm_destructive`). */
+            requires_confirmation: boolean;
+            tournaments: components["schemas"]["TournamentChanges"][];
+            /** @description Faux si le fichier a des erreurs : il ne peut pas être appliqué. */
+            valid: boolean;
+            /** @description Écarts à connaître avant d'appliquer (données remplacées, valeurs recalculées). */
+            warnings: string[];
+        };
+        /** @description Résultat d'un import. */
+        ImportReport: {
+            created: number;
+            updated: number;
+        };
+        ImportRequest: {
+            /** @description Épreuves à importer (`external_id` renvoyés par `POST /connectors/resolve`). */
+            event_ids: string[];
+            /**
+             * Format: uuid
+             * @description Jeu local auquel rattacher le tournoi.
+             */
+            game_id: string;
+            /** @description Nom local ; par défaut celui de la source. */
+            name?: string | null;
+            /**
+             * @description Page du tournoi chez la source.
+             * @example https://www.start.gg/tournament/genesis-10
+             */
+            url: string;
+        };
+        /** @description Élément de la boîte de réception. */
+        InboxItem: {
+            category: string;
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Type d'événement du catalogue (`prediction.points`, `award.granted`, …). */
+            kind: string;
+            /** @description Page à ouvrir. */
+            path?: string | null;
+            /** @description Identifiants et valeurs du fait (match, question, ligne d'historique, raison…). */
+            payload: Record<string, never>;
+            /** @description `null` tant que l'élément n'est pas lu. */
+            read_at?: string | null;
+        };
+        /** @description Invitation, sans jamais l'empreinte ni la valeur du jeton de son lien. */
+        Invitation: {
+            created_at: string;
+            /** @description Horodatages RFC 3339 en UTC. */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            inviter_id: string;
+            /** @description `true` pour une invitation par lien partageable. */
+            is_link: boolean;
+            /**
+             * Format: int32
+             * @description Nombre maximal d'acceptations d'un lien ; `null` pour une invitation à un compte ou un
+             *     lien sans limite.
+             */
+            max_uses?: number | null;
+            /**
+             * Format: uuid
+             * @description Compte invité ; `null` pour une invitation par lien.
+             */
+            recipient_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Équipe, équipe de tournoi, tournoi ou groupe d'amis visé selon `type`.
+             */
+            resource_id: string;
+            /** @description Instant où l'invitation a quitté le statut `pending`. */
+            responded_at?: string | null;
+            role?: components["schemas"]["TeamRole"] | null;
+            status: components["schemas"]["InvitationStatus"];
+            type: components["schemas"]["InvitationType"];
+            updated_at: string;
+            /**
+             * Format: int32
+             * @description Nombre d'acceptations déjà enregistrées.
+             */
+            uses: number;
+        };
+        /** @description Ligne de l'historique d'une invitation. */
+        InvitationEvent: {
+            /**
+             * Format: uuid
+             * @description Auteur du fait ; `null` pour une expiration.
+             */
+            actor_id?: string | null;
+            created_at: string;
+            kind: components["schemas"]["InvitationEventKind"];
+        };
+        /**
+         * @description Fait tracé dans l'historique d'une invitation.
+         * @enum {string}
+         */
+        InvitationEventKind: "created" | "accepted" | "declined" | "revoked" | "expired";
+        /** @description Ce que révèle un lien à son porteur authentifié : rien de privé. */
+        InvitationLinkPreview: {
+            expires_at: string;
+            inviter_username: string;
+            /** @description Nom de l'équipe, de l'équipe de tournoi ou du tournoi. */
+            resource_name: string;
+            role?: components["schemas"]["TeamRole"] | null;
+            type: components["schemas"]["InvitationType"];
+        };
+        InvitationPage: {
+            items: components["schemas"]["Invitation"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description Nombre total d'invitations correspondant aux filtres.
+             */
+            total: number;
+        };
+        /**
+         * @description Statut d'une invitation ; seul `pending` peut encore changer.
+         * @enum {string}
+         */
+        InvitationStatus: "pending" | "accepted" | "declined" | "revoked" | "expired";
+        /**
+         * @description Ressource à laquelle l'invitation donne accès.
+         * @enum {string}
+         */
+        InvitationType: "team" | "tournament_team" | "tournament" | "group";
+        /**
+         * @description Langue de l'interface et des notifications.
+         * @enum {string}
+         */
+        Language: "fr" | "en" | "es";
+        /** @description Ligne d'un classement des spectateurs. */
+        LeaderboardRow: {
+            /**
+             * Format: int64
+             * @description Pronostics et réponses justes, même en partie.
+             */
+            correct: number;
+            /** Format: double */
+            points: number;
+            /**
+             * Format: int64
+             * @description Rang ; les ex æquo partagent le même (1, 2, 2, 4).
+             */
+            rank: number;
+            /**
+             * Format: int64
+             * @description Pronostics et réponses tranchés.
+             */
+            resolved: number;
+            /** Format: uuid */
+            user_id: string;
+            username?: string | null;
+        };
+        /** @description Une ligne de l'historique des points d'un spectateur. */
+        LedgerEntry: {
+            created_at: string;
+            /**
+             * Format: int64
+             * @description Rang croissant : curseur de reprise après une reconnexion.
+             */
+            id: number;
+            new_outcome: components["schemas"]["PickOutcome"];
+            /** Format: double */
+            new_points: number;
+            old_outcome: components["schemas"]["PickOutcome"];
+            /** Format: double */
+            old_points: number;
+            reason: components["schemas"]["LedgerReason"];
+            /** @description Révision des données de compétition qui a produit le changement, quand elle est connue. */
+            revision?: string | null;
+            source: components["schemas"]["LedgerSource"];
+            /**
+             * Format: uuid
+             * @description Pronostic ou réponse noté.
+             */
+            source_id: string;
+            /**
+             * Format: uuid
+             * @description Match (pronostic) ou question (réponse).
+             */
+            subject_id: string;
+            /** Format: uuid */
+            tournament_id: string;
+            /** Format: uuid */
+            user_id: string;
+        };
+        /**
+         * @description Pourquoi les points ont changé : `result` (un pronostic en attente est tranché),
+         *     `correction` (un pronostic déjà tranché change) ou `cancelled` (il ne compte plus).
+         * @enum {string}
+         */
+        LedgerReason: "result" | "correction" | "cancelled";
+        /**
+         * @description Ce qui a été noté : un pronostic de match ou une réponse de Pick'em.
+         * @enum {string}
+         */
+        LedgerSource: "prediction" | "answer";
+        LinkRequest: {
+            code: string;
+            /** @description Code TOTP ou de récupération, exigé si la double authentification est active. */
+            second_factor?: string | null;
+            state: string;
+        };
+        /** @description Réponse d'une connexion : les jetons, ou un défi de second facteur. */
+        LoginResponse: components["schemas"]["TokenResponse"] | components["schemas"]["MfaChallengeResponse"];
+        /** @description Éléments marqués lus. */
+        Marked: {
+            /** Format: int64 */
+            marked: number;
+        };
+        MatchAction: {
+            /** Format: int32 */
+            duration_minutes?: number | null;
+            /** @enum {string} */
+            kind: "schedule";
+            scheduled_at?: string | null;
+            station?: string | null;
+            venue?: string | null;
+        } | {
+            /** @enum {string} */
+            kind: "call";
+        } | {
+            /** @enum {string} */
+            kind: "delay";
+            /** Format: int32 */
+            minutes: number;
+            reason: string;
+        } | {
+            /** @enum {string} */
+            kind: "attendance";
+            /** Format: uuid */
+            participant_id: string;
+            reason?: string | null;
+            status: components["schemas"]["AttendanceStatus"];
+        } | {
+            /** @enum {string} */
+            kind: "submit";
+            report: components["schemas"]["Report"];
+        } | {
+            /** @enum {string} */
+            kind: "confirm";
+            /** Format: uuid */
+            submission_id: string;
+        } | {
+            evidence: string[];
+            /** @enum {string} */
+            kind: "dispute";
+            reason: string;
+            /** Format: uuid */
+            submission_id?: string | null;
+        } | {
+            accepted: boolean;
+            /** Format: uuid */
+            dispute_id: string;
+            /** @enum {string} */
+            kind: "resolve";
+            reason: string;
+            /** Format: uuid */
+            submission_id: string;
+        } | {
+            /** @enum {string} */
+            kind: "adjudicate";
+            reason: string;
+            report: components["schemas"]["Report"];
+        };
+        MatchAuditEntry: {
+            action: string;
+            /** Format: uuid */
+            actor_id: string;
+            after: unknown;
+            before: unknown;
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            reason?: string | null;
+        };
+        /** @description Un match avec ses participants et ses parties. */
+        MatchDetail: {
+            /**
+             * Format: int32
+             * @description Longueur de la série : 1, 3 ou 5 parties. `round` reste la ronde du tournoi.
+             * @example 1
+             */
+            best_of: number;
+            bracket?: components["schemas"]["Bracket"] | null;
+            created_at: string;
+            ended_at?: string | null;
+            /** Format: uuid */
+            game_id: string;
+            /**
+             * Format: uuid
+             * @description Groupe de l'étape.
+             */
+            group_id?: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Match où va le perdant, en double élimination.
+             */
+            loser_next_match_id?: string | null;
+            /** Format: int32 */
+            loser_next_slot?: number | null;
+            /**
+             * Format: uuid
+             * @description Match où va le vainqueur, en élimination.
+             */
+            next_match_id?: string | null;
+            /**
+             * Format: int32
+             * @description Emplacement (1 ou 2) du vainqueur dans le match suivant.
+             */
+            next_slot?: number | null;
+            /**
+             * Format: int32
+             * @description Rang du match dans sa ronde, pour les matchs générés.
+             */
+            number?: number | null;
+            /**
+             * Format: int32
+             * @description N° de manche (`pool`), de ronde (`swiss`) ou de tour (élimination), à partir de 1.
+             */
+            round?: number | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            scheduled_at?: string | null;
+            started_at?: string | null;
+            status: components["schemas"]["MatchStatus"];
+            /**
+             * Format: uuid
+             * @description Étape du match.
+             */
+            step_id: string;
+            updated_at: string;
+        } & {
+            /** @description Parties de la série, par numéro ; vide pour un match saisi directement. */
+            games: components["schemas"]["MatchGame"][];
+            /**
+             * @description Résultats du match : saisis directement (`best_of` = 1 sans partie) ou agrégés depuis les
+             *     parties terminées.
+             */
+            participants: components["schemas"]["MatchParticipant"][];
+        };
+        /** @description Partie d'un match, numérotée à partir de 1. */
+        MatchGame: {
+            /** @description Statistiques de portée `match` : carte, MVP... par clé de statistique. */
+            attributes: Record<string, never>;
+            created_at: string;
+            ended_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            match_id: string;
+            /**
+             * Format: int32
+             * @description N° de la partie dans la série, à partir de 1.
+             */
+            number: number;
+            participants: components["schemas"]["MatchGameParticipant"][];
+            started_at?: string | null;
+            /** @description `ongoing` ou `finished` (`scheduled` et `cancelled` ne servent qu'aux imports). */
+            status: components["schemas"]["MatchStatus"];
+            updated_at: string;
+        };
+        /** @description Résultats d'un participant dans une partie. */
+        MatchGameParticipant: {
+            /**
+             * Format: uuid
+             * @description Inscrit au tournoi (`tournament_participant.id`).
+             */
+            participant_id: string;
+            /**
+             * Format: double
+             * @description Calculés à partir des seules statistiques numériques et du barème du tournoi.
+             */
+            points: number;
+            /** Format: int32 */
+            rank?: number | null;
+            result?: components["schemas"]["MatchResult"] | null;
+            /**
+             * @description Valeurs par clé de statistique, comme `MatchParticipant.stats` (même structure
+             *     `total`/`players` pour une équipe), avec en plus les statistiques `select` du participant.
+             */
+            stats: Record<string, never>;
+        };
+        /** @description Résultat d'un changement de statut. */
+        MatchOutcome: ({
+            /**
+             * Format: int32
+             * @description Longueur de la série : 1, 3 ou 5 parties. `round` reste la ronde du tournoi.
+             * @example 1
+             */
+            best_of: number;
+            bracket?: components["schemas"]["Bracket"] | null;
+            created_at: string;
+            ended_at?: string | null;
+            /** Format: uuid */
+            game_id: string;
+            /**
+             * Format: uuid
+             * @description Groupe de l'étape.
+             */
+            group_id?: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Match où va le perdant, en double élimination.
+             */
+            loser_next_match_id?: string | null;
+            /** Format: int32 */
+            loser_next_slot?: number | null;
+            /**
+             * Format: uuid
+             * @description Match où va le vainqueur, en élimination.
+             */
+            next_match_id?: string | null;
+            /**
+             * Format: int32
+             * @description Emplacement (1 ou 2) du vainqueur dans le match suivant.
+             */
+            next_slot?: number | null;
+            /**
+             * Format: int32
+             * @description Rang du match dans sa ronde, pour les matchs générés.
+             */
+            number?: number | null;
+            /**
+             * Format: int32
+             * @description N° de manche (`pool`), de ronde (`swiss`) ou de tour (élimination), à partir de 1.
+             */
+            round?: number | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            scheduled_at?: string | null;
+            started_at?: string | null;
+            status: components["schemas"]["MatchStatus"];
+            /**
+             * Format: uuid
+             * @description Étape du match.
+             */
+            step_id: string;
+            updated_at: string;
+        } & {
+            /** @description Parties de la série, par numéro ; vide pour un match saisi directement. */
+            games: components["schemas"]["MatchGame"][];
+            /**
+             * @description Résultats du match : saisis directement (`best_of` = 1 sans partie) ou agrégés depuis les
+             *     parties terminées.
+             */
+            participants: components["schemas"]["MatchParticipant"][];
+        }) & {
+            step_closed?: components["schemas"]["CloseResponse"] | null;
+        };
+        /** @description Participant d'un match avec ses statistiques et ses points. */
+        MatchParticipant: {
+            /**
+             * Format: int32
+             * @description Manches gagnées dans une série (BO3, BO5).
+             */
+            games_won?: number | null;
+            /** Format: uuid */
+            match_id: string;
+            /**
+             * Format: uuid
+             * @description Inscrit au tournoi (`tournament_participant.id`).
+             */
+            participant_id: string;
+            /**
+             * Format: double
+             * @description Calculés à partir de `stats` et du barème du tournoi.
+             */
+            points: number;
+            /** Format: int32 */
+            rank?: number | null;
+            result?: components["schemas"]["MatchResult"] | null;
+            /**
+             * Format: int32
+             * @description Emplacement (1 ou 2) dans le match, pour les tableaux.
+             */
+            slot?: number | null;
+            /**
+             * @description Valeurs par clé de statistique, ex. `{"placement": 2, "kills": 7}` ; pour une équipe,
+             *     `{"total": {...}, "players": {"<user_id>": {...}}}`.
+             */
+            stats: Record<string, never>;
+        };
+        /**
+         * @description Pronostics d'un match, agrégés : avant le verrouillage, seul leur nombre est connu. Les
+         *     choix nommés ne se voient qu'entre amis d'un groupe privé ([`groups`](crate::groups)).
+         */
+        MatchPredictions: {
+            count: number;
+            /**
+             * @description Nombre de pronostics par vainqueur choisi (duel), ou par premier du classement (FFA) ;
+             *     vide avant le verrouillage.
+             */
+            distribution: Record<string, never>;
+            /** Format: double */
+            exact_score_bonus: number;
+            locked: boolean;
+            /** @description Earliest effective deadline, where scheduled or configured. */
+            locks_at?: string | null;
+            mode: components["schemas"]["PredictionMode"];
+            /**
+             * Format: int32
+             * @description Number of games the winner must win for an exact score to be available.
+             */
+            score_wins_required?: number | null;
+            /**
+             * Format: double
+             * @description Effective points for this match, with its round weight already applied.
+             */
+            winner_points: number;
+        };
+        MatchPreview: {
+            /** @description One-based position in the stage's import plan. */
+            index: number;
+            next?: number | null;
+            participants: components["schemas"]["ResultPreview"][];
+            status: string;
+        };
+        /**
+         * @description Issue d'un participant dans un match.
+         * @enum {string}
+         */
+        MatchResult: "win" | "loss" | "draw";
+        MatchRoute: {
+            /** Format: uuid */
+            match_id: string;
+            /** Format: uuid */
+            step_id: string;
+        };
+        MatchSchedule: {
+            called_at?: string | null;
+            /** Format: int32 */
+            delay_minutes: number;
+            /** Format: int32 */
+            duration_minutes?: number | null;
+            round_default?: boolean;
+            scheduled_at?: string | null;
+            station?: string | null;
+            venue?: string | null;
+        };
+        /** @description Résultat d'un participant : ses statistiques et ce qui en est déduit. */
+        MatchScore: {
+            /** Format: int32 */
+            games_won?: number | null;
+            /** Format: uuid */
+            participant_id: string;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            rank?: number | null;
+            result?: components["schemas"]["MatchResult"] | null;
+            /**
+             * Format: int32
+             * @description Emplacement dans le match ; conservé tel quel quand il est absent.
+             */
+            slot?: number | null;
+            stats: unknown;
+        };
+        MatchScreenContext: {
+            /** Format: int32 */
+            group_index?: number | null;
+            identities: {
+                [key: string]: components["schemas"]["MatchScreenIdentity"];
+            };
+            names: {
+                [key: string]: string;
+            };
+            numbers: {
+                [key: string]: number;
+            };
+            step: components["schemas"]["Step"];
+            tournament_name: string;
+        };
+        MatchScreenDetail: ({
+            /**
+             * Format: int32
+             * @description Longueur de la série : 1, 3 ou 5 parties. `round` reste la ronde du tournoi.
+             * @example 1
+             */
+            best_of: number;
+            bracket?: components["schemas"]["Bracket"] | null;
+            created_at: string;
+            ended_at?: string | null;
+            /** Format: uuid */
+            game_id: string;
+            /**
+             * Format: uuid
+             * @description Groupe de l'étape.
+             */
+            group_id?: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Match où va le perdant, en double élimination.
+             */
+            loser_next_match_id?: string | null;
+            /** Format: int32 */
+            loser_next_slot?: number | null;
+            /**
+             * Format: uuid
+             * @description Match où va le vainqueur, en élimination.
+             */
+            next_match_id?: string | null;
+            /**
+             * Format: int32
+             * @description Emplacement (1 ou 2) du vainqueur dans le match suivant.
+             */
+            next_slot?: number | null;
+            /**
+             * Format: int32
+             * @description Rang du match dans sa ronde, pour les matchs générés.
+             */
+            number?: number | null;
+            /**
+             * Format: int32
+             * @description N° de manche (`pool`), de ronde (`swiss`) ou de tour (élimination), à partir de 1.
+             */
+            round?: number | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            scheduled_at?: string | null;
+            started_at?: string | null;
+            status: components["schemas"]["MatchStatus"];
+            /**
+             * Format: uuid
+             * @description Étape du match.
+             */
+            step_id: string;
+            updated_at: string;
+        } & {
+            /** @description Parties de la série, par numéro ; vide pour un match saisi directement. */
+            games: components["schemas"]["MatchGame"][];
+            /**
+             * @description Résultats du match : saisis directement (`best_of` = 1 sans partie) ou agrégés depuis les
+             *     parties terminées.
+             */
+            participants: components["schemas"]["MatchParticipant"][];
+        }) & {
+            context?: components["schemas"]["MatchScreenContext"] | null;
+        };
+        MatchScreenIdentity: {
+            image_url?: string | null;
+            name: string;
+            /** Format: uuid */
+            participant_id: string;
+            /** Format: uuid */
+            team_id?: string | null;
+        };
+        /**
+         * @description Cycle de vie d'un match.
+         * @enum {string}
+         */
+        MatchStatus: "scheduled" | "ongoing" | "finished" | "cancelled";
+        MatchStatusRequest: {
+            /** @description `ongoing`, `finished` ou `cancelled`. */
+            status: components["schemas"]["MatchStatus"];
+        };
+        /**
+         * @description Un match oppose deux participants (`duel`) ou tous ceux du groupe (`ffa`).
+         * @enum {string}
+         */
+        MatchType: "duel" | "ffa";
+        MatchWorkflow: {
+            attendance: {
+                [key: string]: components["schemas"]["Attendance"];
+            };
+            disputes: components["schemas"]["Dispute"][];
+            history: components["schemas"]["MatchAuditEntry"][];
+            receipts: components["schemas"]["OperationReceipt"][];
+            /** Format: int64 */
+            revision: number;
+            schedule: components["schemas"]["MatchSchedule"];
+            submissions: components["schemas"]["ResultSubmission"][];
+        };
+        /** @description Second facteur exigé : présenter `mfa_token` et un code à `POST /login/2fa`. */
+        MfaChallengeResponse: {
+            /**
+             * Format: int64
+             * @description Durée de validité du défi, en secondes.
+             */
+            expires_in: number;
+            /** @description Toujours `true`. */
+            mfa_required: boolean;
+            mfa_token: string;
+        };
+        MfaLogin: {
+            /** @description Code TOTP à 6 chiffres, ou code de récupération. */
+            code: string;
+            /** @description Jeton renvoyé par `/login` ou `/auth/google/callback`. */
+            mfa_token: string;
+        };
+        /**
+         * @description Ce que l'appelant peut faire sur le tournoi : les clients affichent ou masquent les actions
+         *     d'après cette réponse (le serveur vérifie toujours chaque requête).
+         */
+        MyAccess: {
+            /** @description Désigner les administrateurs et arbitres, transférer la propriété. */
+            can_assign_roles: boolean;
+            /**
+             * @description Dupliquer le tournoi et en faire un modèle (création réservée aux administrateurs
+             *     globaux).
+             */
+            can_duplicate: boolean;
+            /** @description Modifier le tournoi, gérer les inscriptions et la liste d'attente. */
+            can_manage: boolean;
+            /** @description Pointer les inscrits et arbitrer. */
+            can_referee: boolean;
+            /** @description Administrateur global (droits sur tous les tournois). */
+            global_admin: boolean;
+            /**
+             * @description Rôle propre au tournoi : `owner`, `admin`, `referee`, ou `null`.
+             * @example admin
+             */
+            role?: string | null;
+        };
+        NamedAnswer: {
+            /** @description `{"participant_id": "…"}` ou `{"participant_ids": ["…"]}` selon le modèle. */
+            answer: Record<string, never>;
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["PickOutcome"];
+            /** Format: double */
+            points: number;
+            /** Format: uuid */
+            question_id: string;
+            /** Format: uuid */
+            tournament_id: string;
+            updated_at: string;
+            /** Format: uuid */
+            user_id: string;
+        } & {
+            username?: string | null;
+        };
+        NamedPrediction: {
+            /**
+             * Format: uuid
+             * @description Present only on full-phase picks, independently of individual match predictions.
+             */
+            bracket_step_id?: string | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            match_id: string;
+            outcome: components["schemas"]["PickOutcome"];
+            /**
+             * Format: double
+             * @description Points gagnés ; 0 tant que le match n'est pas résolu.
+             */
+            points: number;
+            /** @description Inscrits dans l'ordre pronostiqué, en FFA. */
+            ranking?: string[] | null;
+            score?: components["schemas"]["DuelScore"] | null;
+            /** Format: uuid */
+            tournament_id: string;
+            updated_at: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description Inscrit pronostiqué vainqueur (`tournament_participant.id`), en duel.
+             */
+            winner_id?: string | null;
+        } & {
+            username?: string | null;
+        };
+        /** @description Options de la ronde suivante. */
+        NextRoundRequest: {
+            /** @description Accepte une revanche quand aucun appariement sans revanche n'existe ; refusé sinon. */
+            allow_rematches?: boolean;
+        };
+        OAuthCallback: {
+            /** @description Paramètre `code` reçu sur l'URL de retour. */
+            code: string;
+            /** @description Paramètre `state` reçu sur l'URL de retour. */
+            state: string;
+        };
+        OperationReceipt: {
+            fingerprint: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description Options d'une statistique `select` pour un jeu. */
+        OptionsRequest: {
+            /** @description Remplace toutes les options du jeu, dans l'ordre d'affichage. */
+            options: components["schemas"]["StatOption"][];
+        };
+        OverviewParticipant: {
+            /** @description Nom affiché d'un inscrit importé (son nom chez la source). */
+            display_name?: string | null;
+            /** @description Inscrit importé d'une source externe, sans compte local : son identifiant chez la source. */
+            external_id?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Horodatage RFC 3339 en UTC. */
+            registered_at: string;
+            /** @description Réponses aux champs d'inscription personnalisés (`registration_fields`), par clé. */
+            responses: Record<string, never>;
+            status: components["schemas"]["ParticipantStatus"];
+            /** Format: uuid */
+            tournament_id: string;
+            /** Format: uuid */
+            tournament_team_id?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+        } & {
+            viewer_team_role?: components["schemas"]["TeamRole"] | null;
+        };
+        /** @description Une valeur permise pour le réglage `param` d'une question. */
+        ParamOption: {
+            key: string;
+            label: string;
+            param: string;
+        };
+        /**
+         * @description Inscription : un joueur (`user_id`, l'appelant par défaut), une équipe de tournoi
+         *     (`tournament_team_id`) ou un joueur qui marque pour son équipe (les deux).
+         */
+        ParticipantRegistrationRequest: {
+            /** @description Réponses aux champs d'inscription du tournoi (`registration_fields`), par clé. */
+            responses?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description Équipe du tournoi : obligatoire pour un tournoi par équipes, facultative en solo.
+             */
+            tournament_team_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Joueur inscrit ; seul un administrateur peut en désigner un autre que lui. Interdit
+             *     pour un tournoi par équipes.
+             */
+            user_id?: string | null;
+        };
+        /**
+         * @description Situation d'un inscrit dans le tournoi. `Pending`, `Rejected` et `Waitlisted` précèdent
+         *     l'inscription effective ; `Absent` suit une clôture du pointage sans pointage.
+         * @enum {string}
+         */
+        ParticipantStatus: "pending" | "rejected" | "waitlisted" | "registered" | "checked_in" | "absent" | "disqualified" | "withdrawn";
+        ParticipantStatusRequest: {
+            status: components["schemas"]["ParticipantStatus"];
+        };
+        /**
+         * @description Qui s'inscrit : des joueurs un par un, ou des équipes.
+         * @enum {string}
+         */
+        ParticipantType: "solo" | "team";
+        Pick: {
+            /** Format: uuid */
+            match_id: string;
+            /** Format: uuid */
+            winner_id: string;
+        };
+        /**
+         * @description Issue d'un pronostic ou d'une réponse de Pick'em.
+         * @enum {string}
+         */
+        PickOutcome: "pending" | "correct" | "partial" | "incorrect" | "void";
+        /** @description Répartition agrégée des pronostics d'un match fermé. */
+        PickSplit: {
+            /** @description Nombre de pronostics. */
+            count: number;
+            /** @description Pronostics par vainqueur choisi (duel) ou par premier du classement (FFA). */
+            distribution: Record<string, never>;
+            /** Format: uuid */
+            match_id: string;
+        };
+        Picture: {
+            data_url: string;
+        };
+        PictureInput: {
+            /** @description Static PNG, JPEG or WebP, up to 2 MiB and 4096 pixels per side. */
+            data_url?: string | null;
+            /** @description Alternative to data_url. Identifier from GET /pictures/defaults. */
+            preset?: string | null;
+        };
+        /** @enum {string} */
+        PictureKind: "users" | "teams" | "tournament-teams" | "tournaments" | "games";
+        PlacementPreview: {
+            name: string;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            rank?: number | null;
+            /** Format: int32 */
+            seed?: number | null;
+            status: string;
+        };
+        /**
+         * @description Plateforme d'un appareil enregistré pour le push.
+         * @enum {string}
+         */
+        Platform: "ios" | "android";
+        /** @description Rang d'un joueur ; les ex æquo partagent le même rang. */
+        PlayerRank: {
+            /** @description Nom d'un inscrit importé (sans compte local). */
+            display_name?: string | null;
+            /** Format: uuid */
+            participant_id: string;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            rank: number;
+            /**
+             * Format: uuid
+             * @description Équipe pour laquelle le joueur marque, le cas échéant.
+             */
+            tournament_team_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Compte du joueur ; absent pour un inscrit importé d'une source externe.
+             */
+            user_id?: string | null;
+        };
+        PredictionContext: {
+            locked: boolean;
+            /** Format: int32 */
+            match_number?: number | null;
+            names: Record<string, never>;
+            scheduled_at?: string | null;
+            /** Format: uuid */
+            step_id?: string | null;
+            tournament_name: string;
+        };
+        PredictionHistory: {
+            /**
+             * Format: uuid
+             * @description Present only on full-phase picks, independently of individual match predictions.
+             */
+            bracket_step_id?: string | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            match_id: string;
+            outcome: components["schemas"]["PickOutcome"];
+            /**
+             * Format: double
+             * @description Points gagnés ; 0 tant que le match n'est pas résolu.
+             */
+            points: number;
+            /** @description Inscrits dans l'ordre pronostiqué, en FFA. */
+            ranking?: string[] | null;
+            score?: components["schemas"]["DuelScore"] | null;
+            /** Format: uuid */
+            tournament_id: string;
+            updated_at: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description Inscrit pronostiqué vainqueur (`tournament_participant.id`), en duel.
+             */
+            winner_id?: string | null;
+        } & {
+            context?: components["schemas"]["PredictionContext"] | null;
+        };
+        /**
+         * @description Forme des pronostics d'un tournoi ou d'une étape.
+         * @enum {string}
+         */
+        PredictionMode: "match" | "bracket" | "combined";
+        /** @description Pronostic : le vainqueur d'un duel ou le classement d'un FFA, l'un des deux seulement. */
+        PredictionRequest: {
+            /**
+             * @description Inscrits du match dans l'ordre pronostiqué, du premier au dernier (FFA) ; au moins un,
+             *     distincts.
+             */
+            ranking?: string[] | null;
+            score?: components["schemas"]["DuelScore"] | null;
+            /**
+             * Format: uuid
+             * @description Inscrit pronostiqué vainqueur, participant du match (duel).
+             */
+            winner_id?: string | null;
+        };
+        /** @description Un pronostic avec l'état du match. */
+        PredictionView: {
+            /**
+             * Format: uuid
+             * @description Present only on full-phase picks, independently of individual match predictions.
+             */
+            bracket_step_id?: string | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            match_id: string;
+            outcome: components["schemas"]["PickOutcome"];
+            /**
+             * Format: double
+             * @description Points gagnés ; 0 tant que le match n'est pas résolu.
+             */
+            points: number;
+            /** @description Inscrits dans l'ordre pronostiqué, en FFA. */
+            ranking?: string[] | null;
+            score?: components["schemas"]["DuelScore"] | null;
+            /** Format: uuid */
+            tournament_id: string;
+            updated_at: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description Inscrit pronostiqué vainqueur (`tournament_participant.id`), en duel.
+             */
+            winner_id?: string | null;
+        } & {
+            /** @description Le pronostic ne peut plus changer. */
+            locked: boolean;
+        };
+        Preset: {
+            data_url: string;
+            id: string;
+        };
+        /** @description Un inscrit : un joueur (nom d'utilisateur) ou une équipe (nom d'équipe). */
+        PublicParticipant: {
+            /**
+             * Format: uuid
+             * @description Inscription ; relie les classements et les matchs.
+             */
+            id: string;
+            /** @description `player` ou `team`. */
+            kind: string;
+            name: string;
+            status: components["schemas"]["ParticipantStatus"];
+            /** @description Nom de l'équipe pour laquelle un joueur marque, le cas échéant. */
+            team?: string | null;
+        };
+        PublicPlayerRank: {
+            /** Format: uuid */
+            participant_id: string;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            rank: number;
+            username: string;
+        };
+        /** @description Un tournoi tel que le voit un visiteur. */
+        PublicTournament: components["schemas"]["TournamentSettings"] & {
+            description?: string | null;
+            end_date: string;
+            /** Format: uuid */
+            game_id: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            max_participants: number;
+            name: string;
+            participant_type: components["schemas"]["ParticipantType"];
+            picture_url?: string | null;
+            registration_close_at?: string | null;
+            registration_open_at?: string | null;
+            start_date: string;
+            status: components["schemas"]["TournamentStatus"];
+        };
+        /** @description Appareil enregistré. Le jeton n'est jamais renvoyé. */
+        PushRegistration: {
+            /** Format: uuid */
+            id: string;
+            platform: components["schemas"]["Platform"];
+        };
+        /**
+         * @description Comment les qualifiés d'une étape sont placés dans l'étape suivante.
+         * @enum {string}
+         */
+        QualificationPlacement: "random" | "rank" | "group_rank";
+        /** @description Question de Pick'em d'un tournoi. */
+        Question: {
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["QuestionKind"];
+            locks_at: string;
+            /** @description Fin des réponses, RFC 3339 en UTC. */
+            opens_at: string;
+            /** @description Réglages du modèle, ex. `{"step_id": "…"}` pour `step_qualifiers`. */
+            params: Record<string, never>;
+            /**
+             * Format: int32
+             * @description Points d'une réponse entièrement juste.
+             */
+            points: number;
+            /** Format: uuid */
+            tournament_id: string;
+        };
+        /**
+         * @description Modèle d'une question de Pick'em. Voir `docs/pickem.md` pour en ajouter un.
+         * @enum {string}
+         */
+        QuestionKind: "tournament_winner" | "top_scorer" | "step_qualifiers" | "most_picked" | "total" | "ranking" | "yes_no";
+        /**
+         * @description État d'une question pour l'audience.
+         * @enum {string}
+         */
+        QuestionState: "upcoming" | "open" | "pending" | "resolved" | "cancelled";
+        /** @description Statistiques d'audience d'une question de Pick'em. */
+        QuestionStats: {
+            /** @description Toutes les réponses. */
+            answers: number;
+            cancellation_reason?: components["schemas"]["CancellationReason"] | null;
+            correct: number;
+            incorrect: number;
+            kind: components["schemas"]["QuestionKind"];
+            locks_at: string;
+            params: Record<string, never>;
+            partial: number;
+            pending: number;
+            /** Format: int32 */
+            points: number;
+            /** Format: uuid */
+            question_id: string;
+            /**
+             * @description Réponses par choix, une fois la question fermée (vide avant) : inscrit, choix, nombre ou
+             *     oui/non ; une réponse à plusieurs inscrits compte pour chacun d'eux.
+             */
+            split: Record<string, never>;
+            state: components["schemas"]["QuestionState"];
+            /**
+             * Format: double
+             * @description `correct / (correct + partial + incorrect)`, de 0 à 1 ; `null` sans réponse tranchée.
+             */
+            success_rate?: number | null;
+            void: number;
+        };
+        /**
+         * @description État d'une question pour les spectateurs.
+         * @enum {string}
+         */
+        QuestionStatus: "pending" | "resolved" | "cancelled";
+        /** @description Question avec sa fermeture et ma réponse. */
+        QuestionView: {
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["QuestionKind"];
+            locks_at: string;
+            /** @description Fin des réponses, RFC 3339 en UTC. */
+            opens_at: string;
+            /** @description Réglages du modèle, ex. `{"step_id": "…"}` pour `step_qualifiers`. */
+            params: Record<string, never>;
+            /**
+             * Format: int32
+             * @description Points d'une réponse entièrement juste.
+             */
+            points: number;
+            /** Format: uuid */
+            tournament_id: string;
+        } & {
+            cancellation_reason?: components["schemas"]["CancellationReason"] | null;
+            /** @description Bonne réponse, au format d'une réponse : `participant_id(s)`, `choices`, `value`. */
+            correct_answer?: Record<string, never> | null;
+            /** @description Official correct choices once available. An empty list means the question is void. */
+            correct_participant_ids?: string[] | null;
+            /** @description Nombre d'inscrits à choisir : 1, ou les qualifiés attendus pour `step_qualifiers`. */
+            expected: number;
+            /** @description Les réponses sont fermées. */
+            locked: boolean;
+            my_answer?: components["schemas"]["Answer"] | null;
+            /** @description Current options for a categorical answer. */
+            options: components["schemas"]["StatOption"][];
+            /** @description Display name of the selected game statistic, when still present. */
+            stat_label?: string | null;
+            status: components["schemas"]["QuestionStatus"];
+            /** @description The available source and game data support taking answers of this kind. */
+            supported: boolean;
+            /** @description The server has not reached the opening time. */
+            upcoming: boolean;
+        };
+        /** @description Participant d'un groupe, avec son rang. */
+        RankedParticipant: {
+            /**
+             * Format: uuid
+             * @description Inscrit au tournoi (`tournament_participant.id`).
+             */
+            participant_id: string;
+            /** Format: double */
+            points: number;
+            /**
+             * Format: int32
+             * @description Rang dans le groupe. En cours d'étape, les égalités de points partagent le même rang ;
+             *     à la clôture, le rang est définitif et sans égalité.
+             */
+            rank: number;
+            /**
+             * Format: int32
+             * @description Tête de série dans l'étape (1 = meilleure), fixée au lancement.
+             */
+            seed?: number | null;
+            status: components["schemas"]["StepParticipantStatus"];
+        };
+        RecoveryCodesResponse: {
+            /** @description Codes à usage unique, affichés une seule fois. */
+            recovery_codes: string[];
+        };
         RefreshRequest: {
             refresh_token: string;
+        };
+        RegisterPushTokenRequest: {
+            platform: components["schemas"]["Platform"];
+            /**
+             * @description Jeton Expo de l'appareil, de la forme `ExponentPushToken[...]`.
+             * @example ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+             */
+            token: string;
+        };
+        RegisterRequest: {
+            /**
+             * Format: email
+             * @example alice@example.com
+             */
+            email: string;
+            language?: components["schemas"]["Language"] | null;
+            /** Format: password */
+            password: string;
+            picture?: components["schemas"]["PictureInput"] | null;
+            /** @example alice */
+            username: string;
         };
         RegisterResponse: {
             /** Format: uuid */
             id: string;
             username: string;
         };
+        /** @description Champ d'inscription défini par l'organisateur (pseudo en jeu, rang, plateforme…). */
+        RegistrationField: {
+            field_type: components["schemas"]["FieldType"];
+            /**
+             * @description Clé de la réponse : lettres, chiffres et `_`, unique dans le tournoi.
+             * @example ingame_name
+             */
+            key: string;
+            /** @example Pseudo en jeu */
+            label: string;
+            /** @description Valeurs permises, obligatoires et seulement admises pour le type `select`. */
+            options?: string[];
+            required?: boolean;
+        };
+        /**
+         * @description Une inscription est acceptée d'office, ou attend l'approbation d'un administrateur.
+         * @enum {string}
+         */
+        RegistrationPolicy: "open" | "approval_required";
+        Report: {
+            games?: components["schemas"]["ReportGame"][];
+            results?: components["schemas"]["ReportScore"][];
+        };
+        ReportGame: {
+            attributes: unknown;
+            results: components["schemas"]["ReportScore"][];
+        };
+        ReportScore: {
+            /** Format: int32 */
+            games_won?: number | null;
+            /** Format: uuid */
+            participant_id: string;
+            /** Format: int32 */
+            rank?: number | null;
+            result?: components["schemas"]["MatchResult"] | null;
+            stats: unknown;
+        };
+        ReportedGame: {
+            attributes: unknown;
+            results: components["schemas"]["MatchScore"][];
+        };
+        ResetPasswordRequest: {
+            /** Format: password */
+            password: string;
+            /** @description Jeton reçu dans le lien envoyé par e-mail. */
+            token: string;
+        };
+        ResolveRequest: {
+            /**
+             * @description Page du tournoi chez la source (`https://www.start.gg/tournament/<slug>`), ou
+             *     `jsonfile://<nom>` pour la source de démonstration.
+             * @example https://www.start.gg/tournament/genesis-10
+             */
+            url: string;
+        };
+        ResolveResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant local si ce tournoi est déjà importé.
+             */
+            already_imported?: string | null;
+            events: components["schemas"]["EventRefSchema"][];
+            tournament: components["schemas"]["TournamentRefSchema"];
+        };
+        /** @description Changement d'une famille de ressources d'un tournoi. */
+        ResourceChange: {
+            action: components["schemas"]["ChangeAction"];
+            /** @description Nombre d'éléments après l'import. */
+            after: number;
+            /** @description Nombre d'éléments avant l'import (0 pour un tournoi créé). */
+            before: number;
+            /** @description Pour une mise à jour du tournoi : les champs modifiés. */
+            details?: string | null;
+            /** @description `tournament`, `scoring_rules`, `participants`, `teams`, `steps` ou `matches`. */
+            resource: string;
+        };
+        /** @description Résultat d'un participant. Il remplace le précédent : `rank` et `result` absents sont effacés. */
+        ResultEntry: {
+            /**
+             * Format: int32
+             * @description Manches gagnées dans une série (BO3, BO5), de 0 au nombre à gagner ; exigé pour terminer
+             *     un duel au meilleur de 3 ou 5.
+             */
+            games_won?: number | null;
+            /**
+             * Format: uuid
+             * @description Inscrit au tournoi (`tournament_participant.id`), participant du match.
+             */
+            participant_id: string;
+            /**
+             * Format: int32
+             * @description Place dans le match, de 1 au nombre de participants. Calculée d'après les points à la
+             *     fin du match si aucun participant n'en a.
+             */
+            rank?: number | null;
+            result?: components["schemas"]["MatchResult"] | null;
+            /** @description Valeur de chaque statistique du jeu, par clé (`stat.key`). */
+            stats: Record<string, never>;
+        };
+        ResultPreview: {
+            name: string;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            rank?: number | null;
+            result?: string | null;
+        };
+        ResultSubmission: {
+            /** Format: uuid */
+            actor_id: string;
+            /** @description Participant IDs, not account IDs: one team has one confirmation. */
+            confirmations: {
+                [key: string]: string;
+            };
+            created_at: string;
+            games: components["schemas"]["ReportedGame"][];
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            participant_id: string;
+            results: components["schemas"]["MatchScore"][];
+            status: components["schemas"]["SubmissionStatus"];
+        };
+        /** @description Résultats à enregistrer ; ceux des participants non listés ne changent pas. */
+        ResultsRequest: {
+            results: components["schemas"]["ResultEntry"][];
+        };
+        RevokePushTokenRequest: {
+            token: string;
+        };
+        /**
+         * @description Rôle d'un compte. Toute inscription crée un `User` ; un administrateur peut changer le rôle
+         *     d'un compte (`PATCH /user/{id}/update`).
+         * @enum {string}
+         */
+        Role: "user" | "admin" | "watcher";
+        /** @description Rôle délégué à un compte sur un tournoi. */
+        RoleAssignment: {
+            granted_at: string;
+            /** Format: uuid */
+            granted_by?: string | null;
+            role: components["schemas"]["TournamentRole"];
+            /** Format: uuid */
+            user_id: string;
+        };
+        /**
+         * @description Opération consignée dans le journal des rôles d'un tournoi.
+         * @enum {string}
+         */
+        RoleAuditAction: "assign" | "revoke" | "transfer";
+        /** @description Entrée du journal d'audit des rôles : qui a fait quoi, à qui, quand. */
+        RoleAuditEntry: {
+            action: components["schemas"]["RoleAuditAction"];
+            /** Format: uuid */
+            actor_id?: string | null;
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            role?: components["schemas"]["TournamentRole"] | null;
+            /** Format: uuid */
+            target_user_id?: string | null;
+        };
+        RoleRequest: {
+            role: components["schemas"]["TournamentRole"];
+        };
+        /** @description Propriétaire et rôles délégués d'un tournoi. */
+        Roles: {
+            /**
+             * Format: uuid
+             * @description Unique propriétaire ; `null` pour un ancien tournoi sans créateur connu.
+             */
+            owner_id?: string | null;
+            roles: components["schemas"]["RoleAssignment"][];
+        };
+        RoundScheduleRequest: {
+            /** Format: int32 */
+            duration_minutes?: number | null;
+            /** Format: uuid */
+            operation_id: string;
+            scheduled_at?: string | null;
+            station?: string | null;
+            venue?: string | null;
+        };
+        RoundScoring: {
+            bracket?: components["schemas"]["Bracket"] | null;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            round?: number | null;
+        };
+        /**
+         * @description Conversion de la valeur d'une statistique en points.
+         * @enum {string}
+         */
+        ScoringMode: "linear" | "table";
+        /**
+         * @description Barème d'une statistique : `linear` donne `valeur × coefficient`, `table` associe une valeur
+         *     à des points (ex. `{"1": 8, "2": 7}`).
+         */
+        ScoringRule: {
+            /**
+             * Format: double
+             * @description Renseigné si et seulement si `mode` vaut `linear`.
+             */
+            coefficient?: number | null;
+            /** Format: uuid */
+            id: string;
+            mode: components["schemas"]["ScoringMode"];
+            /** @description Renseigné si et seulement si `mode` vaut `table`. */
+            points_table?: Record<string, never> | null;
+            /** Format: uuid */
+            stat_id: string;
+            /** Format: uuid */
+            tournament_id: string;
+        };
+        /** @description Saison : un classement commun à plusieurs tournois. */
+        Season: {
+            created_at: string;
+            ends_at: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Horodatages RFC 3339 en UTC. */
+            starts_at: string;
+            /** @description Tournois de la saison. */
+            tournament_ids: string[];
+            updated_at: string;
+        };
+        SeasonRequest: {
+            ends_at: string;
+            /** @description Nom (1 à 100 caractères). */
+            name: string;
+            /** @description Début et fin, RFC 3339 en UTC (suffixe `Z`) ; la fin suit le début. */
+            starts_at: string;
+        };
+        SecondFactor: {
+            /** @description Code TOTP à 6 chiffres, ou code de récupération. */
+            code?: string | null;
+        };
+        SecurityResponse: {
+            google_available: boolean;
+            google_linked: boolean;
+            /** @description Le compte a un mot de passe choisi (sinon : `/forgot-password` pour en définir un). */
+            password_set: boolean;
+            /** Format: int32 */
+            recovery_codes_remaining: number;
+            two_factor_available: boolean;
+            two_factor_enabled: boolean;
+        };
+        /**
+         * @description Comment les têtes de série d'une étape sont fixées au lancement.
+         * @enum {string}
+         */
+        SeedingStrategy: "manual" | "random" | "ranking";
+        /** @description Private account view, only returned to the authenticated owner. */
+        SelfProfile: {
+            email?: string | null;
+            email_verified_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            pending_email?: string | null;
+            picture_url?: string | null;
+            role: components["schemas"]["Role"];
+            username: string;
+        };
+        /** @description Configuration à la création ; chaque champ a une valeur par défaut. */
+        SettingsRequest: {
+            check_in_close_at?: string | null;
+            /** @description Fenêtre de pointage (RFC 3339 en UTC). */
+            check_in_open_at?: string | null;
+            location?: string | null;
+            mode?: components["schemas"]["TournamentMode"] | null;
+            registration_fields?: components["schemas"]["RegistrationField"][] | null;
+            registration_policy?: components["schemas"]["RegistrationPolicy"] | null;
+            /** @description Règlement du tournoi, distinct de la description. */
+            rules?: string | null;
+            /** Format: int32 */
+            team_max_starters?: number | null;
+            /**
+             * Format: int32
+             * @description Remplaçants maximum par équipe ; absent, ils ne sont pas limités.
+             */
+            team_max_substitutes?: number | null;
+            /**
+             * Format: int32
+             * @description Titulaires par équipe : obligatoires avec `team` (au plus `team_max_starters`).
+             */
+            team_min_starters?: number | null;
+            /**
+             * Format: int32
+             * @deprecated
+             * @description Ancien nombre fixe de joueurs : équivaut à `team_min_starters` = `team_max_starters`.
+             */
+            team_size?: number | null;
+            visibility?: components["schemas"]["Visibility"] | null;
+            /** @description `false` par défaut : un tournoi complet refuse alors les inscriptions. */
+            waiting_list_enabled?: boolean | null;
+        };
+        Slot: {
+            /** Format: uuid */
+            participant_id: string;
+        } | {
+            /** Format: uuid */
+            match_id: string;
+            result: components["schemas"]["FeederResult"];
+        };
+        /** @description Tournoi externe importé et état de sa synchronisation. */
+        SourceView: {
+            capabilities: Record<string, never>;
+            /** Format: int32 */
+            consecutive_failures: number;
+            event_ids: string[];
+            external_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Horodatages RFC 3339 en UTC. */
+            last_attempt_at?: string | null;
+            /**
+             * @description Dernière erreur de synchronisation ; les données servies sont alors celles du dernier
+             *     instantané réussi (`stale`).
+             */
+            last_error?: string | null;
+            last_success_at?: string | null;
+            name: string;
+            next_sync_at: string;
+            /** @example startgg */
+            provider: string;
+            /**
+             * @description Dernier instantané réussi (épreuves, phases, groupes, inscrits, matchs, classements),
+             *     seulement dans le détail.
+             */
+            snapshot?: Record<string, never> | null;
+            stale: boolean;
+            /**
+             * @description État de la compétition chez la source (`created`, `active`, `completed`), d'après le
+             *     dernier instantané.
+             * @example active
+             */
+            state?: string | null;
+            /**
+             * Format: uuid
+             * @description Tournoi local en lecture seule.
+             */
+            tournament_id?: string | null;
+            /** @description Page de l'original, à citer avec les données affichées. */
+            url?: string | null;
+        };
+        /** @description Lancement : ordre des têtes de série quand `rules.seeding` vaut `manual`. */
+        StartStepRequest: {
+            /** @description Tous les participants de l'étape, la tête de série 1 en premier. */
+            seed_order?: string[] | null;
+        };
+        Stat: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Slug unique, clé dans le JSON `match_participant.stats`.
+             * @example kills
+             */
+            key: string;
+            /** @example Éliminations */
+            name: string;
+            /**
+             * @description Options autorisées pour le jeu, seulement pour une statistique `select` renvoyée par
+             *     `/games/{id}/stats` (les options dépendent du jeu).
+             */
+            options?: components["schemas"]["StatOption"][];
+            /** @description `participant` (par défaut) ou `match` (attribut de la partie). */
+            scope: components["schemas"]["StatScope"];
+            type: components["schemas"]["StatType"];
+        };
+        /**
+         * @description Valeur autorisée d'une statistique `select` pour un jeu : `key` est l'identifiant stable
+         *     stocké dans les résultats, `label` le libellé affiché.
+         */
+        StatOption: {
+            /** @example ascent */
+            key: string;
+            /** @example Ascent */
+            label: string;
+        };
+        /**
+         * @description À quoi se rapporte la valeur d'une statistique.
+         * @enum {string}
+         */
+        StatScope: "participant" | "match";
+        /**
+         * @description Nature de la valeur d'une statistique.
+         * @enum {string}
+         */
+        StatType: "flat" | "percent" | "select" | "mvp";
+        StatusRequest: {
+            status: components["schemas"]["TournamentStatus"];
+        };
+        /** @description Étape d'un tournoi. `pool` + `ffa` + `advance_per_group = group_size / 2` donne le format TFT. */
+        Step: {
+            /**
+             * Format: int32
+             * @description Participants qualifiés par groupe, au plus `group_size`.
+             */
+            advance_per_group: number;
+            /** @description Horodatages RFC 3339 en UTC. */
+            created_at: string;
+            format: components["schemas"]["StepFormat"];
+            /**
+             * Format: int32
+             * @description Un seul groupe pour `swiss`, `single_elim` et `double_elim`.
+             */
+            group_count: number;
+            /** Format: int32 */
+            group_size: number;
+            /** Format: uuid */
+            id: string;
+            match_type: components["schemas"]["MatchType"];
+            /**
+             * Format: int32
+             * @description Nombre de manches (`pool`) ou de rondes (`swiss`) par groupe.
+             */
+            matches_per_group: number;
+            /**
+             * Format: int32
+             * @description Rang de l'étape dans le tournoi, à partir de 1.
+             */
+            position: number;
+            /** @description Têtes de série, qualification, séries et barème de l'étape. */
+            rules: components["schemas"]["StepRules"];
+            status: components["schemas"]["StepStatus"];
+            /**
+             * @description Critères de départage, par ordre de priorité.
+             * @example [
+             *       "wins",
+             *       "best_placement"
+             *     ]
+             */
+            tiebreak: string[];
+            /** Format: uuid */
+            tournament_id: string;
+            updated_at: string;
+        };
+        /**
+         * @description Organisation des matchs d'une étape.
+         * @enum {string}
+         */
+        StepFormat: "pool" | "swiss" | "single_elim" | "double_elim";
+        /**
+         * @description Issue d'un participant dans l'étape.
+         * @enum {string}
+         */
+        StepParticipantStatus: "in" | "qualified" | "eliminated";
+        StepPreview: {
+            groups: components["schemas"]["GroupPreview"][];
+            matches: components["schemas"]["MatchPreview"][];
+            /** Format: int32 */
+            position: number;
+            status: string;
+        };
+        /** @description Réglages de génération d'une étape. */
+        StepRules: {
+            /**
+             * Format: int32
+             * @description Série par défaut : 1, 3 ou 5 manches gagnantes au meilleur de.
+             */
+            best_of?: number;
+            /**
+             * @description Série d'une ronde précise, par numéro de ronde (« 3 » : 5).
+             * @example {
+             *       "3": 5
+             *     }
+             */
+            best_of_by_round?: {
+                [key: string]: number;
+            };
+            /**
+             * @description Placement des qualifiés dans l'étape suivante : `random`, `rank` (par rang puis points) ou
+             *     `group_rank` (rang dans le groupe, groupes dans l'ordre).
+             */
+            qualification?: components["schemas"]["QualificationPlacement"];
+            scoring?: components["schemas"]["StepScoring"] | null;
+            /**
+             * @description Têtes de série au lancement : `manual` (ordre donné), `random` ou `ranking` (classement de
+             *     l'étape précédente).
+             */
+            seeding?: components["schemas"]["SeedingStrategy"];
+        };
+        /**
+         * @description Barème propre à une étape : points d'une victoire, d'une égalité, d'une défaite (`duel`) et
+         *     d'une place (`ffa`, `placement[0]` pour la première).
+         */
+        StepScoring: {
+            /** Format: double */
+            draw?: number;
+            /** Format: double */
+            loss?: number;
+            placement?: number[];
+            /** Format: double */
+            win?: number;
+        };
+        /**
+         * @description Cycle de vie d'une étape ; elle est verrouillée dès `Ongoing`.
+         * @enum {string}
+         */
+        StepStatus: "pending" | "ongoing" | "finished";
+        /** @enum {string} */
+        SubmissionStatus: "pending" | "disputed" | "accepted" | "rejected";
+        /** @description Équipe globale : liée à un jeu, elle existe au-delà d'un tournoi. */
+        Team: {
+            /** @description Horodatage RFC 3339 en UTC. */
+            created_at: string;
+            /** Format: uuid */
+            game_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @example Karmine Corp */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Compte propriétaire, seul autorisé à modifier ou supprimer l'équipe.
+             */
+            owner_id: string;
+            /** @description Référence locale de l’image de profil ou ancienne URL. */
+            picture_url?: string | null;
+            /** @example KC */
+            tag?: string | null;
+            updated_at: string;
+        };
+        /** @description Appartenance d'un compte à une équipe globale ; un départ garde la ligne (`left_at`). */
+        TeamMember: {
+            /** @description Horodatage RFC 3339 en UTC. */
+            joined_at: string;
+            /** @description Renseigné quand le membre a quitté l'équipe. */
+            left_at?: string | null;
+            role: components["schemas"]["TeamRole"];
+            /** Format: uuid */
+            user_id: string;
+        };
+        /** @description Rang d'une équipe ; les ex æquo partagent le même rang. */
+        TeamRank: {
+            name: string;
+            /** Format: double */
+            points: number;
+            /** Format: int32 */
+            rank: number;
+            /** Format: uuid */
+            tournament_team_id: string;
+        };
+        /**
+         * @description Rôle d'un membre dans une équipe. Chaque équipe a exactement un `Owner`, le seul à pouvoir la
+         *     modifier ou la supprimer.
+         * @enum {string}
+         */
+        TeamRole: "owner" | "member" | "substitute";
+        /**
+         * @description Agrégation des scores des joueurs d'une équipe pour le classement des équipes.
+         * @enum {string}
+         */
+        TeamScoringMode: "none" | "sum" | "best" | "top_n";
+        /** @description Modèle de question et sa disponibilité pour ce tournoi. */
+        Template: {
+            available: boolean;
+            /** Format: int32 */
+            default_points: number;
+            kind: components["schemas"]["QuestionKind"];
+            /** @description Nombre maximal d'inscrits d'un classement (`ranking`). */
+            max_size?: number | null;
+            /**
+             * @description Valeurs permises des réglages (`params`) du modèle, calculées d'après les données du
+             *     tournoi : une option absente ne peut pas être résolue.
+             */
+            param_options: components["schemas"]["ParamOption"][];
+            /** @description Pourquoi le modèle n'est pas proposé. */
+            reason?: string | null;
+            /** @description Étapes possibles, pour `step_qualifiers`. */
+            steps: components["schemas"]["EligibleStep"][];
+        };
+        /**
+         * @description Thème de l'interface.
+         * @enum {string}
+         */
+        Theme: "system" | "light" | "dark";
         TokenResponse: {
             access_token: string;
             /**
@@ -153,6 +6117,427 @@ export interface components {
             /** @example Bearer */
             token_type: string;
         };
+        TotpSetupResponse: {
+            /** @description URI `otpauth://` à afficher en QR code. */
+            otpauth_uri: string;
+            /** @description Secret en base32, à saisir à la main si le QR code ne peut pas être lu. */
+            secret: string;
+        };
+        /** @description Version 1: 0 is new, 1..=3 are resumable steps, 4 is finished and 5 is skipped. */
+        TourProgress: {
+            /** Format: int32 */
+            step: number;
+        };
+        /** @description Tournoi d'un jeu. */
+        Tournament: components["schemas"]["TournamentSettings"] & {
+            /** @description Instant où la clôture du pointage a été traitée (absents marqués, liste d'attente promue). */
+            check_in_settled_at?: string | null;
+            created_at: string;
+            description?: string | null;
+            end_date: string;
+            /** Format: uuid */
+            game_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Modèle réutilisable : jamais listé avec les tournois, jamais ouvert aux inscriptions. */
+            is_template: boolean;
+            /**
+             * Format: int32
+             * @description Égal à `group_count × group_size` de l'étape 1.
+             */
+            max_participants: number;
+            /** @example TFT Open */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Créateur du tournoi (ou propriétaire actuel après un transfert).
+             */
+            owner_id?: string | null;
+            participant_type: components["schemas"]["ParticipantType"];
+            picture_url?: string | null;
+            registration_close_at?: string | null;
+            registration_open_at?: string | null;
+            /** @description Horodatages RFC 3339 en UTC. */
+            start_date: string;
+            status: components["schemas"]["TournamentStatus"];
+            team_scoring_mode: components["schemas"]["TeamScoringMode"];
+            /**
+             * Format: int32
+             * @description Nombre de meilleurs scores retenus, renseigné si et seulement si le mode vaut `top_n`.
+             */
+            team_scoring_n?: number | null;
+            updated_at: string;
+        };
+        TournamentChanges: {
+            /** @description `create` ou `update`. */
+            action: components["schemas"]["ChangeAction"];
+            changes: components["schemas"]["ResourceChange"][];
+            /**
+             * @description Vrai si l'import remplace ou supprime un barème, des inscrits, équipes, étapes ou matchs
+             *     existants.
+             */
+            destructive: boolean;
+            /** @description Conséquences en aval : résultats traités, classements recalculés, données écrasées. */
+            downstream: string[];
+            game: string;
+            name: string;
+            /** @description Server-planned placements and results; clients must not recalculate them. */
+            steps?: components["schemas"]["StepPreview"][] | null;
+        };
+        /** @description Invitation à un tournoi `invitation_only`. */
+        TournamentInvitation: {
+            invited_at: string;
+            /** Format: uuid */
+            invited_by?: string | null;
+            /** Format: uuid */
+            user_id: string;
+        };
+        /**
+         * @description Lieu du tournoi.
+         * @enum {string}
+         */
+        TournamentMode: "online" | "in_person" | "hybrid";
+        /**
+         * @description Inscrit à un tournoi : un joueur (`user_id`), une équipe de tournoi (`tournament_team_id`), ou
+         *     un joueur qui marque pour son équipe (les deux).
+         */
+        TournamentParticipant: {
+            /** @description Nom affiché d'un inscrit importé (son nom chez la source). */
+            display_name?: string | null;
+            /** @description Inscrit importé d'une source externe, sans compte local : son identifiant chez la source. */
+            external_id?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Horodatage RFC 3339 en UTC. */
+            registered_at: string;
+            /** @description Réponses aux champs d'inscription personnalisés (`registration_fields`), par clé. */
+            responses: Record<string, never>;
+            status: components["schemas"]["ParticipantStatus"];
+            /** Format: uuid */
+            tournament_id: string;
+            /** Format: uuid */
+            tournament_team_id?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+        };
+        /** @description Tournoi trouvé chez une source (documentation : le modèle canonique est sérialisé tel quel). */
+        TournamentRefSchema: {
+            /** Format: int64 */
+            ends_at?: number | null;
+            external_id: string;
+            name: string;
+            /** @example startgg */
+            provider: string;
+            slug?: string | null;
+            /**
+             * Format: int64
+             * @description Début, en secondes Unix.
+             */
+            starts_at?: number | null;
+            url?: string | null;
+        };
+        /**
+         * @description Rôle délégué sur un seul tournoi (le propriétaire est `Tournament::owner_id`).
+         * @enum {string}
+         */
+        TournamentRole: "admin" | "referee";
+        /**
+         * @description Configuration d'un tournoi : tout ce qu'un doublon ou un modèle recopie, sans état de
+         *     fonctionnement (inscrits, résultats, statut).
+         *
+         *     En sortie, `team_size` (ancien nombre fixe de titulaires, égal à `team_max_starters`)
+         *     accompagne la fourchette tant que les clients mobiles le lisent encore.
+         */
+        TournamentSettings: {
+            check_in_close_at?: string | null;
+            /** @description Fenêtre de pointage, horodatages RFC 3339 en UTC. */
+            check_in_open_at?: string | null;
+            /** @description Lieu, pour les tournois `in_person` et `hybrid`. */
+            location?: string | null;
+            mode: components["schemas"]["TournamentMode"];
+            registration_fields: components["schemas"]["RegistrationField"][];
+            registration_policy: components["schemas"]["RegistrationPolicy"];
+            /** @description Règlement, distinct de la description. */
+            rules?: string | null;
+            /** Format: int32 */
+            team_max_starters?: number | null;
+            /**
+             * Format: int32
+             * @description Remplaçants maximum par équipe ; `null` ne limite pas.
+             */
+            team_max_substitutes?: number | null;
+            /**
+             * Format: int32
+             * @description Titulaires par équipe, renseignés si et seulement si le tournoi est par équipes.
+             */
+            team_min_starters?: number | null;
+            visibility: components["schemas"]["Visibility"];
+            /** @description Les inscrits au-delà de la capacité attendent sur liste d'attente au lieu d'être refusés. */
+            waiting_list_enabled: boolean;
+        };
+        /** @description Origine d'un tournoi importé, à afficher avec ses données. */
+        TournamentSource: {
+            /** @description Observed capabilities and provider-neutral competition data for authenticated readers. */
+            capabilities: Record<string, never>;
+            /**
+             * Format: uuid
+             * @description Stable source identifier, also used by authorized administrative actions.
+             */
+            id: string;
+            last_success_at?: string | null;
+            /** @description Projected match routes keyed by external event and match ID. */
+            match_routes?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["MatchRoute"];
+                };
+            } | null;
+            /** @example startgg */
+            provider: string;
+            /** @example start.gg */
+            provider_name: string;
+            snapshot?: Record<string, never> | null;
+            /**
+             * @description Les données affichées datent du dernier instantané réussi : la source n'a pas répondu
+             *     depuis.
+             */
+            stale: boolean;
+            url?: string | null;
+        };
+        /**
+         * @description Cycle de vie d'un tournoi ; le barème et les étapes sont verrouillés dès `Ongoing`.
+         * @enum {string}
+         */
+        TournamentStatus: "draft" | "registration" | "ongoing" | "finished" | "cancelled";
+        /**
+         * @description Équipe créée pour un seul tournoi. Copie indépendante : modifier l'équipe globale d'origine
+         *     (`team_id`) ne la modifie pas, et inversement.
+         */
+        TournamentTeam: {
+            /** @description Horodatage RFC 3339 en UTC. */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            owner_id: string;
+            picture_url?: string | null;
+            tag?: string | null;
+            /**
+             * Format: uuid
+             * @description Équipe globale copiée ; `null` si créée de zéro ou si l'équipe globale a été supprimée.
+             */
+            team_id?: string | null;
+            /** Format: uuid */
+            tournament_id: string;
+        };
+        TournamentTeamMember: {
+            role: components["schemas"]["TeamRole"];
+            /** Format: uuid */
+            user_id: string;
+        };
+        TransferRequest: {
+            /**
+             * Format: uuid
+             * @description Nouveau propriétaire.
+             */
+            user_id: string;
+        };
+        /** @description Nombre de non-lus. */
+        UnreadCounts: {
+            /**
+             * @description Par catégorie (`matches`, `predictions`, `pickem`, `rankings`) ; les catégories sans
+             *     non-lu sont absentes.
+             */
+            categories: Record<string, never>;
+            /** Format: int64 */
+            total: number;
+        };
+        /** @description Champs modifiables, tous facultatifs. */
+        UpdateGameRequest: {
+            description?: string | null;
+            name?: string | null;
+        };
+        /** @description Champs modifiables, tous facultatifs ; `null` efface une valeur facultative. */
+        UpdateMatchRequest: {
+            /**
+             * Format: int32
+             * @description 1, 3 ou 5 ; pas moins que le nombre de parties déjà ouvertes.
+             */
+            best_of?: number | null;
+            bracket?: components["schemas"]["Bracket"] | null;
+            /** Format: uuid */
+            next_match_id?: string | null;
+            /** @description Remplace les participants ; seulement tant que le match est `scheduled`. */
+            participant_ids?: string[] | null;
+            /** Format: int32 */
+            round?: number | null;
+            scheduled_at?: string | null;
+        };
+        UpdateMemberRequest: {
+            role: components["schemas"]["TeamRole"];
+        };
+        UpdateQuestionRequest: {
+            locks_at?: string | null;
+            /** Format: int32 */
+            points?: number | null;
+        };
+        /** @description Remplace la façon de calculer les points d'une règle (la statistique ne change pas). */
+        UpdateScoringRuleRequest: {
+            /** Format: double */
+            coefficient?: number | null;
+            mode: components["schemas"]["ScoringMode"];
+            points_table?: Record<string, never> | null;
+        };
+        /** @description Configuration à la modification : champs facultatifs, `null` efface une valeur facultative. */
+        UpdateSettingsRequest: {
+            check_in_close_at?: string | null;
+            check_in_open_at?: string | null;
+            location?: string | null;
+            mode?: components["schemas"]["TournamentMode"] | null;
+            registration_fields?: components["schemas"]["RegistrationField"][] | null;
+            registration_policy?: components["schemas"]["RegistrationPolicy"] | null;
+            rules?: string | null;
+            /** Format: int32 */
+            team_max_starters?: number | null;
+            /** Format: int32 */
+            team_max_substitutes?: number | null;
+            /** Format: int32 */
+            team_min_starters?: number | null;
+            /**
+             * Format: int32
+             * @deprecated
+             * @description Ancien nombre fixe de joueurs : fixe `team_min_starters` et `team_max_starters`.
+             */
+            team_size?: number | null;
+            visibility?: components["schemas"]["Visibility"] | null;
+            waiting_list_enabled?: boolean | null;
+        };
+        /** @description Champs modifiables, tous facultatifs. */
+        UpdateStatRequest: {
+            key?: string | null;
+            name?: string | null;
+            scope?: components["schemas"]["StatScope"] | null;
+            type?: components["schemas"]["StatType"] | null;
+        };
+        /** @description Champs modifiables, tous facultatifs. Le résultat complet doit rester valide. */
+        UpdateStepRequest: {
+            /** Format: int32 */
+            advance_per_group?: number | null;
+            format?: components["schemas"]["StepFormat"] | null;
+            /** Format: int32 */
+            group_count?: number | null;
+            /** Format: int32 */
+            group_size?: number | null;
+            match_type?: components["schemas"]["MatchType"] | null;
+            /** Format: int32 */
+            matches_per_group?: number | null;
+            /** Format: int32 */
+            position?: number | null;
+            rules?: components["schemas"]["StepRules"] | null;
+            tiebreak?: string[] | null;
+        };
+        /** @description Champs modifiables, tous facultatifs ; une chaîne vide efface `tag`. */
+        UpdateTeamRequest: {
+            name?: string | null;
+            tag?: string | null;
+        };
+        /**
+         * @description Champs modifiables, tous facultatifs ; `null` efface une valeur facultative. Le type de
+         *     participant ne se change pas.
+         */
+        UpdateTournamentRequest: components["schemas"]["UpdateSettingsRequest"] & {
+            description?: string | null;
+            end_date?: string | null;
+            /** Format: int32 */
+            max_participants?: number | null;
+            name?: string | null;
+            registration_close_at?: string | null;
+            registration_open_at?: string | null;
+            start_date?: string | null;
+            team_scoring_mode?: components["schemas"]["TeamScoringMode"] | null;
+            /** Format: int32 */
+            team_scoring_n?: number | null;
+        };
+        /** @description Champs modifiables, tous facultatifs ; une chaîne vide efface `tag`. */
+        UpdateTournamentTeamRequest: {
+            name?: string | null;
+            tag?: string | null;
+        };
+        /** @description Champs modifiables, tous facultatifs. `role` est réservé aux administrateurs. */
+        UpdateUserRequest: {
+            /**
+             * Format: email
+             * @description Sert à réinitialiser le mot de passe.
+             * @example alice@example.com
+             */
+            email?: string | null;
+            /** Format: password */
+            password?: string | null;
+            role?: components["schemas"]["Role"] | null;
+            /** @example alice */
+            username?: string | null;
+        };
+        /** @description Modification partielle des réglages : seuls les champs fournis changent. */
+        UpdateUserSettingsRequest: {
+            language?: components["schemas"]["Language"] | null;
+            /**
+             * @description Préférences par catégorie (`tournaments`, `teams`, `matches`, `predictions`, `pickem`,
+             *     `rankings`, `account`).
+             * @example {
+             *       "teams": {
+             *         "email": false
+             *       }
+             *     }
+             */
+            notifications?: {
+                [key: string]: components["schemas"]["ChannelPatch"];
+            } | null;
+            theme?: components["schemas"]["Theme"] | null;
+        };
+        /**
+         * @description Vue publique d'un compte : jamais l'empreinte du mot de passe. C'est aussi la valeur mise en
+         *     cache (voir [`PgStore`]).
+         */
+        UserProfile: {
+            /** Format: uuid */
+            id: string;
+            /** @description Référence locale de l’image de profil ou ancienne URL. */
+            picture_url?: string | null;
+            role: components["schemas"]["Role"];
+            username: string;
+        };
+        /** @description Réglages d'un compte, toujours complets : les valeurs par défaut comblent les manques. */
+        UserSettings: {
+            language: components["schemas"]["Language"];
+            notifications: {
+                [key: string]: components["schemas"]["ChannelPreferences"];
+            };
+            theme: components["schemas"]["Theme"];
+        };
+        Verification: {
+            token: string;
+        };
+        /**
+         * @description Qui peut voir le tournoi : tout le monde, ou seulement les invités et les inscrits.
+         * @enum {string}
+         */
+        Visibility: "public" | "invitation_only";
+        WorkflowRequest: {
+            action: components["schemas"]["MatchAction"];
+            /** Format: uuid */
+            operation_id: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        WorkflowView: {
+            can_manage: boolean;
+            identities: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            participant_id?: string | null;
+            workflow: components["schemas"]["MatchWorkflow"];
+        };
     };
     responses: never;
     parameters: never;
@@ -162,6 +6547,2159 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    disable_totp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description Double authentification désactivée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton refusé, ou code refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Double authentification inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Trop de tentatives */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enable_totp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description Double authentification active */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            /** @description Jeton refusé, ou code refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Aucun enrôlement en attente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Trop de tentatives */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Double authentification non configurée */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    regenerate_recovery_codes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description Nouveaux codes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            /** @description Jeton refusé, ou code refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Double authentification inactive */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Trop de tentatives */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setup_totp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Secret à enregistrer dans l'application d'authentification */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetupResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Double authentification déjà active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Double authentification non configurée */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_authorize: {
+        parameters: {
+            query?: {
+                /** @description Client à qui Google renvoie le code (`mobile` par défaut). */
+                client?: "mobile" | "web";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description URL d'autorisation Google */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Trop de tentatives */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Connexion Google non configurée */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_google: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Compte Google lié */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `state` inconnu, expiré, déjà utilisé ou d'un autre compte */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton refusé, ou code de second facteur refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte Google déjà lié */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Trop de tentatives */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Google injoignable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Connexion Google non configurée */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unlink_google: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactor"];
+            };
+        };
+        responses: {
+            /** @description Compte Google délié */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton refusé, ou code de second facteur refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Aucun compte Google lié */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Dernière méthode de connexion */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    account_security: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Méthodes de connexion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_agenda: {
+        parameters: {
+            query?: {
+                tournament_id?: string;
+                game_id?: string;
+                status?: components["schemas"]["MatchStatus"];
+                /** @description Inclusive UTC timestamp, using scheduled time or actual start when unscheduled. */
+                from?: string;
+                /** @description Exclusive UTC timestamp. Undated matches are only returned without date bounds. */
+                until?: string;
+                /** @description Only matches played by the account or its tournament team. */
+                mine?: boolean;
+                /** @description Only matches accepting a winner or ranking prediction at the time of this request. */
+                predictable?: boolean;
+                /** @description Opaque continuation returned by the preceding page. */
+                cursor?: string;
+                /** @description Page size, 1–100 (default 30). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible matches ordered by time, undated last */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaPage"];
+                };
+            };
+            /** @description Invalid filter or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    google_authorize: {
+        parameters: {
+            query?: {
+                /** @description Client à qui Google renvoie le code (`mobile` par défaut). */
+                client?: "mobile" | "web";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description URL d'autorisation Google */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationResponse"];
+                };
+            };
+            /** @description Trop de demandes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Connexion Google non configurée */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    google_callback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthCallback"];
+            };
+        };
+        responses: {
+            /** @description Jetons émis, ou défi de second facteur */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description `state` inconnu, expiré ou déjà utilisé */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'identité Google refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Adresse du compte Google non vérifiée */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Un compte utilise déjà cette adresse : lier Google depuis ce compte */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Trop de demandes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Google injoignable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Connexion Google non configurée */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_connectors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sources configurées */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorInfo"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Tournoi et épreuves */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveResponse"];
+                };
+            };
+            /** @description URL non reconnue par les sources configurées */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable chez la source */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Source momentanément indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: {
+                /** @description Texte recherché dans le nom des tournois (2 à 100 caractères). */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @example startgg */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournois trouvés */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentRefSchema"][];
+                };
+            };
+            /** @description Recherche trop courte ou trop longue, ou non prise en charge */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Source inconnue */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Source momentanément indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Enrollment"];
+            };
+        };
+        responses: {
+            /** @description Enrollment requested */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_sources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournois externes, sans instantané */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceView"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import: {
+        parameters: {
+            query?: {
+                /** @description Queue the initial snapshot and return before provider pagination completes. */
+                background?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Tournoi importé et synchronisé */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceView"];
+                };
+            };
+            /** @description Import queued; poll tournament source for completion */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceView"];
+                };
+            };
+            /** @description URL, épreuves ou jeu invalides (`errors` détaille) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable chez la source */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Déjà importé, ou nom local déjà pris pour ce jeu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Source momentanément indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournoi externe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceView"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi externe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi externe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sync_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description État après la synchronisation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceView"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi externe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Synchronisation déjà en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    forgot_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Si un compte utilise cette adresse, un e-mail vient de lui être envoyé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Adresse e-mail invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_games: {
+        parameters: {
+            query?: {
+                /** @description Nombre de jeux renvoyés (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre de jeux ignorés (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jeux, par ordre alphabétique */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGameRequest"];
+            };
+        };
+        responses: {
+            /** @description Jeu créé */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom de jeu déjà pris */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_games: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier JSON (`Document`) ou CSV, en pièce jointe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Format inconnu */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_games: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenu du fichier, 256 Kio au maximum */
+        requestBody: {
+            content: {
+                "text/plain": string;
+            };
+        };
+        responses: {
+            /** @description Jeux créés et mis à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Fichier invalide (`errors.file` détaille les problèmes) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_stat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                game_id: string;
+                /** @description Identifiant de la statistique */
+                stat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistique liée au jeu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeu ou statistique introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unlink_stat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                game_id: string;
+                /** @description Identifiant de la statistique */
+                stat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistique déliée du jeu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Liaison introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_stat_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                game_id: string;
+                /** @description Identifiant de la statistique */
+                stat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options autorisées pour le jeu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatOption"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeu introuvable ou statistique non liée à ce jeu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_stat_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                game_id: string;
+                /** @description Identifiant de la statistique */
+                stat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Options enregistrées */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatOption"][];
+                };
+            };
+            /** @description Options invalides ou statistique qui n'est pas de type `select` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeu introuvable ou statistique non liée à ce jeu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le jeu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeu introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jeu supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeu introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGameRequest"];
+            };
+        };
+        responses: {
+            /** @description Jeu modifié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeu introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom de jeu déjà pris */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_game_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du jeu */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistiques liées au jeu, par ordre alphabétique */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stat"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeu introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groupes dont je suis membre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Groupe créé */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description Nom invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du groupe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groupe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Groupe introuvable ou non membre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du groupe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groupe supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Groupe introuvable ou non membre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rename_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du groupe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Groupe renommé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description Nom invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Groupe introuvable ou non membre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    group_leaderboard: {
+        parameters: {
+            query?: {
+                /** @description Classement d'un seul tournoi (exclusif avec `season_id`). */
+                tournament_id?: string;
+                /** @description Classement d'une saison (exclusif avec `tournament_id`). */
+                season_id?: string;
+                /** @description Nombre de lignes renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre de lignes ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du groupe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement des membres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaderboardRow"][];
+                };
+            };
+            /** @description Paramètres invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Groupe, tournoi ou saison introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_group_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du groupe */
+                id: string;
+                /** @description Membre à retirer */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Membre retiré */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ni propriétaire ni soi-même */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Groupe introuvable, non membre ou membre absent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le propriétaire ne quitte pas son groupe */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    group_match_predictions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du groupe */
+                id: string;
+                /** @description Identifiant du tournoi */
+                tournament_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pronostics des membres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPredictions"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Groupe, tournoi ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    group_question_answers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du groupe */
+                id: string;
+                /** @description Identifiant du tournoi */
+                tournament_id: string;
+                /** @description Identifiant de la question */
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Réponses des membres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupAnswers"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Groupe, tournoi ou question introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -204,6 +8742,590 @@ export interface operations {
             };
         };
     };
+    resolve_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Jeton du lien */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aperçu de l'invitation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLinkPreview"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Lien invalide, expiré, révoqué ou épuisé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    accept_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Jeton du lien */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lien accepté */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedLink"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Lien invalide, expiré, révoqué ou épuisé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource indisponible, déjà membre ou inscrit, tournoi complet ou inscriptions fermées */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_invitations: {
+        parameters: {
+            query?: {
+                /** @description `incoming` (par défaut) ou `outgoing`. */
+                direction?: components["schemas"]["Direction"];
+                status?: components["schemas"]["InvitationStatus"];
+                type?: components["schemas"]["InvitationType"];
+                /** @description Nombre d'invitations renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre d'invitations ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitations, les plus récentes d'abord */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPage"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Invitation créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedInvitation"];
+                };
+            };
+            /** @description Requête invalide, rôle `owner`, invité introuvable ou ressource incompatible */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Droit d'inviter refusé sur cette ressource */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation déjà en attente, déjà membre ou inscrit, ou ressource verrouillée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'invitation */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'invitation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation introuvable ou étrangère à l'appelant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    accept_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'invitation */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation acceptée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation introuvable ou adressée à un autre compte */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation plus en attente, ressource indisponible, déjà membre ou inscrit, tournoi complet ou inscriptions fermées */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation expirée */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decline_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'invitation */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation refusée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation introuvable ou adressée à un autre compte */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation plus en attente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation expirée */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'invitation */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Événements, du plus ancien au plus récent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationEvent"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation introuvable ou étrangère à l'appelant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resend_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invitation ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery queued; expiration is unchanged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sender permission required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation cannot be resent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A resend was already requested this minute */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revoke_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'invitation */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation révoquée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé à l'invitant */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation introuvable ou étrangère à l'appelant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation plus en attente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invitation expirée */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    global_leaderboard: {
+        parameters: {
+            query?: {
+                /** @description Nombre de lignes renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre de lignes ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaderboardRow"][];
+                };
+            };
+            /** @description Paramètres invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -217,13 +9339,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Jetons émis */
+            /** @description Jetons émis, ou défi de second facteur si la double authentification est active */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TokenResponse"];
+                    "application/json": components["schemas"]["LoginResponse"];
                 };
             };
             /** @description Requête invalide */
@@ -237,6 +9359,66 @@ export interface operations {
             };
             /** @description Identifiants refusés */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Adresse e-mail non vérifiée */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    login_second_factor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaLogin"];
+            };
+        };
+        responses: {
+            /** @description Jetons émis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Défi inconnu, expiré ou épuisé, ou code refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Trop de tentatives */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Double authentification non configurée */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -277,6 +9459,1172 @@ export interface operations {
             };
             /** @description Jeton d'accès refusé */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authenticated account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfProfile"];
+                };
+            };
+            /** @description Access token rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_awards: {
+        parameters: {
+            query?: {
+                /** @description Inclure les récompenses révoquées par une correction (`false` par défaut). */
+                include_revoked?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Récompenses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Award"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compte supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_follows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suivis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_mobile_tour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TourProgress"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    advance_mobile_tour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TourProgress"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TourProgress"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_notifications: {
+        parameters: {
+            query?: {
+                /** @description Seulement les non-lus. */
+                unread_only?: boolean;
+                /** @description 1 à 200, 50 par défaut. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Éléments de la boîte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxItem"][];
+                };
+            };
+            /** @description Pagination invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nombre d'éléments marqués */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Marked"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unread_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Non-lus */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCounts"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'élément */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Élément lu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Élément introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    register_push_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterPushTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Appareil enregistré */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushRegistration"];
+                };
+            };
+            /** @description Jeton invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_push_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokePushTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Appareil révoqué */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Aucun appareil de ce compte avec ce jeton */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_history: {
+        parameters: {
+            query?: {
+                /** @description Seulement ce tournoi. */
+                tournament_id?: string;
+                /** @description Lignes d'`id` strictement supérieur (0 par défaut) : curseur de reprise. */
+                after?: number;
+                /** @description Nombre de lignes (1 à 500, 100 par défaut). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changements de points */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerEntry"][];
+                };
+            };
+            /** @description Paramètres invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Réglages du compte (valeurs par défaut si jamais modifiés) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettings"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Réglages après modification */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettings"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Compte modifié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfProfile"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le rôle n'est pas modifiable ici */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom d'utilisateur ou adresse e-mail déjà pris */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available presets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"][];
+                };
+            };
+        };
+    };
+    get_picture: {
+        parameters: {
+            query?: {
+                /** @description Game slot, 0 through 9 */
+                slot?: number;
+            };
+            header?: never;
+            path: {
+                kind: components["schemas"]["PictureKind"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Picture"];
+                };
+            };
+            /** @description No image */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_picture: {
+        parameters: {
+            query?: {
+                /** @description Game slot, 0 through 9 */
+                slot?: number;
+            };
+            header?: never;
+            path: {
+                kind: components["schemas"]["PictureKind"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_picture: {
+        parameters: {
+            query?: {
+                /** @description Game slot, 0 through 9 */
+                slot?: number;
+            };
+            header?: never;
+            path: {
+                kind: components["schemas"]["PictureKind"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_predictions: {
+        parameters: {
+            query?: {
+                /** @description Ne renvoie que les pronostics de ce tournoi. */
+                tournament_id?: string;
+                /** @description Include current lock and navigation metadata. */
+                include_context?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mes pronostics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionHistory"][];
+                };
+            };
+            /** @description Paramètres invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    public_picture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public tournament image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Picture"];
+                };
+            };
+            /** @description No image */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_public_tournaments: {
+        parameters: {
+            query?: {
+                game_id?: string;
+                status?: components["schemas"]["TournamentStatus"];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournois publics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTournament"][];
+                };
+            };
+        };
+    };
+    get_public_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le tournoi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTournament"];
+                };
+            };
+            /** @description Tournoi introuvable ou privé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    public_participants: {
+        parameters: {
+            query?: {
+                /** @description Nombre d'équipes renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre d'équipes ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inscrits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicParticipant"][];
+                };
+            };
+            /** @description Tournoi introuvable ou privé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    public_ranking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement des joueurs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPlayerRank"][];
+                };
+            };
+            /** @description Tournoi introuvable ou privé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    public_steps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Étapes, par position */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Step"][];
+                };
+            };
+            /** @description Tournoi introuvable ou privé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    public_matches: {
+        parameters: {
+            query?: {
+                /** @description Ne renvoie que les matchs de ce groupe. */
+                group_id?: string;
+                status?: components["schemas"]["MatchStatus"];
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matchs avec leurs participants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchDetail"][];
+                };
+            };
+            /** @description Tournoi ou étape introuvable, ou tournoi privé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    public_step_ranking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement par groupe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupRanking"][];
+                };
+            };
+            /** @description Tournoi ou étape introuvable, ou tournoi privé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    public_team_ranking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement des équipes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRank"][];
+                };
+            };
+            /** @description Tournoi introuvable ou privé */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -337,7 +10685,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Credentials"];
+                "application/json": components["schemas"]["RegisterRequest"];
             };
         };
         responses: {
@@ -359,7 +10707,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Nom d'utilisateur déjà pris */
+            /** @description Nom d'utilisateur ou adresse e-mail déjà pris */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -367,6 +10715,7331 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+        };
+    };
+    resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Address"];
+            };
+        };
+        responses: {
+            /** @description Request received */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Mot de passe changé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mot de passe invalide, ou jeton inconnu, expiré ou déjà utilisé */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_seasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saisons */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Season"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_season: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Saison créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Season"];
+                };
+            };
+            /** @description Champs invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_season: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la saison */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Season"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Saison introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_season: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la saison */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saison supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Saison introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_season: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la saison */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Saison modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Season"];
+                };
+            };
+            /** @description Champs invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Saison introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    season_leaderboard: {
+        parameters: {
+            query?: {
+                /** @description Nombre de lignes renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre de lignes ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant de la saison */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaderboardRow"][];
+                };
+            };
+            /** @description Paramètres invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Saison introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la saison */
+                id: string;
+                /** @description Identifiant du tournoi */
+                tournament_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saison et ses tournois */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Season"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Saison ou tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la saison */
+                id: string;
+                /** @description Identifiant du tournoi */
+                tournament_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournoi retiré */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi absent de la saison */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_stats: {
+        parameters: {
+            query?: {
+                /** @description Nombre de statistiques renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre de statistiques ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistiques, par ordre alphabétique */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stat"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_stat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStatRequest"];
+            };
+        };
+        responses: {
+            /** @description Statistique créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stat"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Clé déjà prise */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_stats: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier JSON (`Document`) ou CSV, en pièce jointe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Format inconnu */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_stats: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenu du fichier, 256 Kio au maximum */
+        requestBody: {
+            content: {
+                "text/plain": string;
+            };
+        };
+        responses: {
+            /** @description Statistiques créées et mises à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Fichier invalide (`errors.file` détaille les problèmes) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_stat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la statistique */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La statistique */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stat"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Statistique introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_stat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la statistique */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistique supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Statistique introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Utilisée par un tournoi en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_stat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de la statistique */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStatRequest"];
+            };
+        };
+        responses: {
+            /** @description Statistique modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stat"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Statistique introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Clé déjà prise */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_teams: {
+        parameters: {
+            query?: {
+                /** @description Only teams owned by or containing the authenticated account. */
+                mine?: boolean;
+                /** @description Ne renvoie que les équipes de ce jeu. */
+                game_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Équipes, par ordre alphabétique */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTeamRequest"];
+            };
+        };
+        responses: {
+            /** @description Équipe créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description Requête invalide ou jeu introuvable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom déjà pris pour ce jeu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_teams: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier JSON (`Document`) ou CSV, en pièce jointe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Format inconnu */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_teams: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenu du fichier, 256 Kio au maximum */
+        requestBody: {
+            content: {
+                "text/plain": string;
+            };
+        };
+        responses: {
+            /** @description Équipes créées et mises à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Fichier invalide (`errors.file` détaille les problèmes) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'équipe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Équipe supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTeamRequest"];
+            };
+        };
+        responses: {
+            /** @description Équipe modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom déjà pris pour ce jeu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Membres, par date d'arrivée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Membre ajouté */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            /** @description Requête invalide ou compte introuvable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Déjà membre de l'équipe */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Membre retiré */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le propriétaire ne peut pas être retiré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe ou membre introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Rôle modifié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe ou membre introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_tournament_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe de tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'équipe de tournoi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeam"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_tournament_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe de tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Équipe supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_tournament_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe de tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTournamentTeamRequest"];
+            };
+        };
+        responses: {
+            /** @description Équipe modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeam"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_tournament_team_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe de tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Membres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeamMember"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_tournament_team_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe de tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Membre ajouté */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeamMember"];
+                };
+            };
+            /** @description Requête invalide ou compte introuvable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Joueur déjà dans une équipe de ce tournoi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_tournament_team_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe de tournoi */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Membre retiré */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le propriétaire ne peut pas être retiré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe ou membre introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_tournament_team_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l'équipe de tournoi */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Rôle modifié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeamMember"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe ou membre introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modèles, par date de début */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du modèle */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le modèle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Modèle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du modèle */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modèle supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Modèle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_from_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du modèle */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Nouveau tournoi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Modèle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom déjà pris pour ce jeu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_tournaments: {
+        parameters: {
+            query?: {
+                mine?: boolean;
+                /** @description Ne renvoie que les tournois de ce jeu. */
+                game_id?: string;
+                status?: components["schemas"]["TournamentStatus"];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournois, par date de début */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogTournament"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTournamentRequest"];
+            };
+        };
+        responses: {
+            /** @description Tournoi créé */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Requête invalide ou jeu introuvable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte observateur */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom déjà pris pour ce jeu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_tournaments: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier JSON (`Document`) ou CSV, en pièce jointe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description Format inconnu */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_tournaments: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenu du fichier, 256 Kio au maximum */
+        requestBody: {
+            content: {
+                "text/plain": string;
+            };
+        };
+        responses: {
+            /** @description Tournois créés et mis à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Fichier invalide (`errors.file` détaille les problèmes) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    apply_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Tournois créés et mis à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Aperçu périmé ou confirmation explicite requise */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Aperçu inconnu, expiré ou déjà appliqué */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_import: {
+        parameters: {
+            query?: {
+                /** @description Format du fichier (`json` par défaut). */
+                format?: components["schemas"]["Format"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenu du fichier, 256 Kio au maximum */
+        requestBody: {
+            content: {
+                "text/plain": string;
+            };
+        };
+        responses: {
+            /** @description Aperçu ; `valid` est faux si le fichier a des erreurs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le tournoi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournoi supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le tournoi est en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTournamentRequest"];
+            };
+        };
+        responses: {
+            /** @description Tournoi modifié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom déjà pris pour ce jeu, ou paramètres verrouillés parce que le tournoi est en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    my_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Droits de l'appelant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAccess"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable ou non visible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tournament_awards: {
+        parameters: {
+            query?: {
+                /** @description Inclure les récompenses révoquées par une correction (`false` par défaut). */
+                include_revoked?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Récompenses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Award"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_brackets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available phase brackets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BracketSummary"][];
+                };
+            };
+            /** @description Tournament unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    close_check_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournoi, pointage clôturé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le tournoi n'est pas en phase d'inscription */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dashboard: {
+        parameters: {
+            query?: {
+                /** @description Ajoute le classement de ce groupe privé (réservé à ses membres, sinon `404`). */
+                group_id?: string;
+                /**
+                 * @description Nombre de matchs à venir, de derniers résultats et de lignes par classement (1 à 100,
+                 *     10 par défaut).
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instantané */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSnapshot"];
+                };
+            };
+            /** @description Paramètres invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable, ou groupe introuvable ou non membre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    duplicate_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi à dupliquer */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Nouveau tournoi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom déjà pris pour ce jeu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    follow_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournoi suivi */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unfollow_tournament: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tournoi plus suivi */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_tournament_invitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentInvitation"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentInvitation"];
+                };
+            };
+            /** @description Compte introuvable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    uninvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation retirée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou invitation introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tournament_leaderboard: {
+        parameters: {
+            query?: {
+                /** @description Nombre de lignes renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre de lignes ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaderboardRow"][];
+                };
+            };
+            /** @description Paramètres invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    follow_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Match suivi */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unfollow_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Match plus suivi */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_prediction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mon pronostic */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionView"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, match ou pronostic introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_prediction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PredictionRequest"];
+            };
+        };
+        responses: {
+            /** @description Pronostic enregistré */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionView"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Match commencé : pronostic verrouillé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_prediction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pronostic supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, match ou pronostic introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Match commencé : pronostic verrouillé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    match_predictions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pronostics du match */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchPredictions"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_participants: {
+        parameters: {
+            query?: {
+                /** @description Nombre d'équipes renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre d'équipes ignorées (0 par défaut). */
+                offset?: number;
+                include_team_membership?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inscrits, avec le rôle personnel en mode aperçu et sans réponses privées dans ce mode */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewParticipant"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    register_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParticipantRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Inscription enregistrée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentParticipant"];
+                };
+            };
+            /** @description Requête incohérente avec le type du tournoi, équipe invalide ou compte introuvable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Inscrire un autre joueur ou une équipe d'autrui */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Inscriptions fermées, déjà inscrit ou tournoi complet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'inscription */
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inscription retirée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé à l'inscrit, au propriétaire de son équipe ou à un administrateur */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou inscription introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le tournoi est en cours ou terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'inscription */
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParticipantStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Inscription modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentParticipant"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé à l'administrateur, ou à l'inscrit pour se retirer */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou inscription introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le statut demandé occupe une place et le tournoi est complet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approve_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'inscription */
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inscription approuvée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentParticipant"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou inscription introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Inscription non `pending`, ou tournoi complet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'inscription */
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inscrit pointé (`checked_in`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentParticipant"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé à l'inscrit, au propriétaire de son équipe ou à un administrateur */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou inscription introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Inscriptions fermées, ou inscrit retiré ou disqualifié */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reject_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'inscription */
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inscription refusée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentParticipant"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou inscription introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Inscription ni `pending` ni `waitlisted` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_pickem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Questions du Pick'em */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionView"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Question créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            /** @description Modèle indisponible ou requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de la question */
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Question supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou question introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Question fermée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de la question */
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Question modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou question introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Question fermée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    answer_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de la question */
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Réponse enregistrée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou question introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Question fermée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_pickem_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modèles de question */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Réglages effectifs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigView"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_tournament_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description Réglage enregistré */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigView"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi terminé ou annulé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    player_ranking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement des joueurs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerRank"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    role_audit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entrées du journal, de la plus ancienne à la plus récente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAuditEntry"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Propriétaire et rôles délégués */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Roles"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assign_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Rôle attribué */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAssignment"];
+                };
+            };
+            /** @description Compte introuvable ou propriétaire du tournoi */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant du compte */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rôle retiré */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable ou compte sans rôle */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_scoring_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Règles du barème */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringRule"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_scoring_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScoringRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Règle ajoutée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringRule"];
+                };
+            };
+            /** @description Requête invalide ou statistique non liée au jeu du tournoi */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Statistique déjà dans le barème, ou barème verrouillé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_scoring_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de la règle */
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Règle retirée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou règle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Barème verrouillé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_scoring_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de la règle */
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScoringRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Règle modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringRule"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou règle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Barème verrouillé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tournament_source: {
+        parameters: {
+            query?: {
+                /** @description Include the provider-neutral competition snapshot, without administrative diagnostics. */
+                details?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Source du tournoi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentSource"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi local ou introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Tournoi au nouveau statut */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Conditions du passage en cours non remplies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Transition impossible depuis le statut actuel */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_steps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Les étapes du tournoi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Step"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStepRequest"];
+            };
+        };
+        responses: {
+            /** @description Étape créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Step"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Position déjà prise, ou tournoi en cours ou terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'étape */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Step"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Étape supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le tournoi est en cours ou terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStepRequest"];
+            };
+        };
+        responses: {
+            /** @description Étape modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Step"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Position déjà prise, ou tournoi en cours ou terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_bracket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bracket graph and saved picks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BracketView"];
+                };
+            };
+            /** @description Bracket unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_bracket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BracketRequest"];
+            };
+        };
+        responses: {
+            /** @description Entire bracket saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BracketView"];
+                };
+            };
+            /** @description Incomplete or inconsistent picks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bracket unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bracket locked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    close_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Étape clôturée, et étape suivante si elle s'est ouverte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description L'étape n'est pas en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    generate_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GenerationRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Matchs générés */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationResponse"];
+                };
+            };
+            /** @description Format ou nombre de participants non pris en charge */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours ou matchs déjà présents */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Planned matches; no state is changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationPreview"];
+                };
+            };
+        };
+    };
+    list_matches: {
+        parameters: {
+            query?: {
+                /** @description Ne renvoie que les matchs de ce groupe. */
+                group_id?: string;
+                status?: components["schemas"]["MatchStatus"];
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Les matchs de l'étape */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchDetail"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Match créé */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchDetail"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description L'étape n'est pas en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_match: {
+        parameters: {
+            query?: {
+                include_context?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le match */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchScreenDetail"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Match supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, ou match terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Match modifié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchDetail"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, match terminé ou annulé, ou participants d'un match déjà lancé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_correction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionPreview"];
+                };
+            };
+        };
+    };
+    correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchWorkflow"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+                match_id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized evidence download */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+                match_id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Private evidence stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceInfo"];
+                };
+            };
+        };
+    };
+    list_match_games: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Les parties du match (vide pour un match saisi directement) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchGame"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_match_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMatchGameRequest"];
+            };
+        };
+        responses: {
+            /** @description Partie ouverte */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchGame"];
+                };
+            };
+            /** @description Attributs ou participants invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, match terminé ou annulé, partie précédente non terminée ou série complète */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_match_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+                /** @description Numéro de la partie, à partir de 1 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La partie */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchGame"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape, match ou partie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_match_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+                /** @description Numéro de la partie, à partir de 1 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Partie supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape, match ou partie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, ou partie ou match terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    finish_game: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+                /** @description Numéro de la partie, à partir de 1 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Partie terminée, avec le match */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameOutcome"];
+                };
+            };
+            /** @description Résultats incomplets ou vainqueur ambigu en élimination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape, match ou partie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, partie ou match terminé, ou match suivant indisponible */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_game_results: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+                /** @description Numéro de la partie, à partir de 1 */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameResultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Résultats enregistrés */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchGame"];
+                };
+            };
+            /** @description Statistiques, options ou attributs invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape, match ou partie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, ou partie ou match terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_results: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Résultats enregistrés */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchDetail"];
+                };
+            };
+            /** @description Statistiques invalides ou participant étranger au match */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, ou match terminé ou annulé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_match_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+                /** @description Identifiant du match */
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Match mis à jour, avec l'étape clôturée s'il y a lieu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchOutcome"];
+                };
+            };
+            /** @description Participants ou résultats incompatibles avec ce statut */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou match introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Transition impossible depuis le statut actuel, étape non en cours ou match suivant indisponible */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_workflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reports, scheduling and audit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowView"];
+                };
+            };
+        };
+    };
+    update_workflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRequest"];
+            };
+        };
+        responses: {
+            /** @description Atomic workflow update */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowView"];
+                };
+            };
+        };
+    };
+    put_step_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description Réglage enregistré */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigView"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape commencée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_step_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Réglage retiré */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi, étape ou réglage introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape commencée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    step_ranking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement par groupe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupRanking"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    next_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Facultatif */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextRoundRequest"];
+            };
+        };
+        responses: {
+            /** @description Ronde générée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationResponse"];
+                };
+            };
+            /** @description Format non suisse ou appariement impossible sans revanche */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Étape non en cours, ronde en cours non terminée ou rondes épuisées */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    schedule_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+                round: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Scheduled matches inherit round defaults; individual overrides are preserved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+                /** @description Identifiant de l'étape */
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Facultatif */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartStepRequest"];
+            };
+        };
+        responses: {
+            /** @description Étape en cours */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Step"];
+                };
+            };
+            /** @description Chaînage invalide ou nombre de participants incompatible */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi ou étape introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi non en cours, étape déjà lancée ou étapes précédentes non terminées */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    team_ranking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classement des équipes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRank"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_as_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi source */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Modèle créé (`is_template` vrai) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tournament"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom déjà pris pour ce jeu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    transfer_ownership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferRequest"];
+            };
+        };
+        responses: {
+            /** @description Tournoi transféré */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Roles"];
+                };
+            };
+            /** @description Compte introuvable ou déjà propriétaire */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le propriétaire a changé entre-temps */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    promote_waiting_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inscrits promus, dans l'ordre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentParticipant"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux organisateurs du tournoi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Le tournoi n'est pas en phase d'inscription */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_tournament_teams: {
+        parameters: {
+            query?: {
+                /** @description Nombre d'équipes renvoyées (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre d'équipes ignorées (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                tournament_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Équipes, par ordre alphabétique */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeam"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_tournament_team: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du tournoi */
+                tournament_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTournamentTeamRequest"];
+            };
+        };
+        responses: {
+            /** @description Équipe de tournoi créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeam"];
+                };
+            };
+            /** @description Requête invalide ou équipe globale introuvable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé au propriétaire de l'équipe globale */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tournoi introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Équipe déjà inscrite, joueur déjà dans une équipe du tournoi, ou tournoi en cours ou terminé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du compte */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Profil du compte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du compte */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compte supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du compte */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Compte modifié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            /** @description Requête invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Réservé aux administrateurs */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nom d'utilisateur ou adresse e-mail déjà pris */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_users: {
+        parameters: {
+            query?: {
+                /** @description Nombre de comptes renvoyés (1 à 100, 50 par défaut). */
+                limit?: number;
+                /** @description Nombre de comptes ignorés (0 par défaut). */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comptes, du plus ancien au plus récent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"][];
+                };
+            };
+            /** @description Jeton d'accès refusé */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    verify_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Verification"];
+            };
+        };
+        responses: {
+            /** @description Email confirmed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or expired link */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

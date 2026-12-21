@@ -1716,7 +1716,7 @@ async fn corrections_recompute_predictions_pickem_and_deliver_localized_notifica
                     outcome: PickOutcome::Correct,
                     points: 10.0
                 }],
-                vec![],
+                Default::default(),
                 true
             )
             .await,

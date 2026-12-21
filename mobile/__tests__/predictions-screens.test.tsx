@@ -20,9 +20,11 @@ import LeaderboardScreen from '@/screens/tournaments/LeaderboardScreen';
 import MyPredictionsScreen from '@/screens/tournaments/MyPredictionsScreen';
 import PickemScreen from '@/screens/tournaments/PickemScreen';
 
+let mockQuestionId: string | undefined;
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => ({
+    questionId: mockQuestionId,
     tournamentId: '3f0e4567-e89b-42d3-a456-426614174000',
   }),
   useFocusEffect: (callback: React.EffectCallback) => {
@@ -118,6 +120,7 @@ class TestSocket {
 }
 
 beforeEach(async () => {
+  mockQuestionId = undefined;
   jest.clearAllMocks();
   await i18n.changeLanguage('en');
   TestSocket.opened = [];
@@ -418,7 +421,8 @@ it('authenticates the live connection, refreshes matching events and paginates b
       event: 'leaderboard.updated',
     }),
   );
-  expect(await screen.findByText('61 pts')).toBeOnTheScreen();
+  expect(await screen.findAllByText('61 pts')).toHaveLength(2);
+  expect(screen.getByLabelText('#1, Alex, 61 pts')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   expect(await screen.findByText('Page 2')).toBeOnTheScreen();
   expect(paths).toHaveBeenCalledWith(
@@ -1134,4 +1138,97 @@ it('keeps the previous answer when an open editor loses the server lock', async 
   ).toBeOnTheScreen();
   expect(screen.getByText('No')).toBeOnTheScreen();
   expect(screen.queryByRole('radio')).toBeNull();
+});
+
+it('opens only the question from an alert and explains the cancelled answer', async () => {
+  mockQuestionId = 'void';
+  mockApi((path) => {
+    if (path.endsWith('/pickem'))
+      return response([
+        { ...pickemQuestion, kind: 'tournament_winner' },
+        {
+          ...pickemQuestion,
+          id: 'void',
+          kind: 'yes_no',
+          locked: true,
+          status: 'cancelled',
+          cancellation_reason: 'data_unavailable',
+          my_answer: {
+            id: 'saved',
+            answer: { value: false },
+            outcome: 'void',
+            points: 0,
+            updated_at: '',
+          },
+        },
+      ]);
+    if (path.includes('/participants?')) return response([]);
+    return response({ name: 'Winter Open' });
+  });
+  await render(<PickemScreen />);
+  expect(
+    await screen.findByText(
+      'Your answer no longer counts towards the leaderboard.',
+    ),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      'Cancelled · Game data was unavailable at the end of the tournament.',
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('No')).toBeOnTheScreen();
+  expect(screen.queryByText('Who will win Winter Open?')).toBeNull();
+  await fireEvent.press(screen.getByText('All questions'));
+  expect(router.setParams).toHaveBeenCalledWith({ questionId: undefined });
+});
+
+it('explains a missing question without opening another one', async () => {
+  mockQuestionId = 'missing';
+  mockApi((path) => {
+    if (path.endsWith('/pickem'))
+      return response([{ ...pickemQuestion, kind: 'tournament_winner' }]);
+    if (path.includes('/participants?')) return response([]);
+    return response({ name: 'Winter Open' });
+  });
+  await render(<PickemScreen />);
+  expect(
+    await screen.findByText('This question is no longer available.'),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText('Who will win Winter Open?')).toBeNull();
+});
+
+it('opens points for the resolved match from its prediction', async () => {
+  mockApi((path) =>
+    path.endsWith('/predictions')
+      ? response({
+          locked: true,
+          count: 1,
+          distribution: { navi: 1 },
+          score_wins_required: null,
+        })
+      : response({
+          ...basePrediction,
+          locked: true,
+          points: 10,
+          winner_id: 'navi',
+          outcome: 'correct',
+        }),
+  );
+  await render(
+    <MatchPredictionPanel
+      tournamentId={basePrediction.tournament_id}
+      match={{
+        ...match,
+        status: 'finished',
+        participants: match.participants.slice(0, 2),
+      }}
+      type="duel"
+      names={names}
+    />,
+  );
+  await fireEvent.press(await screen.findByText('+10 pts'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(authenticated)/score-history',
+    params: { tournamentId: basePrediction.tournament_id, matchId: match.id },
+  });
 });

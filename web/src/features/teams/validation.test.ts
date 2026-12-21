@@ -3,13 +3,13 @@ import { teamErrorKey, teamFieldErrors } from './errors'
 import { teamRoleLabelKey } from './labels'
 import { changedTeamFields, ownsTeam, trimmedInput, uuid, validateTeam } from './validation'
 
-const ok = { name: 'Karmine Corp', tag: 'KC', picture_url: '' }
+const ok = { name: 'Karmine Corp', tag: 'KC' }
 const GAME = '11111111-1111-4111-8111-111111111111'
 
 describe('validateTeam', () => {
-  it('accepte une équipe valide, tag et photo facultatifs', () => {
+  it('accepte une équipe valide, tag facultatif', () => {
     expect(validateTeam(ok)).toEqual({})
-    expect(validateTeam({ ...ok, tag: '', picture_url: 'https://img.example/kc.png' })).toEqual({})
+    expect(validateTeam({ ...ok, tag: '' })).toEqual({})
   })
 
   it('nom : 1 à 64 caractères Unicode après trim', () => {
@@ -25,19 +25,6 @@ describe('validateTeam', () => {
     expect(validateTeam({ ...ok, tag: '  KC  ' }).tag).toBeUndefined()
   })
 
-  it.each(['ftp://a.example/x', 'img.example/x.png', 'https://a.example/x y', 'javascript:alert(1)'])(
-    'refuse la photo %s',
-    (url) => {
-      expect(validateTeam({ ...ok, picture_url: url }).picture_url).toBeDefined()
-    },
-  )
-
-  it('photo : 2048 octets maximum', () => {
-    const base = 'https://a.example/'
-    expect(validateTeam({ ...ok, picture_url: base + 'a'.repeat(2048 - base.length) }).picture_url).toBeUndefined()
-    expect(validateTeam({ ...ok, picture_url: base + 'a'.repeat(2049 - base.length) }).picture_url).toBeDefined()
-  })
-
   it('jeu : UUID obligatoire quand il est demandé', () => {
     expect(validateTeam(ok, '').game_id).toBeDefined()
     expect(validateTeam(ok, 'zelda').game_id).toBeDefined()
@@ -49,14 +36,13 @@ describe('validateTeam', () => {
 describe('changedTeamFields / trimmedInput', () => {
   it('ne renvoie que les champs modifiés, et une chaîne vide pour effacer', () => {
     expect(changedTeamFields(ok, { ...ok, name: ' Karmine Corp ' })).toEqual({})
-    expect(changedTeamFields({ ...ok, picture_url: 'https://x.example/a' }, { ...ok, tag: '' })).toEqual({
+    expect(changedTeamFields({ ...ok }, { ...ok, tag: '' })).toEqual({
       tag: '',
-      picture_url: '',
     })
   })
 
-  it('omet tag et photo vides à la création', () => {
-    expect(trimmedInput({ name: ' KC ', tag: ' ', picture_url: '' })).toEqual({ name: 'KC' })
+  it('omet le tag vide à la création', () => {
+    expect(trimmedInput({ name: ' KC ', tag: ' ' })).toEqual({ name: 'KC' })
   })
 })
 

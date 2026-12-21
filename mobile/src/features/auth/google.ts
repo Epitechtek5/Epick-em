@@ -211,6 +211,6 @@ export function securityError(error: unknown) {
   return codes.includes(error.code ?? '')
     ? `security.errors.${error.code}`
     : error.status === 401
-      ? 'security.errors.challenge_expired'
+      ? 'security.errors.reauthentication_required'
       : 'security.failed';
 }

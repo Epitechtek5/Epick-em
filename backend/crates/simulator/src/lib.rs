@@ -3,7 +3,7 @@
 //! Il joue des tournois complets par l'API publique, comme une application : un organisateur
 //! fictif crée et arbitre, des joueurs fictifs s'inscrivent, des spectateurs fictifs
 //! pronostiquent avant les échéances fixées côté serveur. Un même seed rejoue les mêmes choix.
-//! Scénarios : `swiss`, `double-elim`, `ffa` (un tournoi chacun), `quick` (FFA court), `demo`
+//! Scénarios : `swiss`, `double-elim`, `ffa`, `teams` (un tournoi chacun), `quick` (FFA court), `demo`
 //! (les trois formats, plus la ligue importée hors ligne si `--json-dir` est donné et un vrai
 //! rejeu de tournois start.gg terminés si `--startgg` l'est), `load` (charge de pronostics
 //! sur un match).
@@ -30,6 +30,7 @@ pub enum Scenario {
     Swiss,
     DoubleElim,
     Ffa,
+    Teams,
     Quick,
     Demo,
     Load,
@@ -41,12 +42,13 @@ impl Scenario {
             "swiss" => Scenario::Swiss,
             "double-elim" => Scenario::DoubleElim,
             "ffa" => Scenario::Ffa,
+            "teams" => Scenario::Teams,
             "quick" => Scenario::Quick,
             "demo" => Scenario::Demo,
             "load" => Scenario::Load,
             other => {
                 return Err(SimError(format!(
-                    "scénario « {other} » : swiss, double-elim, ffa, quick, demo ou load"
+                    "scénario « {other} » : swiss, double-elim, ffa, teams, quick, demo ou load"
                 )));
             }
         })
@@ -57,6 +59,7 @@ impl Scenario {
             Scenario::Swiss => &[Format::Swiss],
             Scenario::DoubleElim => &[Format::DoubleElim],
             Scenario::Ffa | Scenario::Quick => &[Format::Ffa],
+            Scenario::Teams => &[Format::Teams],
             Scenario::Demo => &[Format::Swiss, Format::DoubleElim, Format::Ffa],
             Scenario::Load => &[],
         }
@@ -84,7 +87,7 @@ pub struct Options {
 }
 
 pub const USAGE: &str = "\
-simulator --scenario <swiss|double-elim|ffa|quick|demo|load> [options]
+simulator --scenario <swiss|double-elim|ffa|teams|quick|demo|load> [options]
 
   --target URL           API publique (défaut http://127.0.0.1:8080)
   --allow-remote         autorise une cible qui n'est pas sur cette machine
@@ -92,7 +95,7 @@ simulator --scenario <swiss|double-elim|ffa|quick|demo|load> [options]
   --seed N               graine des tirages (défaut 1)
   --speed realtime|xN    vitesse de jeu (défaut x60)
   --tag TEXTE            préfixe des comptes et des noms (défaut : unique par exécution)
-  --players N            joueurs (défaut 8 ; quick 4)
+  --players N            joueurs (défaut 8 ; quick 4 ; teams : 4 à 128, nombre pair)
   --spectators N         spectateurs (défaut 20 ; load 2000)
   --concurrency N        écritures simultanées au plus (défaut 64)
   --json-dir CHEMIN      EXTERNAL_JSON_DIR du serveur : ligue importée hors ligne
@@ -177,6 +180,9 @@ impl Options {
         }
         if options.players < 2 {
             return Err(SimError("--players : deux joueurs au moins".into()));
+        }
+        if options.scenario == Scenario::Teams {
+            tournament::validate_team_count(options.players)?;
         }
         if !options.allow_remote && !is_local(&options.target) {
             return Err(SimError(format!(
@@ -420,6 +426,9 @@ mod tests {
         assert_eq!(full.scenario.formats().len(), 3);
         for bad in [
             &["--scenario", "chess"][..],
+            &["--scenario", "teams", "--players", "2"],
+            &["--scenario", "teams", "--players", "5"],
+            &["--scenario", "teams", "--players", "130"],
             &["--seed", "x", "--scenario", "ffa"],
             &["--scenario"],
             &["--bogus", "1"],
@@ -448,7 +457,7 @@ mod tests {
         assert!(remote.unwrap().allow_remote);
         assert!(is_local("http://[::1]:8080") && !is_local("not a url"));
         assert_eq!(Scenario::Load.formats(), &[] as &[Format]);
-        for name in ["swiss", "double-elim", "ffa"] {
+        for name in ["swiss", "double-elim", "ffa", "teams"] {
             assert!(Scenario::parse(name).is_ok());
         }
     }

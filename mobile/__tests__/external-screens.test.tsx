@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { router, usePathname } from 'expo-router';
-import { Alert, Linking, Text } from 'react-native';
+import { AccessibilityInfo, Alert, Linking, Text } from 'react-native';
 import ExternalImportsScreen from '@/screens/tournaments/ExternalImportsScreen';
 import { useAuth } from '../src/features/auth/session';
 import { useGameResource } from '../src/features/games/use-game-resource';
@@ -235,6 +235,71 @@ it('renders canonical games, seeds and standings without inventing missing score
   await fireEvent.press(screen.getByText('Individual games'));
   expect(screen.getByText('Stage: Not provided')).toBeTruthy();
   expect(screen.getByText('Alice · Mario')).toBeTruthy();
+});
+
+it('reconciles an imported result during a pending read without resetting the standings tab', async () => {
+  const original = process.env.EXPO_PUBLIC_API_URL;
+  process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
+  const socket = {
+    close: jest.fn(),
+    send: jest.fn(),
+    onmessage: undefined as ((message: { data: string }) => void) | undefined,
+  };
+  const transport = jest
+    .spyOn(globalThis, 'WebSocket')
+    .mockImplementation(() => socket as unknown as WebSocket);
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
+  try {
+    const Reader = withTournamentSource(CompetitionScreen);
+    await render(<Reader />);
+    await fireEvent.press(
+      await screen.findByText(i18n.t('external.standings')),
+    );
+    expect(await screen.findByText('Alice')).toBeOnTheScreen();
+    const snapshot = source.snapshot!;
+    const event = snapshot.events[0];
+    let settle!: (value: TournamentSource) => void;
+    api.source
+      .mockReturnValueOnce(
+        new Promise<TournamentSource>((resolve) => {
+          settle = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        ...source,
+        snapshot: {
+          ...snapshot,
+          events: [
+            { ...event, standings: [{ entrant_id: 'b', placement: 1 }] },
+          ],
+        },
+      });
+    const sync = async () =>
+      act(async () => {
+        socket.onmessage?.({
+          data: JSON.stringify({
+            type: 'event',
+            topic: 'tournament:tournament',
+            event: 'tournament.updated',
+            data: { cause: 'external_sync' },
+          }),
+        });
+      });
+    await sync();
+    await sync();
+    expect(api.source).toHaveBeenCalledTimes(2);
+    await act(async () => settle(source));
+    expect(await screen.findByText('Bob')).toBeOnTheScreen();
+    expect(screen.queryByText('Alice')).toBeNull();
+    expect(announce).toHaveBeenCalledTimes(1);
+  } finally {
+    transport.mockRestore();
+    announce.mockRestore();
+    if (original === undefined) delete process.env.EXPO_PUBLIC_API_URL;
+    else process.env.EXPO_PUBLIC_API_URL = original;
+  }
 });
 
 it('blocks mutation deep links and allows local routes after authoritative attribution', async () => {

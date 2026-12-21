@@ -232,7 +232,7 @@ export default function AgendaScreen({
                   prev.status === status ? prev : { ...prev, status },
                 )
               }
-              className="min-h-11 items-center justify-center px-2"
+              className="min-h-12 items-center justify-center px-2"
             >
               <Text
                 className={

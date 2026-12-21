@@ -18,7 +18,9 @@ mod memory;
 mod pickem;
 mod pickem_memory;
 mod pickem_postgres;
+mod pictures;
 mod postgres;
+pub use pictures::{PictureKey, PictureKind, PictureStore};
 mod projection;
 mod security;
 mod settings;
@@ -56,7 +58,7 @@ pub use self::pickem::{
     Answer, AnswerInput, BracketPredictionInput, Cancellation, CancellationReason, DuelScore,
     LeaderboardEntry, LeaderboardFilter, NewCancellation, PickOutcome, PickemStore, Prediction,
     PredictionConfig, PredictionConfigInput, PredictionInput, PredictionMode, Question,
-    QuestionInput, QuestionKind, QuestionUpdate, Resolved,
+    QuestionInput, QuestionKind, QuestionResults, QuestionUpdate, Resolution, Resolved, Truth,
 };
 pub use self::postgres::PgStore;
 pub use self::projection::{
@@ -157,7 +159,7 @@ pub struct UserProfile {
     pub id: Uuid,
     pub username: String,
     pub role: Role,
-    /// URL `http(s)` de la photo de profil.
+    /// Référence locale de l’image de profil ou ancienne URL.
     #[serde(default)]
     pub picture_url: Option<String>,
 }
@@ -316,7 +318,7 @@ impl From<sqlx::Error> for StoreError {
 }
 
 #[async_trait]
-pub trait AuthStore: SecurityStore + Send + Sync {
+pub trait AuthStore: SecurityStore + PictureStore + Send + Sync {
     async fn agenda(
         &self,
         user: &UserRecord,
@@ -341,6 +343,18 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         email: Option<&str>,
         password_hash: &str,
         verification_hash: Option<&str>,
+    ) -> Result<UserRecord, StoreError> {
+        self.create_user_with_picture(username, email, password_hash, verification_hash, None)
+            .await
+    }
+
+    async fn create_user_with_picture(
+        &self,
+        username: &str,
+        email: Option<&str>,
+        password_hash: &str,
+        verification_hash: Option<&str>,
+        picture: Option<Vec<u8>>,
     ) -> Result<UserRecord, StoreError>;
 
     async fn allow_verification_request(&self, peer_hash: &str) -> Result<bool, StoreError>;
@@ -1011,7 +1025,7 @@ pub trait AuthStore: SecurityStore + Send + Sync {
         tournament_id: Uuid,
         expected_revision: String,
         predictions: Vec<Resolved>,
-        answers: Vec<Resolved>,
+        results: QuestionResults,
         settled: bool,
     ) -> Result<Vec<LedgerEntry>, StoreError>;
     async fn commit_competition_correction(

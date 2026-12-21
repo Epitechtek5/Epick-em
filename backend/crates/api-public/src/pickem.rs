@@ -758,6 +758,7 @@ fn truth_json(truth: &Truth) -> Value {
 
 /// Modèles de question et leur disponibilité pour ce tournoi (administrateur).
 #[utoipa::path(
+    operation_id = "list_pickem_templates",
     get,
     path = "/tournaments/{id}/pickem/templates",
     tag = "pickem",
@@ -845,6 +846,7 @@ async fn create_question(
         .store
         .pickem()
         .create_question(QuestionInput {
+            actor_id: claims.sub,
             tournament_id: tournament.id,
             kind: request.kind,
             params,

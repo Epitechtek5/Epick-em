@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import { Icon } from '@/components/ui/icon';
 import {
   PredictionCard,
   PredictionChoice,
@@ -8,6 +10,7 @@ import {
 } from '@/components/predictions/PredictionCards';
 import type { PredictionParticipant } from '@/features/predictions/participant';
 import { formatTournamentDate } from '@/features/tournaments/presentation';
+import { FriendPicks } from '@/components/predictions/FriendPicks';
 import { MatchPredictionHero } from '@/components/predictions/MatchPredictionHero';
 import type { TournamentStep, StepMatchType } from '@/features/steps/types';
 import { Button } from '@/components/ui/button';
@@ -401,17 +404,43 @@ export function MatchPredictionPanel({
                 participant={identity(id)}
               />
             ))}
-            <Text
-              className={resolved ? 'font-semibold' : 'text-muted-foreground'}
-            >
-              {resolved
-                ? t('predictions.points', { points: formatPoints(mine.points) })
-                : t(
-                    mine
-                      ? 'predictions.awaitingResult'
-                      : 'predictions.noMatchPrediction',
-                  )}
-            </Text>
+            {resolved && mine.points !== 0 ? (
+              <Button
+                variant="ghost"
+                className="justify-between rounded-xl bg-accent"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(authenticated)/score-history',
+                    params: { tournamentId, matchId: match.id },
+                  })
+                }
+              >
+                <Text>{t('spectators.points')}</Text>
+                <View className="flex-row items-center gap-1">
+                  <Text className="font-bold text-primary-text">
+                    {mine.points > 0 ? '+' : ''}
+                    {t('predictions.points', {
+                      points: formatPoints(mine.points),
+                    })}
+                  </Text>
+                  <Icon icon={ArrowRight01Icon} tone="primary" size={18} />
+                </View>
+              </Button>
+            ) : (
+              <Text
+                className={resolved ? 'font-semibold' : 'text-muted-foreground'}
+              >
+                {resolved
+                  ? t('predictions.points', {
+                      points: formatPoints(mine.points),
+                    })
+                  : t(
+                      mine
+                        ? 'predictions.awaitingResult'
+                        : 'predictions.noMatchPrediction',
+                    )}
+              </Text>
+            )}
             {resolved &&
             mine.score &&
             bonusPoints > 0 &&
@@ -567,6 +596,16 @@ export function MatchPredictionPanel({
           </View>
         ) : null}
       </PredictionCard>
+      <FriendPicks
+        subject={{
+          kind: 'match',
+          tournamentId,
+          tournamentName: match.context?.tournament_name ?? t('matches.detail'),
+          id: match.id,
+          players: participants.map(identity),
+          deadline,
+        }}
+      />
     </View>
   );
 }

@@ -4679,6 +4679,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
     let question = store
         .pickem()
         .create_question(api_public::store::QuestionInput {
+            actor_id: user(&store, "author").await,
             tournament_id: tournament.id,
             kind: api_public::store::QuestionKind::TournamentWinner,
             params: serde_json::json!({}),
@@ -4776,7 +4777,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
                 outcome: api_public::store::PickOutcome::Correct,
                 points: 10.0,
             }],
-            vec![],
+            Default::default(),
             false,
         )
         .await
@@ -4791,7 +4792,7 @@ async fn workflow_compare_and_swap_preserves_audit_and_rejects_concurrent_update
                     outcome: api_public::store::PickOutcome::Incorrect,
                     points: 0.0
                 }],
-                vec![],
+                Default::default(),
                 false
             )
             .await,
@@ -4942,10 +4943,12 @@ async fn question_edits_recheck_opening_after_row_lock_wait() {
         .create_tournament(tournament_input(game(&store).await))
         .await
         .unwrap();
+    let actor_id = user(&store, "author").await;
     let opens: String = sqlx::query_scalar("SELECT to_char(clock_timestamp() + interval '400 milliseconds', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')").fetch_one(&pool).await.unwrap();
     let question = store
         .pickem()
         .create_question(QuestionInput {
+            actor_id,
             tournament_id: tournament.id,
             kind: QuestionKind::TournamentWinner,
             params: serde_json::json!({}),
@@ -6091,7 +6094,9 @@ async fn prediction_config_and_cancellations_are_scoped_unique_and_idempotent() 
     );
 
     // A cancellation is created once, survives replays and goes away if the question is solvable again.
+    let actor_id = user(&store, "author").await;
     let question = |kind| QuestionInput {
+        actor_id,
         tournament_id: tournament.id,
         kind,
         params: serde_json::json!({}),
@@ -6318,7 +6323,13 @@ async fn score_ledger_awards_seasons_and_groups_on_postgres() {
         points,
     };
     let save = |picks: Vec<Resolved>, revision: &str| {
-        pickem.save_resolution(tid, picks, Vec::new(), false, Some(revision.to_string()))
+        pickem.save_resolution(
+            tid,
+            picks,
+            Default::default(),
+            false,
+            Some(revision.to_string()),
+        )
     };
     let mine = |user_id| LedgerQuery {
         user_id: Some(user_id),
@@ -6716,6 +6727,7 @@ async fn follows_inbox_reminders_and_written_ledger_on_postgres() {
     let question = store
         .pickem()
         .create_question(QuestionInput {
+            actor_id: user(&store, "author").await,
             tournament_id: tid,
             kind: QuestionKind::TournamentWinner,
             params: serde_json::json!({}),
@@ -6775,7 +6787,7 @@ async fn follows_inbox_reminders_and_written_ledger_on_postgres() {
                 outcome: PickOutcome::Correct,
                 points: 10.0,
             }],
-            Vec::new(),
+            Default::default(),
             false,
             None,
         )
@@ -6791,4 +6803,190 @@ async fn follows_inbox_reminders_and_written_ledger_on_postgres() {
         (fan, found.id, 10.0)
     );
     assert!(save().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn binary_pictures_follow_profiles_galleries_and_copied_teams() {
+    use api_public::store::{PictureKey, PictureKind, PictureStore};
+
+    let store = store().await;
+    let owner = user(&store, "owner").await;
+    let game_id = game(&store).await;
+    let tournament_id = insert_tournament(game_id).await;
+    let image = include_bytes!("../src/presets/1.png").to_vec();
+    let key = |kind, id| PictureKey { kind, id, slot: 0 };
+    let avatar = key(PictureKind::Users, owner);
+    assert!(
+        store
+            .find_profile(owner)
+            .await
+            .unwrap()
+            .unwrap()
+            .picture_url
+            .is_none()
+    );
+    store
+        .set_picture(avatar, Some(image.clone()))
+        .await
+        .unwrap();
+    let profile = store.find_profile(owner).await.unwrap().unwrap();
+    assert_eq!(
+        profile.picture_url,
+        Some(format!("/pictures/users/{owner}"))
+    );
+    assert_eq!(store.picture(avatar).await.unwrap(), Some(image.clone()));
+    store.set_picture(avatar, None).await.unwrap();
+    assert!(
+        store
+            .find_profile(owner)
+            .await
+            .unwrap()
+            .unwrap()
+            .picture_url
+            .is_none()
+    );
+
+    let gallery = key(PictureKind::Games, game_id);
+    let last = PictureKey { slot: 9, ..gallery };
+    store.set_picture(last, Some(image.clone())).await.unwrap();
+    store
+        .set_picture(gallery, Some(image.clone()))
+        .await
+        .unwrap();
+    store.set_picture(gallery, None).await.unwrap();
+    assert_eq!(
+        store.find_game(game_id).await.unwrap().unwrap().images,
+        [format!("/pictures/games/{game_id}?slot=9")]
+    );
+    assert_eq!(store.picture(last).await.unwrap(), Some(image.clone()));
+
+    let banner = key(PictureKind::Tournaments, tournament_id);
+    store
+        .set_picture(banner, Some(image.clone()))
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .find_tournament(tournament_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .picture_url,
+        Some(format!("/pictures/tournaments/{tournament_id}"))
+    );
+
+    let team = store
+        .create_team(team_input(game_id, &unique("club"), owner))
+        .await
+        .unwrap();
+    let logo = key(PictureKind::Teams, team.id);
+    store.set_picture(logo, Some(image.clone())).await.unwrap();
+    let team = store.find_team(team.id).await.unwrap().unwrap();
+    let copy = store
+        .create_tournament_team(TournamentTeamInput {
+            tournament_id,
+            team_id: Some(team.id),
+            name: team.name,
+            tag: team.tag,
+            picture_url: team.picture_url,
+            owner_id: owner,
+            members: vec![(owner, TeamRole::Owner)],
+        })
+        .await
+        .unwrap();
+    store.set_picture(logo, None).await.unwrap();
+    assert_eq!(
+        copy.picture_url,
+        Some(format!("/pictures/tournament-teams/{}", copy.id))
+    );
+    assert_eq!(
+        store
+            .picture(key(PictureKind::TournamentTeams, copy.id))
+            .await
+            .unwrap(),
+        Some(image)
+    );
+}
+
+#[tokio::test]
+#[ignore = "nécessite PostgreSQL migré (DATABASE_URL)"]
+async fn pickem_audit_records_unanswered_questions_and_only_decision_changes() {
+    use api_public::resolution::resolve_tournament;
+    use api_public::store::{QuestionInput, QuestionKind, QuestionResults, Resolution, Truth};
+
+    let store = store().await;
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let actor_id = user(&store, "author").await;
+    let tid = store
+        .create_tournament(tournament_input(game(&store).await))
+        .await
+        .unwrap()
+        .id;
+    let question = store
+        .pickem()
+        .create_question(QuestionInput {
+            actor_id,
+            tournament_id: tid,
+            kind: QuestionKind::TournamentWinner,
+            params: serde_json::json!({}),
+            points: 30,
+            opens_at: "2000-01-01T00:00:00Z".into(),
+            locks_at: "2099-01-01T00:00:00Z".into(),
+        })
+        .await
+        .unwrap();
+    resolve_tournament(&store, tid).await.unwrap();
+    let publish = |decision| {
+        store.pickem().save_resolution(
+            tid,
+            vec![],
+            QuestionResults {
+                answers: vec![],
+                decisions: [(question.id, decision)].into(),
+            },
+            false,
+            None,
+        )
+    };
+    let a = Uuid::new_v4();
+    let b = Uuid::new_v4();
+    let winners = |ids| Resolution::Known(Truth::Participants(ids));
+    let (left, right) = tokio::join!(publish(winners(vec![a, b])), publish(winners(vec![b, a])));
+    left.unwrap();
+    right.unwrap();
+    publish(winners(vec![a])).await.unwrap();
+    publish(Resolution::Pending).await.unwrap();
+    publish(Resolution::Pending).await.unwrap();
+    store
+        .set_tournament_status(tid, TournamentStatus::Cancelled)
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        let report = resolve_tournament(&store, tid).await.unwrap().unwrap();
+        assert_eq!(report.answers, 0);
+    }
+    let events = sqlx::query_as::<_, (String, Option<Uuid>, String, Option<String>)>(
+        "SELECT event, actor_id, payload::text, revision FROM pickem_audit
+         WHERE tournament_id = $1 AND question_id = $2 ORDER BY id",
+    )
+    .bind(tid)
+    .bind(question.id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        events.iter().map(|row| row.0.as_str()).collect::<Vec<_>>(),
+        ["created", "known", "known", "pending", "void"]
+    );
+    assert_eq!(events[0].1, Some(actor_id));
+    let payload =
+        |index: usize| serde_json::from_str::<serde_json::Value>(&events[index].2).unwrap();
+    assert_eq!(payload(0)["points"], 30);
+    assert_eq!(payload(2)["result"]["participants"], serde_json::json!([a]));
+    assert!(events[1..].iter().all(|row| row.1.is_none()));
+    assert_eq!(payload(4)["result"], "tournament_cancelled");
+    assert!(events[4].3.is_some());
 }

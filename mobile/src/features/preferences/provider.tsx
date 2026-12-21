@@ -178,6 +178,7 @@ export function PreferencesProvider({
       const key = storageKey(accountId);
       try {
         const scoped = parseStored(await SecureStore.getItemAsync(key));
+        if (operation !== generation.current) return;
         const legacy = scoped
           ? null
           : parseStored(await SecureStore.getItemAsync(LEGACY_STORAGE_KEY));
@@ -211,6 +212,9 @@ export function PreferencesProvider({
         }
       }
     })();
+    return () => {
+      generation.current = operation + 1;
+    };
   }, [accountId, ready]);
 
   function update(changes: Partial<Preferences>, remote: SettingsPatch) {
@@ -224,11 +228,14 @@ export function PreferencesProvider({
     setSyncing(true);
     const request = remoteWrites.current
       .catch(() => undefined)
-      .then(() => updateSettings(remote));
+      .then(() =>
+        operation === generation.current ? updateSettings(remote) : undefined,
+      );
     remoteWrites.current = request;
     void request
       .then((settings) => {
         if (
+          !settings ||
           operation !== generation.current ||
           revision !== updateRevision.current
         )

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { isRunningInExpoGo } from 'expo';
@@ -10,13 +10,15 @@ import { useAuth } from '@/features/auth/session';
 import { usePreferences } from '@/features/preferences/provider';
 import { registerPushToken } from '@/features/preferences/api';
 import { rememberPushToken, revokeCurrentPushToken } from './registration';
+import { useInvitationActivity } from '@/features/invitations/activity';
+import { alertTarget, findPushAlert, isInboxKind, readAlerts } from './inbox';
 import { invitationTarget } from '@/features/invitations/navigation';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
+  handleNotification: async (notification) => ({
     shouldPlaySound: true,
     shouldSetBadge: false,
-    shouldShowBanner: true,
+    shouldShowBanner: !isInboxKind(notification.request.content.data?.kind),
     shouldShowList: true,
   }),
 });
@@ -34,13 +36,6 @@ export function notificationPath(data: Record<string, unknown>): Href | null {
     return null;
   }
   return path as Href;
-}
-
-function openNotification(response: Notifications.NotificationResponse) {
-  const path = notificationPath(
-    response.notification.request.content.data as Record<string, unknown>,
-  );
-  if (path) router.push(path);
 }
 
 function projectId(): string | undefined {
@@ -84,7 +79,10 @@ async function registerCurrentDevice() {
 }
 
 export function PushNotificationsProvider() {
-  const { user } = useAuth();
+  const { user, initializing, token } = useAuth();
+  const { refresh } = useInvitationActivity();
+  const [pending, setPending] =
+    useState<Notifications.NotificationResponse | null>(null);
   const { notifications, accountReady } = usePreferences();
   const accountId = user?.id;
   const lastResponseId = useRef<string | null>(null);
@@ -93,19 +91,70 @@ export function PushNotificationsProvider() {
   );
 
   useEffect(() => {
+    let active = true;
     const handle = (response: Notifications.NotificationResponse) => {
+      if (!active) return;
       if (lastResponseId.current === response.notification.request.identifier)
         return;
       lastResponseId.current = response.notification.request.identifier;
-      openNotification(response);
+      const data = response.notification.request.content.data ?? {};
+      if (isInboxKind(data?.kind) || initializing) {
+        setPending(response);
+        return;
+      }
+      const path = notificationPath(data);
+      if (path) router.push(path);
+      void Notifications.clearLastNotificationResponseAsync?.().catch(
+        () => undefined,
+      );
     };
     const responseSubscription =
       Notifications.addNotificationResponseReceivedListener(handle);
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response) handle(response);
-    });
-    return () => responseSubscription.remove();
-  }, []);
+    void Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (response && !lastResponseId.current) handle(response);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      responseSubscription.remove();
+    };
+  }, [initializing]);
+
+  useEffect(() => {
+    if (!pending || initializing || !accountId || !token) return;
+    let active = true;
+    const data = pending.notification.request.content.data ?? {};
+    async function open(access: string) {
+      if (!isInboxKind(data.kind)) {
+        const path = notificationPath(data);
+        if (path) router.push(path);
+        return;
+      }
+      const item = await findPushAlert(access, data, () => active);
+      if (!active || !item) return;
+      const target = alertTarget(item);
+      if (!target) return;
+      if (!item.read_at) await readAlerts(access, item.id);
+      if (!active) return;
+      void refresh();
+      router.push(target);
+    }
+    void open(token)
+      .catch(() => {
+        if (active) router.push('/(authenticated)/activity');
+      })
+      .finally(() => {
+        if (!active) return;
+        setPending(null);
+        void Notifications.clearLastNotificationResponseAsync?.().catch(
+          () => undefined,
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [accountId, initializing, token, pending, refresh]);
 
   useEffect(() => {
     if (!accountId || !accountReady) return;

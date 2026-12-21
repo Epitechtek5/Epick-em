@@ -15,11 +15,15 @@ pronostics tourne dans api-internal), puis supprime tout à la sortie :
 ```bash
 loadtest/simulate-local.sh --scenario demo  --seed 42 --speed x60       # accéléré
 loadtest/simulate-local.sh --scenario quick --seed 42 --speed realtime  # temps réel
+loadtest/simulate-local.sh --scenario teams --seed 42 --players 8      # quatre duos
 loadtest/simulate-local.sh --scenario load  --seed 42 --spectators 2000 --concurrency 64
 ```
 
 Le compte rendu Markdown est écrit dans `loadtest/results/simulator-<date>.md`. Le code de sortie
 est non nul si un total de spectateur est faux ou si un contrôle de la charge échoue.
+
+Pour la démonstration web, avec le site et l'écran à projeter : `loadtest/demo-web.sh`
+([guide de l'opérateur](demonstration-web.md)).
 
 Contre une pile déjà lancée (api-public **et** api-internal) :
 
@@ -38,9 +42,17 @@ Une cible qui n'est pas sur la machine (`localhost`, `127.0.0.1`, `::1`) est ref
 | `swiss` | une ronde suisse (3 rondes, duels) |
 | `double-elim` | une double élimination (duels, repêchage, grande finale) |
 | `ffa` | une poule FFA (3 matchs à classement complet) |
+| `teams` | une poule en duels entre équipes de deux joueurs fictifs |
 | `quick` | une poule FFA à 4 joueurs : le tournoi simulé du nouvel arrivant |
 | `demo` | les trois formats internes, puis, avec `--json-dir`, la ligue importée hors ligne et les rejeux start.gg demandés |
 | `load` | des milliers de comptes qui pronostiquent le même match ouvert ([mesures](exploitation/tests-de-charge.md#charge-de-pronostics-sur-un-match-simulateur)) |
+
+Avec `teams`, `--players` compte les joueurs, pas les équipes. Choisir un nombre pair de 4 à 128.
+Chaque capitaine crée une équipe globale, l'administrateur ajoute son coéquipier, puis le capitaine
+copie cet effectif dans le tournoi et l'inscrit. Chaque duo affronte les autres une fois.
+Son niveau est la moyenne des niveaux de ses deux joueurs et les statistiques sont saisies par
+équipe. Le compte rendu reprend le classement public des équipes. Pour huit joueurs, on obtient
+quatre duos et six matchs en trois rondes. Les scénarios solo restent indépendants.
 
 Chaque tournoi interne se joue **vague après vague** : les matchs prêts de la plus petite ronde
 reçoivent une heure (`scheduled_at`) qui ferme leurs pronostics côté serveur ; les spectateurs

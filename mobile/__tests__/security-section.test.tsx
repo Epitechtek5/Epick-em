@@ -33,12 +33,13 @@ const status = {
   recovery_codes_remaining: 0,
 };
 const clearSession = jest.fn();
+let session: ReturnType<typeof useAuth>;
 beforeEach(() => {
   jest.clearAllMocks();
   jest
     .spyOn(AppState, 'addEventListener')
     .mockReturnValue({ remove: jest.fn() });
-  jest.mocked(useAuth).mockReturnValue({
+  session = {
     token: 'token',
     user: { id: 'alice', username: 'alice', role: 'user' },
     initializing: false,
@@ -50,9 +51,69 @@ beforeEach(() => {
     refreshUser: jest.fn(),
     updateCurrentUser: jest.fn(),
     clearSession,
-  });
+  };
+  jest.mocked(useAuth).mockReturnValue(session);
   jest.mocked(authenticatedRequest).mockResolvedValue(status);
 });
+it('waits for the session and authenticates the security request', async () => {
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ ...session, initializing: true, token: null });
+  const view = await render(<SecuritySection />);
+  expect(authenticatedRequest).not.toHaveBeenCalled();
+  jest.mocked(useAuth).mockReturnValue(session);
+  await view.rerender(<SecuritySection />);
+  await screen.findByText('Set up two-factor authentication');
+  expect(authenticatedRequest).toHaveBeenCalledWith('/account/security', {
+    headers: { Authorization: 'Bearer token' },
+  });
+});
+
+it.each([
+  [
+    new ApiError(401, 'Unauthorized'),
+    'Sign out and sign in again before changing security settings.',
+  ],
+  [
+    new TypeError('Network unavailable'),
+    'The security request failed. Please try again.',
+  ],
+] as const)(
+  'clears the status error on retry after %s',
+  async (failure, message) => {
+    jest.mocked(authenticatedRequest).mockRejectedValueOnce(failure);
+    await render(<SecuritySection />);
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+    expect(
+      screen.queryByText(
+        'The challenge expired or was exhausted. Sign in again.',
+      ),
+    ).toBeNull();
+    await fireEvent.press(screen.getByText('Retry'));
+    await screen.findByText('Set up two-factor authentication');
+    expect(screen.queryByText(message)).toBeNull();
+    expect(screen.queryByText('Retry')).toBeNull();
+  },
+);
+
+it('ignores a late failure after the session token changes', async () => {
+  let rejectOld!: (reason: Error) => void;
+  jest.mocked(authenticatedRequest).mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        rejectOld = reject;
+      }),
+  );
+  const view = await render(<SecuritySection />);
+  jest.mocked(useAuth).mockReturnValue({ ...session, token: 'rotated' });
+  await view.rerender(<SecuritySection />);
+  await screen.findByText('Set up two-factor authentication');
+  await act(async () => rejectOld(new Error('stale')));
+  expect(
+    screen.queryByText('The security request failed. Please try again.'),
+  ).toBeNull();
+});
+
 it('enables TOTP only after verification and displays recovery codes once', async () => {
   await render(<SecuritySection />);
   await screen.findByText('Set up two-factor authentication');
@@ -86,6 +147,7 @@ it('enables TOTP only after verification and displays recovery codes once', asyn
   await fireEvent.press(screen.getByText('Verify code'));
   expect(await screen.findByText('one-use-code')).toBeOnTheScreen();
   expect(authenticatedRequest).toHaveBeenCalledWith('/2fa/enable', {
+    headers: { Authorization: 'Bearer token' },
     method: 'POST',
     body: JSON.stringify({ code: '123456' }),
   });

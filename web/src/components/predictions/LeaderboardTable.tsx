@@ -7,13 +7,29 @@ import { cn } from '@/lib/utils'
 
 // Classement tel que renvoyé par le serveur (rangs compris). La ligne du compte connecté est
 // signalée en texte et par aria-current, pas seulement par sa teinte.
-export function LeaderboardTable({ rows, caption, compact = false }: { rows: readonly LeaderboardRow[]; caption: string; compact?: boolean }) {
+export function LeaderboardTable({
+  rows,
+  caption,
+  compact = false,
+  large = false,
+}: {
+  rows: readonly LeaderboardRow[]
+  caption: string
+  compact?: boolean
+  // Texte agrandi pour un écran projeté.
+  large?: boolean
+}) {
   const { t, lang } = useI18n()
   const { userId } = useAuth()
   const number = new Intl.NumberFormat(lang)
   return (
-    <div className="overflow-x-auto rounded-xl ring-1 ring-foreground/10">
-      <table className="w-full text-left text-sm">
+    <div
+      role="group"
+      aria-label={caption}
+      tabIndex={0}
+      className="overflow-x-auto rounded-xl ring-1 ring-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <table className={cn('w-full text-left', large ? 'text-lg' : 'text-sm')}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b bg-muted/60">

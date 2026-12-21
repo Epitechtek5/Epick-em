@@ -123,7 +123,7 @@ async fn create_team(app: &app_type!(), s: &Setup, token: &str, name: &str) -> V
         TestRequest::post(),
         "/teams",
         token,
-        Some(json!({ "game_id": s.game, "name": name, "tag": "KC", "picture_url": "https://img.example/kc.png" })),
+        Some(json!({ "game_id": s.game, "name": name, "tag": "KC" })),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "{team}");
@@ -230,6 +230,7 @@ async fn creation_is_validated() {
         json!({ "game_id": s.game, "name": "x".repeat(65) }),
         json!({ "game_id": s.game, "name": "ok", "tag": "123456789" }),
         json!({ "game_id": s.game, "name": "ok", "picture_url": "ftp://x" }),
+        json!({ "game_id": s.game, "name": "ok", "picture_url": "https://example.test/a.png" }),
         json!({ "game_id": Uuid::new_v4(), "name": "ok" }),
     ];
     for body in cases {
@@ -300,7 +301,7 @@ async fn only_the_owner_edits_and_deletes() {
     assert_eq!(status, StatusCode::OK, "{updated}");
     assert_eq!(updated["name"], "Karmine Blue");
     assert_eq!(updated["tag"], Value::Null);
-    assert_eq!(updated["picture_url"], "https://img.example/kc.png");
+    assert_eq!(updated["picture_url"], Value::Null);
 
     let (status, _) = send(
         &app,
@@ -554,7 +555,7 @@ async fn copy_is_complete_and_independent() {
         TestRequest::patch(),
         &format!("/tournament-teams/{copy_id}"),
         &s.alice.token,
-        Some(json!({ "name": "Karmine (tournoi)", "picture_url": "" })),
+        Some(json!({ "name": "Karmine (tournoi)" })),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{edited}");
@@ -1152,12 +1153,12 @@ async fn tournament_team_member_updates_validate_the_account_and_protect_the_own
         &s.alice.token,
         &s.tournament,
         json!({
-            "name":"New roster","picture_url":"   https://example.test/team.png  "
+            "name":"New roster"
         }),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "{team}");
-    assert_eq!(team["picture_url"], "https://example.test/team.png");
+    assert_eq!(team["picture_url"], Value::Null);
     let path = format!("/tournament-teams/{}", id(&team));
     let members = format!("{path}/members");
     let (status, error) = send(
@@ -1214,7 +1215,7 @@ async fn tournament_exports_restore_linked_teams_and_preserve_the_roster_on_reje
     let team = &initial["tournaments"][0]["teams"][0];
     assert_eq!(team["origin"], "Blue");
     assert_eq!(team["tag"], "KC");
-    assert_eq!(team["picture_url"], "https://img.example/kc.png");
+    assert_eq!(team["picture_url"], Value::Null);
     assert_eq!(team["members"].as_array().unwrap().len(), 2);
     for invalid in [
         json!({"origin":7}),

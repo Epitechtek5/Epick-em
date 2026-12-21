@@ -1,3 +1,4 @@
+import { usePicture } from '@/features/pictures'
 import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
@@ -157,6 +158,7 @@ export default function PublicTournamentPage() {
 
 function PublicHeader({ tournament, back, openFull }: { tournament: PublicTournament; back: ReactNode; openFull: boolean }) {
   const { t, lang } = useI18n()
+  const cover = usePicture(tournament.picture_url ? `/public${tournament.picture_url}` : null)
   return (
     <PageHero
       icon={ChampionIcon}
@@ -165,6 +167,7 @@ function PublicHeader({ tournament, back, openFull }: { tournament: PublicTourna
       description={
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center gap-2">
+            {cover ? <img src={cover} alt="" className="size-20 rounded-xl object-cover" /> : null}
             <TournamentStatusBadge status={tournament.status} className="shadow-sm" />
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white ring-1 ring-white/25 ring-inset">
               <Icon icon={Globe02Icon} size={14} />
@@ -255,7 +258,7 @@ function PublicParticipants({ tournament }: { tournament: PublicTournament }) {
         </ul>
       ) : null}
       {state.status === 'success' && (page > 1 || hasNext) ? (
-        <nav aria-label={t('tournaments.participants.pagination')} className="flex items-center justify-between gap-3">
+        <nav aria-label={t('tournaments.participants.pagination')} className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             <Icon icon={ArrowLeft01Icon} />
             {t('games.previous')}

@@ -1,10 +1,10 @@
-//! Tournois : CRUD (administrateur), barème, inscriptions solo / équipe, check-in, changements
+//! Tournois : CRUD, barème, inscriptions solo / équipe, check-in, changements
 //! de statut et classements.
 //!
 //! Toutes ces routes exigent un jeton d'accès (`guard::route_policy`) ; la consultation sans jeton
 //! passe par `/public/...` ([`crate::public_api`]). La consultation est ouverte à tout compte,
 //! sauf pour un tournoi `invitation_only`, introuvable pour qui n'y a aucun lien. La création est
-//! réservée aux administrateurs globaux ; la modification, le barème et les changements de
+//! ouverte aux utilisateurs et administrateurs ; la modification, le barème et les changements de
 //! statut le sont au propriétaire et aux administrateurs du tournoi
 //! ([`tournament_access`](crate::tournament_access)). Un joueur s'inscrit, se désinscrit
 //! et pointe lui-même (le propriétaire de l'équipe le fait pour une équipe).
@@ -16,7 +16,7 @@ use crate::error::{ApiError, ErrorResponse};
 use crate::events::{EventKind, TournamentEvent};
 use crate::ranking::{rank, team_points};
 use crate::store::{
-    ParticipantInput, ParticipantStatus, ParticipantType, ScoringMode, ScoringRule,
+    ParticipantInput, ParticipantStatus, ParticipantType, Role, ScoringMode, ScoringRule,
     ScoringRuleDefinition, ScoringRuleInput, StoreError, TeamRole, TeamScoringMode, Tournament,
     TournamentInput, TournamentParticipant, TournamentSettings, TournamentStatus, TournamentUpdate,
     now_rfc3339,
@@ -179,7 +179,7 @@ struct UpdateScoringRuleRequest {
 /// Inscription : un joueur (`user_id`, l'appelant par défaut), une équipe de tournoi
 /// (`tournament_team_id`) ou un joueur qui marque pour son équipe (les deux).
 #[derive(Deserialize, ToSchema)]
-struct RegisterRequest {
+struct ParticipantRegistrationRequest {
     /// Joueur inscrit ; seul un administrateur peut en désigner un autre que lui. Interdit
     /// pour un tournoi par équipes.
     user_id: Option<Uuid>,
@@ -350,7 +350,7 @@ async fn get_tournament(
     Ok(HttpResponse::Ok().json(settle_if_due(&state, tournament).await?))
 }
 
-/// Crée un tournoi au statut `draft` (administrateur).
+/// Crée un tournoi au statut `draft`. Le créateur devient propriétaire.
 #[utoipa::path(
     post,
     path = "/tournaments",
@@ -361,7 +361,7 @@ async fn get_tournament(
         (status = 201, description = "Tournoi créé", body = Tournament),
         (status = 400, description = "Requête invalide ou jeu introuvable", body = ErrorResponse),
         (status = 401, description = "Jeton d'accès refusé", body = ErrorResponse),
-        (status = 403, description = "Réservé aux administrateurs", body = ErrorResponse),
+        (status = 403, description = "Compte observateur", body = ErrorResponse),
         (status = 409, description = "Nom déjà pris pour ce jeu", body = ErrorResponse),
     ),
 )]
@@ -371,7 +371,15 @@ async fn create_tournament(
     claims: web::ReqData<Claims>,
     body: web::Json<CreateTournamentRequest>,
 ) -> Result<HttpResponse, ApiError> {
-    require_admin(&state, &claims).await?;
+    let creator = state
+        .store
+        .find_user_by_id(claims.sub)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::Unauthorized)?;
+    if !matches!(creator.role, Role::User | Role::Admin) {
+        return Err(ApiError::Forbidden);
+    }
     let request = body.into_inner();
     let request_team_size = request.settings.team_size;
     let mut input = TournamentInput {
@@ -906,12 +914,13 @@ async fn list_participants(
 /// inscription au-delà de la capacité est refusée (409). Les `responses` sont validées contre
 /// les `registration_fields` du tournoi.
 #[utoipa::path(
+    operation_id = "register_participant",
     post,
     path = "/tournaments/{id}/participants",
     tag = "tournaments",
     security(("bearer" = [])),
     params(("id" = Uuid, Path, description = "Identifiant du tournoi")),
-    request_body = RegisterRequest,
+    request_body = ParticipantRegistrationRequest,
     responses(
         (status = 201, description = "Inscription enregistrée", body = TournamentParticipant),
         (status = 400, description = "Requête incohérente avec le type du tournoi, équipe invalide ou compte introuvable", body = ErrorResponse),
@@ -926,10 +935,10 @@ async fn register(
     state: web::Data<AppState>,
     claims: web::ReqData<Claims>,
     id: web::Path<Uuid>,
-    body: web::Json<RegisterRequest>,
+    body: web::Json<ParticipantRegistrationRequest>,
 ) -> Result<HttpResponse, ApiError> {
     let tournament = visible_tournament(&state, &claims, id.into_inner()).await?;
-    let RegisterRequest {
+    let ParticipantRegistrationRequest {
         user_id,
         tournament_team_id,
         responses,

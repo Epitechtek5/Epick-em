@@ -88,6 +88,7 @@ export type ScoringMode = 'linear' | 'table'
 export const SCORING_MODES: readonly ScoringMode[] = ['linear', 'table']
 
 export interface Tournament extends TournamentSettings {
+  picture_url?: string | null
   id: string
   game_id: string
   name: string
@@ -242,6 +243,7 @@ export interface CopyInput {
 // ---- Pages publiques (sans authentification) ------------------------------------------------
 
 export interface PublicTournament extends TournamentSettings {
+  picture_url?: string | null
   id: string
   game_id: string
   name: string

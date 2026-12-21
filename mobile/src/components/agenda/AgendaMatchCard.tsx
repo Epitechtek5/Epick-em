@@ -47,7 +47,7 @@ export function CompetitionHeading({
     </>
   );
   const style =
-    'min-h-11 flex-row items-center gap-1.5 rounded-t-[15px] border border-border bg-muted px-3 py-2';
+    'min-h-12 flex-row items-center gap-1.5 rounded-t-[15px] border border-border bg-muted px-3 py-2';
   if (fixed) return <View className={style}>{contents}</View>;
   return (
     <Pressable

@@ -17,6 +17,7 @@ import { GoogleSignInButton } from '@/components/google-sign-in-button';
 import { authenticatedRequest } from '@/lib/api';
 import { securityError } from '@/features/auth/google';
 import { useAuth } from '@/features/auth/session';
+import { authenticatedHeaders } from '@/features/users/api';
 import { useTranslation } from '@/i18n';
 
 interface SecurityStatus {
@@ -29,7 +30,7 @@ interface SecurityStatus {
 }
 export function SecuritySection() {
   const { t } = useTranslation();
-  const { clearSession } = useAuth();
+  const { clearSession, token, initializing } = useAuth();
   const [status, setStatus] = useState<SecurityStatus | null>(null);
   const [secret, setSecret] = useState('');
   const [codes, setCodes] = useState<string[]>([]);
@@ -39,23 +40,38 @@ export function SecuritySection() {
   const [copied, setCopied] = useState(false);
   const [mustSignIn, setMustSignIn] = useState(false);
   const visibility = useRef(0);
+  const statusRequest = useRef(0);
   const load = useCallback(async () => {
-    setStatus(
-      await authenticatedRequest<SecurityStatus>('/account/security', {}),
-    );
-  }, []);
+    if (initializing || !token) return;
+    const request = ++statusRequest.current;
+    setError('');
+    try {
+      const value = await authenticatedRequest<SecurityStatus>(
+        '/account/security',
+        {
+          headers: authenticatedHeaders(token),
+        },
+      );
+      if (request === statusRequest.current) setStatus(value);
+    } catch (caught) {
+      if (request === statusRequest.current) {
+        setStatus(null);
+        setError(securityError(caught));
+      }
+    }
+  }, [initializing, token]);
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      void authenticatedRequest<SecurityStatus>('/account/security', {})
-        .then((value) => {
-          if (active) setStatus(value);
-        })
-        .catch((caught: unknown) => {
-          if (active) setError(securityError(caught));
-        });
+      setStatus(null);
+      void load();
       return () => {
-        active = false;
+        statusRequest.current++;
+      };
+    }, [load]),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
         visibility.current++;
         setSecret('');
         setCodes([]);
@@ -76,14 +92,17 @@ export function SecuritySection() {
     return () => listener.remove();
   }, []);
   async function action(path: string) {
-    if (busy) return;
+    if (busy || initializing || !token) return;
     const visibleAtStart = visibility.current;
+    const statusAtStart = statusRequest.current;
     setBusy(true);
     setError('');
     setCopied(false);
     try {
+      const headers = authenticatedHeaders(token);
       if (path === '/2fa/setup') {
         const value = await authenticatedRequest<{ secret: string }>(path, {
+          headers,
           method: 'POST',
         });
         if (visibleAtStart === visibility.current) setSecret(value.secret);
@@ -91,6 +110,7 @@ export function SecuritySection() {
         const value = await authenticatedRequest<{ recovery_codes: string[] }>(
           path,
           {
+            headers,
             method: 'POST',
             body: JSON.stringify({ code: code.trim() }),
           },
@@ -101,15 +121,17 @@ export function SecuritySection() {
         if (path === '/2fa/recovery-codes') setMustSignIn(true);
       } else {
         await authenticatedRequest<void>(path, {
+          headers,
           method: 'POST',
           body: JSON.stringify({ code: code.trim() || undefined }),
         });
         await clearSession();
         return;
       }
-      await load();
+      if (statusAtStart === statusRequest.current) await load();
     } catch (caught) {
-      setError(securityError(caught));
+      if (statusAtStart === statusRequest.current)
+        setError(securityError(caught));
     } finally {
       setBusy(false);
       setCode('');
@@ -146,12 +168,7 @@ export function SecuritySection() {
       </Text>
       {error ? <FormMessage>{t(error)}</FormMessage> : null}
       {!status ? (
-        <Button
-          variant="outline"
-          onPress={() =>
-            void load().catch((caught) => setError(securityError(caught)))
-          }
-        >
+        <Button variant="outline" disabled={!error} onPress={() => void load()}>
           <Text>{t('common.retry')}</Text>
         </Button>
       ) : (

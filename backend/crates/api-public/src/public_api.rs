@@ -38,6 +38,8 @@ pub fn routes(cfg: &mut ServiceConfig) {
 /// Un tournoi tel que le voit un visiteur.
 #[derive(Serialize, ToSchema)]
 struct PublicTournament {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    picture_url: Option<String>,
     id: Uuid,
     game_id: Uuid,
     name: String,
@@ -57,6 +59,7 @@ impl From<Tournament> for PublicTournament {
     fn from(t: Tournament) -> Self {
         PublicTournament {
             id: t.id,
+            picture_url: t.picture_url,
             game_id: t.game_id,
             name: t.name,
             description: t.description,
@@ -117,7 +120,7 @@ fn is_public(tournament: &Tournament) -> bool {
         && tournament.status != TournamentStatus::Draft
 }
 
-async fn public_tournament(state: &AppState, id: Uuid) -> Result<Tournament, ApiError> {
+pub(crate) async fn public_tournament(state: &AppState, id: Uuid) -> Result<Tournament, ApiError> {
     let tournament = find_tournament(state, id).await?;
     if !is_public(&tournament) {
         return Err(ApiError::NotFound);

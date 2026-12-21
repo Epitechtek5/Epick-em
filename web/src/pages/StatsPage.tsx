@@ -190,7 +190,7 @@ export default function StatsPage() {
       ) : null}
 
       {state.status === 'success' && (page > 1 || hasNext) ? (
-        <nav aria-label={t('games.pagination')} className="flex items-center justify-between gap-3">
+        <nav aria-label={t('games.pagination')} className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" disabled={page <= 1} onClick={() => goTo(page - 1)}>
             <Icon icon={ArrowLeft01Icon} />
             {t('games.previous')}

@@ -2,8 +2,7 @@ name: Release
 
 # Manual dispatch runs the existing semantic-release process and publishes a vX.Y.Z release.
 # The release only starts once the `prod` environment is approved by a required reviewer.
-# Main pushes only publish service images to GHCR: native mobile builds are slow, so they run
-# on manual releases only.
+# Main pushes publish service images here. mobile-builds.yml builds the APK independently.
 # The deploy key allows semantic-release to push its version commit to protected main.
 on:
   push:

@@ -11,6 +11,7 @@ import {
   competitionTarget,
   useInvitationReturn,
 } from '@/features/invitations/navigation';
+import { ActivityBell } from '@/components/ActivityBell';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { colors } from '@/theme/colors';
@@ -18,6 +19,7 @@ import { useAuth } from '@/features/auth/session';
 export default function AuthenticatedLayout() {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
+  const inbox = () => <ActivityBell />;
   const palette = colorScheme === 'dark' ? colors.dark : colors.light;
   const { user, initializing, restoreError } = useAuth();
   const pathname = usePathname();
@@ -83,24 +85,40 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
+        name="groups"
+        options={{ title: t('spectators.groups'), headerRight: inbox }}
+      />
+      <Stack.Screen
+        name="awards"
+        options={{ title: t('spectators.awards'), headerRight: inbox }}
+      />
+      <Stack.Screen
+        name="score-history"
+        options={{ title: t('spectators.points'), headerRight: inbox }}
+      />
+      <Stack.Screen
         name="predictions"
         options={{ title: t('predictions.history') }}
       />
       <Stack.Screen
         name="leaderboard"
-        options={{ title: t('predictions.globalLeaderboard') }}
+        options={{ title: t('spectators.title'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/leaderboard"
-        options={{ title: t('predictions.leaderboard') }}
+        options={{ title: t('spectators.title'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/pickem"
-        options={{ title: t('predictions.pickem') }}
+        options={{ title: t('predictions.pickem'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/steps/[stepId]/bracket-prediction"
         options={{ title: t('predictions.bracketV2.title') }}
+      />
+      <Stack.Screen
+        name="activity"
+        options={{ title: t('activity.title'), headerRight: inbox }}
       />
       <Stack.Screen
         name="invitations/index"
@@ -120,7 +138,7 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/index"
-        options={{ title: t('tournaments.details') }}
+        options={{ title: t('tournaments.details'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/edit"
@@ -128,7 +146,7 @@ export default function AuthenticatedLayout() {
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/participants"
-        options={{ title: t('tournaments.participants') }}
+        options={{ title: t('tournaments.participants'), headerRight: inbox }}
       />
       <Stack.Screen
         name="tournaments/[tournamentId]/scoring"
@@ -170,6 +188,7 @@ export default function AuthenticatedLayout() {
         name="tournaments/[tournamentId]/steps/[stepId]/matches/[matchId]/index"
         options={{
           title: t('matches.detail'),
+          headerRight: inbox,
           animation: Platform.OS === 'android' ? 'none' : 'default',
         }}
       />

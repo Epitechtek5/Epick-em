@@ -277,7 +277,9 @@ struct Credentials {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 struct RegisterRequest {
+    picture: Option<crate::pictures::PictureInput>,
     #[serde(default)]
     #[schema(required = true, min_length = 3, max_length = 32, example = "alice")]
     username: String,
@@ -391,15 +393,20 @@ async fn register(
     }
     let email = normalize_email(&request.email);
 
+    let picture = match request.picture {
+        Some(p) => Some(p.decode().await?),
+        None => None,
+    };
     let password_hash = hash_password_blocking(request.password).await?;
     let token = new_token();
     let user = state
         .store
-        .create_user_with_token(
+        .create_user_with_picture(
             &request.username,
             Some(&email),
             &password_hash,
             Some(&hash_token(&token)),
+            picture,
         )
         .await
         .map_err(|err| match err {

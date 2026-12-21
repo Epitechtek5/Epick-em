@@ -270,9 +270,10 @@ async fn a_tournament_is_configurable_and_owned_by_its_creator() {
     assert_eq!(legacy["team_min_starters"], 4);
     assert_eq!(legacy["team_max_starters"], 4);
 
-    // Seul un administrateur global crée un tournoi.
-    let (status, _) = post(&app, "/tournaments", &s.alice, body(&s, json!({}))).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    // Le nom reste unique pour ce jeu, même entre deux propriétaires.
+    let (status, error) = post(&app, "/tournaments", &s.alice, body(&s, json!({}))).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["error"], "tournament_name_taken");
 }
 
 #[actix_web::test]
@@ -1155,15 +1156,16 @@ async fn the_owner_delegates_roles_and_they_stay_scoped_to_the_tournament() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    // Il ne crée pas non plus de tournoi : réservé aux administrateurs globaux.
-    let (status, _) = post(
+    // La délégation ne change pas la propriété de ses propres tournois.
+    let (status, created) = post(
         &app,
         "/tournaments",
         &s.alice,
         body(&s, json!({ "name": "Nouveau" })),
     )
     .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    assert_eq!(created["owner_id"], s.alice.id);
 
     // L'arbitre arbitre (résultats, pointage) mais ne gère pas.
     let (status, _) = patch(

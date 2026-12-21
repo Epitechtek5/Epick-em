@@ -221,6 +221,11 @@ export function configureSessionRequest(
   readSessionSnapshot = peek;
 }
 
+export function releaseSessionRequest(request: AuthenticatedRequest) {
+  // An older Android root may unmount after its replacement has registered.
+  if (sessionRequest === request) configureSessionRequest(null);
+}
+
 export function authenticatedRequest<T>(
   path: string,
   options: ApiRequestOptions,

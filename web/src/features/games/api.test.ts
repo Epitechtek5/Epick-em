@@ -33,9 +33,9 @@ describe('getGame', () => {
 describe('createGame / updateGame / deleteGame', () => {
   it('POST /games attend 201', async () => {
     const fetchMock = mockFetch(jsonResponse(201, { id: ID }))
-    await createGame({ name: 'Zelda', description: '', images: [] })
+    await createGame({ name: 'Zelda', description: '' })
     expect(fetchMock.mock.calls[0][1].method).toBe('POST')
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Zelda', description: '', images: [] })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Zelda', description: '' })
   })
 
   it('PATCH n\'envoie que les changements', async () => {

@@ -434,12 +434,12 @@ describe('Tableau complet', () => {
 
   it('est proposé depuis le Pick’em', async () => {
     server({
-      brackets: [{ step_id: STEP_FINAL.id, step_position: 2, locked: false, locks_at: FUTURE, picked: 1, total: 3, rounds: [{ bracket: null, round: 1, points: 20 }, { bracket: null, round: 2, points: 20 }] }],
+      brackets: [{ step_id: STEP_FINAL.id, step_position: 2, locked: false, locks_at: FUTURE, picked: 1, total: 3, possible_points: 40, rounds: [{ bracket: null, round: 1, points: 10 }, { bracket: null, round: 2, points: 20 }] }],
     })
     renderApp(path)
     const section = await screen.findByRole('region', { name: 'Tableaux complets' })
     expect(within(section).getByText('1 choix sur 3 · jusqu’à 40 pts')).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: 'Remplir le tableau de l’étape 2' })).toHaveAttribute('href', bracketPath)
+    expect(within(section).getByRole('link', { name: 'Modifier le tableau · Tableau complet · Étape 2' })).toHaveAttribute('href', bracketPath)
   })
 })
 

@@ -4,8 +4,13 @@ import { useCallback } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { ScreenState } from '@/components/ui/feedback';
+import {
+  useTournamentLive,
+  useResultAnnouncement,
+} from '@/features/tournaments/live';
+import { FormMessage, ScreenState } from '@/components/ui/feedback';
 import { Text } from '@/components/ui/text';
 import { useGameResource } from '@/features/games/use-game-resource';
 import {
@@ -18,8 +23,16 @@ import { getUser } from '@/features/users/api';
 import { useTranslation } from '@/i18n';
 
 export default function TournamentRankingScreen() {
-  const { t } = useTranslation();
   const source = useTournamentSource();
+  return source ? (
+    <ExternalCompetitionScreen initialTab="standings" />
+  ) : (
+    <InternalStandings />
+  );
+}
+
+function InternalStandings() {
+  const { t } = useTranslation();
   const { tournamentId } = useLocalSearchParams<{ tournamentId: string }>();
   const insets = useSafeAreaInsets();
   const load = useCallback(
@@ -48,8 +61,12 @@ export default function TournamentRankingScreen() {
     load,
     tournamentErrorKey,
   );
-  if (source) return <ExternalCompetitionScreen initialTab="standings" />;
-  if (!data || loading || error)
+  useTournamentLive(tournamentId, () => reload(false, true));
+  useResultAnnouncement(
+    tournamentId,
+    data ? JSON.stringify([data.players, data.teams]) : undefined,
+  );
+  if (!data)
     return (
       <ScreenState
         loading={loading}
@@ -65,6 +82,14 @@ export default function TournamentRankingScreen() {
       contentContainerClassName="gap-4 px-5 py-5"
       contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
     >
+      {error ? (
+        <View className="gap-2">
+          <FormMessage>{`${t(error)} · ${t('external.cached')}`}</FormMessage>
+          <Button variant="outline" onPress={() => void reload(true)}>
+            <Text>{t('common.retry')}</Text>
+          </Button>
+        </View>
+      ) : null}
       {data.tournament.participant_type === 'solo' ? (
         <View className="gap-3">
           <Text variant="h2">{t('tournaments.individualRanking')}</Text>

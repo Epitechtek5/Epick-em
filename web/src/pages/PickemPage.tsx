@@ -1,6 +1,6 @@
 import { ArrowLeft01Icon, HelpCircleIcon } from '@hugeicons/core-free-icons'
-import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 
 import { EmptyState, HERO_BACK, PageHero, SectionCard } from '@/components/common/page-blocks'
 import { StateMessage } from '@/components/games/StateMessage'
@@ -10,12 +10,14 @@ import { PickemQuestionCard } from '@/components/predictions/PickemQuestionCard'
 import { PredictionConfigSection } from '@/components/predictions/PredictionConfigSection'
 import { LiveBadge } from '@/components/predictions/PredictionBadges'
 import { TournamentPredictionNav } from '@/components/predictions/TournamentPredictionNav'
+import { FriendPicks } from '@/components/spectators/FriendPicks'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { listQuestions } from '@/features/predictions/api'
 import { predictionErrorKey } from '@/features/predictions/errors'
 import { PICKEM_EVENTS } from '@/features/predictions/events'
 import { questionHeading } from '@/features/predictions/headings'
+import { describeAnswer, formatAnswer } from '@/features/predictions/pickem'
 import { answerIds } from '@/features/predictions/status'
 import type { PickemQuestionView } from '@/features/predictions/types'
 import { listSteps } from '@/features/steps/api'
@@ -25,6 +27,7 @@ import { useAsyncResource } from '@/hooks/use-async-resource'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useLiveUpdates } from '@/hooks/use-live-updates'
 import { useParticipantIdentities } from '@/hooks/use-participant-identities'
+import { useMyGroups } from '@/hooks/use-spectator-scopes'
 import { useI18n, type MessageKey } from '@/i18n/context'
 import { ApiError } from '@/lib/api/http'
 import { useAuth } from '@/lib/auth/auth-context'
@@ -56,6 +59,9 @@ export default function PickemPage() {
     [tournamentId],
   )
   const data = state.status === 'success' ? state.data : null
+  // Mes groupes, lus une fois pour toutes les questions : leurs membres comparent leurs réponses.
+  const myGroups = useMyGroups()
+  const groups = myGroups.state.status === 'success' ? myGroups.state.data : []
   const live = useLiveUpdates(
     valid ? `tournament:${tournamentId}` : null,
     PICKEM_EVENTS,
@@ -76,6 +82,17 @@ export default function PickemPage() {
     [people.participants],
   )
   const nameOf = (id: string) => people.identity(id).name
+
+  // Lien vers une question précise (historique des points) : elle est montrée et reçoit le focus
+  // une fois les questions affichées.
+  const { hash } = useLocation()
+  const shown = data !== null && people.state.status !== 'loading'
+  useEffect(() => {
+    if (!shown || !hash.startsWith('#question-')) return
+    const target = document.getElementById(hash.slice(1))
+    target?.scrollIntoView({ block: 'start' })
+    target?.focus({ preventScroll: true })
+  }, [shown, hash])
   const headingOf = (question: PickemQuestionView) =>
     questionHeading({ t, lang }, question, {
       stepPosition: data?.steps.find((candidate) => candidate.id === question.params.step_id)?.position,
@@ -148,6 +165,19 @@ export default function PickemPage() {
                     choices={choices}
                     nameOf={nameOf}
                     onRefresh={refresh}
+                    footer={
+                      groups.length > 0 && question.locked && !question.upcoming ? (
+                        <FriendPicks
+                          tournamentId={tournamentId}
+                          groups={groups}
+                          subject={{
+                            kind: 'question',
+                            id: question.id,
+                            describe: (friend) => formatAnswer(question, describeAnswer(friend.answer), nameOf, t, lang),
+                          }}
+                        />
+                      ) : null
+                    }
                     actions={
                       isAdmin ? (
                         <QuestionAdminActions question={question} heading={heading} onChanged={refresh} onFeedback={setFeedback} />

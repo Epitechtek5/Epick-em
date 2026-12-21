@@ -1,8 +1,8 @@
+import { TournamentCover } from './TournamentCover'
 import { Calendar03Icon, GameController03Icon, UserGroupIcon, UserIcon } from '@hugeicons/core-free-icons'
 import { Link } from 'react-router'
 
 import { SourceBadge } from '@/components/external/SourceBadge'
-import { GameImage } from '@/components/games/GameImage'
 import { Icon } from '@/components/ui/icon'
 import { formatDateRange, formatDay, teamFormatMessage } from '@/features/tournaments/format'
 import { participantTypeLabelKey } from '@/features/tournaments/labels'
@@ -27,6 +27,9 @@ interface TournamentCardProps {
 // dates, format et capacité.
 export function TournamentCard({ tournament, gameName, gameImage, href, sourceName }: TournamentCardProps) {
   const { t, lang } = useI18n()
+  const cover = tournament.picture_url
+    ? href?.startsWith('/public/') ? `/public${tournament.picture_url}` : tournament.picture_url
+    : undefined
   const team = tournament.participant_type === 'team'
   const format = teamFormatMessage(tournament.team_min_starters, tournament.team_max_starters)
   const open = registrationWindow(tournament) === 'open'
@@ -34,10 +37,10 @@ export function TournamentCard({ tournament, gameName, gameImage, href, sourceNa
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-sm ring-1 ring-foreground/10 transition focus-within:ring-2 focus-within:ring-ring hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <div className="relative">
-        <GameImage src={gameImage} name={gameName} className="aspect-[16/7] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-black/0 to-black/0" aria-hidden="true" />
-        <TournamentStatusBadge status={tournament.status} className="absolute top-3 left-3 shadow-sm" />
-        {sourceName ? <SourceBadge name={sourceName} className="absolute top-3 right-3 shadow-sm" /> : null}
+        <TournamentCover source={cover} name={tournament.name} provider={sourceName} gameName={gameName} gameImage={gameImage} />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-black/0 to-black/0" aria-hidden="true" />
+        <TournamentStatusBadge status={tournament.status} className="absolute top-3 left-3 shadow-sm dark:bg-card" />
+        {sourceName ? <SourceBadge name={sourceName} className="absolute top-3 right-3 shadow-sm dark:bg-card" /> : null}
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-4">

@@ -3,7 +3,6 @@ import { validateUserForm } from '../src/features/users/validation';
 const base = {
   username: 'Player1',
   email: '',
-  pictureUrl: '',
   password: '',
   confirmPassword: '',
   role: 'user' as const,
@@ -66,13 +65,8 @@ describe('User form validation', () => {
   });
 });
 
-it('preserves a recovery email and enforces the profile picture limit in UTF-8 bytes', () => {
+it('preserves a recovery email', () => {
   expect(validateUserForm(base, base.username, 'known@example.com')).toEqual({
     email: 'validation.emailRemovalUnsupported',
   });
-  const image = 'https://img.example/' + 'é'.repeat(1020);
-  expect(image.length).toBeLessThan(2048);
-  expect(
-    validateUserForm({ ...base, pictureUrl: image }, base.username),
-  ).toEqual({ pictureUrl: 'validation.pictureUrl' });
 });

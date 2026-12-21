@@ -3,7 +3,9 @@
 
 mod common;
 
-use actix_http::ws::{CloseCode, Frame, Message};
+#[path = "../../../test-support/http.rs"]
+mod test_server;
+
 use actix_web::http::StatusCode;
 use actix_web::test::{self, TestRequest};
 use api_public::auth::Claims;
@@ -18,6 +20,7 @@ use infra::{EventBus, LiveBus, MemoryBus, MemoryLive};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 use uuid::Uuid;
 
 fn config() -> AuthConfig {
@@ -176,25 +179,26 @@ async fn consuming_the_stream_resolves_and_acknowledges() {
     assert_eq!(events.in_flight(), 0);
 }
 
-type Conn<T> = actix_codec::Framed<T, actix_http::ws::Codec>;
+type Conn = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
-async fn next_text<T: actix_codec::AsyncRead + actix_codec::AsyncWrite + Unpin>(
-    conn: &mut Conn<T>,
-    within: Duration,
-) -> Option<Value> {
+async fn connect(server: &test_server::TestServer) -> Conn {
+    connect_async(format!("ws://{}/ws", server.addr))
+        .await
+        .unwrap()
+        .0
+}
+
+async fn next_text(conn: &mut Conn, within: Duration) -> Option<Value> {
     loop {
         match tokio::time::timeout(within, conn.next()).await {
-            Ok(Some(Ok(Frame::Text(bytes)))) => return serde_json::from_slice(&bytes).ok(),
-            Ok(Some(Ok(Frame::Ping(_) | Frame::Pong(_)))) => continue,
+            Ok(Some(Ok(Message::Text(bytes)))) => return serde_json::from_str(&bytes).ok(),
+            Ok(Some(Ok(Message::Ping(_) | Message::Pong(_)))) => continue,
             _ => return None,
         }
     }
 }
 
-async fn say<T: actix_codec::AsyncRead + actix_codec::AsyncWrite + Unpin>(
-    conn: &mut Conn<T>,
-    value: Value,
-) {
+async fn say(conn: &mut Conn, value: Value) {
     conn.send(Message::Text(value.to_string().into()))
         .await
         .unwrap();
@@ -205,18 +209,18 @@ async fn websocket_requires_a_token_first() {
     let store = Arc::new(MemoryStore::new());
     let (events, live) = (Arc::new(MemoryBus::new()), Arc::new(MemoryLive::new()));
     let state = state(store, events, live);
-    let mut srv = actix_test::start(move || app(state.clone()));
+    let srv = test_server::start!(move || app(state.clone()));
 
     for first in [
         json!({ "type": "subscribe", "topic": "leaderboard" }),
         json!({ "type": "auth", "token": "pas-un-jeton" }),
         json!({ "type": "auth", "token": token(-60) }),
     ] {
-        let mut conn = srv.ws_at("/ws").await.unwrap();
+        let mut conn = connect(&srv).await;
         say(&mut conn, first.clone()).await;
         match tokio::time::timeout(Duration::from_secs(2), conn.next()).await {
-            Ok(Some(Ok(Frame::Close(Some(reason))))) => {
-                assert_eq!(reason.code, CloseCode::Other(4001), "{first}")
+            Ok(Some(Ok(Message::Close(Some(reason))))) => {
+                assert_eq!(u16::from(reason.code), 4001, "{first}")
             }
             other => panic!("{first} : fermeture attendue, reçu {other:?}"),
         }
@@ -251,8 +255,8 @@ async fn websocket_relays_only_subscribed_topics() {
     assert_eq!(status, StatusCode::CREATED);
     let watched: Uuid = tournament["id"].as_str().unwrap().parse().unwrap();
     let unknown = Uuid::new_v4();
-    let mut srv = actix_test::start(move || app(state.clone()));
-    let mut conn = srv.ws_at("/ws").await.unwrap();
+    let srv = test_server::start!(move || app(state.clone()));
+    let mut conn = connect(&srv).await;
     say(&mut conn, json!({ "type": "auth", "token": access(&fan) })).await;
     let ready = next_text(&mut conn, Duration::from_secs(2)).await.unwrap();
     assert_eq!(ready["type"], "ready");
@@ -377,7 +381,7 @@ async fn websocket_relays_only_subscribed_topics() {
         "subscribed"
     );
 
-    let mut admin_conn = srv.ws_at("/ws").await.unwrap();
+    let mut admin_conn = connect(&srv).await;
     say(&mut admin_conn, json!({ "type": "auth", "token": admin })).await;
     assert_eq!(
         next_text(&mut admin_conn, Duration::from_secs(2))
@@ -453,12 +457,12 @@ async fn websocket_handles_control_frames_and_recovers_from_invalid_messages() {
         Arc::new(MemoryBus::new()),
         Arc::new(MemoryLive::new()),
     );
-    let mut server = actix_test::start(move || app(state.clone()));
-    let mut socket = server.ws_at("/ws").await.unwrap();
+    let server = test_server::start!(move || app(state.clone()));
+    let mut socket = connect(&server).await;
     let timeout = Duration::from_secs(2);
     socket.send(Message::Ping("hello".into())).await.unwrap();
     assert!(
-        matches!(tokio::time::timeout(timeout, socket.next()).await, Ok(Some(Ok(Frame::Pong(bytes)))) if bytes.as_ref() == b"hello")
+        matches!(tokio::time::timeout(timeout, socket.next()).await, Ok(Some(Ok(Message::Pong(bytes)))) if bytes.as_ref() == b"hello")
     );
     socket.send(Message::Pong("hello".into())).await.unwrap();
     let auth = json!({"type": "auth", "token": token(120)});
@@ -490,8 +494,8 @@ async fn websocket_handles_control_frames_and_recovers_from_invalid_messages() {
     tokio::time::timeout(timeout, async {
         loop {
             match socket.next().await.unwrap().unwrap() {
-                Frame::Ping(bytes) => socket.send(Message::Pong(bytes)).await.unwrap(),
-                Frame::Pong(bytes) if bytes.as_ref() == b"active" => break,
+                Message::Ping(bytes) => socket.send(Message::Pong(bytes)).await.unwrap(),
+                Message::Pong(bytes) if bytes.as_ref() == b"active" => break,
                 other => panic!("unexpected frame {other:?}"),
             }
         }

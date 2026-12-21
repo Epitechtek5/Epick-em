@@ -17,6 +17,20 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Semaphore;
 
+/// Borne la boucle de jeu. Une poule de n équipes joue n - 1 rondes (n pour un nombre impair).
+const MAX_WAVES: usize = 64;
+const DUO_SIZE: usize = 2;
+
+pub(crate) fn validate_team_count(players: usize) -> SimResult<()> {
+    let maximum = DUO_SIZE * MAX_WAVES;
+    if !(2 * DUO_SIZE..=maximum).contains(&players) || !players.is_multiple_of(DUO_SIZE) {
+        return Err(SimError(format!(
+            "--players : entre 4 et {maximum} joueurs par équipes de deux"
+        )));
+    }
+    Ok(())
+}
+
 /// Jeu et statistiques des tournois simulés.
 #[derive(Debug, Clone)]
 pub struct Arena {
@@ -31,6 +45,7 @@ pub enum Format {
     Swiss,
     DoubleElim,
     Ffa,
+    Teams,
 }
 
 impl Format {
@@ -39,6 +54,7 @@ impl Format {
             Format::Swiss => "swiss",
             Format::DoubleElim => "double-elim",
             Format::Ffa => "ffa",
+            Format::Teams => "teams",
         }
     }
 
@@ -47,6 +63,7 @@ impl Format {
             Format::Swiss => "Ronde suisse",
             Format::DoubleElim => "Double élimination",
             Format::Ffa => "FFA",
+            Format::Teams => "Poules par équipes",
         }
     }
 
@@ -55,6 +72,7 @@ impl Format {
             Format::Swiss => ("swiss", "duel", 3),
             Format::DoubleElim => ("double_elim", "duel", 1),
             Format::Ffa => ("pool", "ffa", 3),
+            Format::Teams => ("pool", "duel", 1),
         };
         json!({
             "position": 1, "format": format, "match_type": match_type, "group_count": 1,
@@ -75,7 +93,7 @@ pub struct TournamentSummary {
     pub predictions: usize,
     /// Écritures tardives refusées par le serveur (une par vague).
     pub late_rejected: usize,
-    /// Joueurs, par rang : (pseudo, points).
+    /// Joueurs ou équipes, par rang : (nom, points).
     pub standings: Vec<(String, f64)>,
     /// Spectateurs, par pseudo : (pseudo, points).
     pub spectators: Vec<(String, f64)>,
@@ -420,6 +438,46 @@ pub async fn leaderboard(world: &World, tid: &str) -> SimResult<Vec<Value>> {
     Ok(rows)
 }
 
+/// Le capitaine crée l’équipe globale, puis en copie l’effectif dans le tournoi.
+async fn create_team(
+    world: &World,
+    arena: &Arena,
+    tid: &str,
+    captain: &crate::actors::Session,
+    partner: &crate::actors::Session,
+    number: usize,
+) -> SimResult<String> {
+    let team = world
+        .api
+        .post(
+            "/teams",
+            &captain.token,
+            &json!({
+                "game_id": arena.game_id,
+                "name": format!("{} · Duo {number}", world.tag),
+                "tag": format!("D{number}"),
+            }),
+        )
+        .await?;
+    world
+        .api
+        .post(
+            &format!("/teams/{}/members", id_of(&team)?),
+            &world.admin.token,
+            &json!({"user_id": partner.user_id, "role": "member"}),
+        )
+        .await?;
+    let entry = world
+        .api
+        .post(
+            &format!("/tournaments/{tid}/teams"),
+            &captain.token,
+            &json!({"team_id": id_of(&team)?}),
+        )
+        .await?;
+    id_of(&entry)
+}
+
 /// Crée, joue et règle un tournoi du format donné avec les joueurs du monde.
 pub async fn play(world: &World, arena: &Arena, format: Format) -> SimResult<TournamentSummary> {
     let admin = &world.admin.token;
@@ -427,6 +485,14 @@ pub async fn play(world: &World, arena: &Arena, format: Format) -> SimResult<Tou
     let seed = world.rng.fork(format.name());
     let now = SystemTime::now();
     let name = format!("{} {}", format.title(), world.tag);
+    let teams = format == Format::Teams;
+    let size = if teams {
+        validate_team_count(world.players.len())?;
+        DUO_SIZE
+    } else {
+        1
+    };
+    let entrants = world.players.len() / size;
     let tournament = api
         .post(
             "/tournaments",
@@ -435,7 +501,8 @@ pub async fn play(world: &World, arena: &Arena, format: Format) -> SimResult<Tou
                 "game_id": arena.game_id, "name": name,
                 "description": "Tournoi simulé : joueurs, statistiques et pronostics fictifs",
                 "start_date": rfc3339(now), "end_date": rfc3339(now + Duration::from_secs(86_400)),
-                "participant_type": "solo", "max_participants": world.players.len(),
+                "participant_type": if teams { "team" } else { "solo" }, "max_participants": entrants,
+                "team_size": teams.then_some(size),
                 "visibility": "public",
             }),
         )
@@ -451,24 +518,35 @@ pub async fn play(world: &World, arena: &Arena, format: Format) -> SimResult<Tou
         .post(
             &format!("/tournaments/{tid}/steps"),
             admin,
-            &format.step(world.players.len()),
+            &format.step(entrants),
         )
         .await?;
     let base = format!("/tournaments/{tid}/steps/{}", id_of(&step)?);
     let status = format!("/tournaments/{tid}/status");
     api.post(&status, admin, &json!({ "status": "registration" }))
         .await?;
-    let mut skill_of_user = HashMap::new();
-    for (order, player) in world.players.iter().enumerate() {
-        api.post(
-            &format!("/tournaments/{tid}/participants"),
-            &player.token,
-            &json!({}),
-        )
-        .await?;
-        let mut rng = seed.fork(crate::actors::local(&player.username));
-        let level = rng.unit();
-        skill_of_user.insert(player.user_id.clone(), Skill { level, order });
+    let mut skill = HashMap::new();
+    for (order, roster) in world.players.chunks_exact(size).enumerate() {
+        let captain = &roster[0];
+        let body = if let [captain, partner] = roster {
+            let team = create_team(world, arena, &tid, captain, partner, order + 1).await?;
+            json!({"tournament_team_id": team})
+        } else {
+            json!({})
+        };
+        let participant = api
+            .post(
+                &format!("/tournaments/{tid}/participants"),
+                &captain.token,
+                &body,
+            )
+            .await?;
+        let level = roster
+            .iter()
+            .map(|player| seed.fork(crate::actors::local(&player.username)).unit())
+            .sum::<f64>()
+            / size as f64;
+        skill.insert(id_of(&participant)?, Skill { level, order });
     }
     api.post(&status, admin, &json!({ "status": "ongoing" }))
         .await?;
@@ -476,25 +554,11 @@ pub async fn play(world: &World, arena: &Arena, format: Format) -> SimResult<Tou
         .await?;
     api.post(&format!("{base}/generate"), admin, &json!({}))
         .await?;
-    // Niveau caché de chaque inscrit, tiré du pseudo de son joueur.
-    let participants = api
-        .get(&format!("/tournaments/{tid}/participants"), admin)
-        .await?;
-    let mut skill = HashMap::new();
-    for participant in participants.as_array().cloned().unwrap_or_default() {
-        if let (Some(id), Some(user)) =
-            (participant["id"].as_str(), participant["user_id"].as_str())
-            && let Some(found) = skill_of_user.get(user)
-        {
-            skill.insert(id.to_string(), *found);
-        }
-    }
-
     let duel = format != Format::Ffa;
     let scoring = match_scoring(world, &tid).await?;
     let mut expected: BTreeMap<String, f64> = BTreeMap::new();
     let (mut played, mut waves, mut predictions, mut late_rejected) = (0, 0, 0, 0);
-    for _ in 0..64 {
+    for _ in 0..MAX_WAVES {
         let list = api.get(&format!("{base}/matches"), admin).await?;
         let mut ready: Vec<Value> = list
             .as_array()
@@ -599,8 +663,13 @@ pub async fn play(world: &World, arena: &Arena, format: Format) -> SimResult<Tou
     }
     api.post(&status, admin, &json!({ "status": "finished" }))
         .await?;
+    let (ranking_path, name_field) = if teams {
+        ("team-ranking", "name")
+    } else {
+        ("ranking", "username")
+    };
     let ranking = api
-        .get(&format!("/public/tournaments/{tid}/ranking"), admin)
+        .get(&format!("/public/tournaments/{tid}/{ranking_path}"), admin)
         .await?;
     let standings = ranking
         .as_array()
@@ -609,7 +678,7 @@ pub async fn play(world: &World, arena: &Arena, format: Format) -> SimResult<Tou
         .iter()
         .map(|r| {
             (
-                r["username"].as_str().unwrap_or_default().to_string(),
+                r[name_field].as_str().unwrap_or_default().to_string(),
                 r["points"].as_f64().unwrap_or(0.0),
             )
         })

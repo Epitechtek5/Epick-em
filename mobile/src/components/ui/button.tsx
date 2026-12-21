@@ -46,14 +46,14 @@ const buttonVariants = cva(
           Platform.select({ web: 'has-[>svg]:px-3' }),
         ),
         sm: cn(
-          'min-h-11 gap-1.5 rounded-md px-3 py-2',
+          'min-h-12 gap-1.5 rounded-md px-3 py-2',
           Platform.select({ web: 'has-[>svg]:px-2.5' }),
         ),
         lg: cn(
           'min-h-12 rounded-md px-6 py-3',
           Platform.select({ web: 'has-[>svg]:px-4' }),
         ),
-        icon: 'h-11 w-11',
+        icon: 'h-12 w-12',
       },
     },
     defaultVariants: {

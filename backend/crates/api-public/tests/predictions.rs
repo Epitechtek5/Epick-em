@@ -1505,6 +1505,8 @@ async fn bracket_predictions_are_atomic_distinct_and_frozen_when_play_begins() {
     assert_eq!(options["locked"], false, "{options}");
     assert_eq!(options["matches"][2]["points"], 20.0);
     let (_, summary) = get(&app, &list, fan).await;
+    assert_eq!(summary[0]["possible_points"], 40.0);
+    assert_eq!(summary[0]["rounds"].as_array().unwrap().len(), 2);
     assert_eq!(
         (summary[0]["picked"].clone(), summary[0]["total"].clone()),
         (json!(0), json!(3))

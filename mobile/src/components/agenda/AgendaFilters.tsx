@@ -112,7 +112,7 @@ export function AgendaFilterButton({
       accessibilityLabel={label}
       accessibilityState={{ expanded }}
       onPress={onPress}
-      className="min-h-11 max-w-full flex-row items-center gap-1 rounded-[10px] bg-secondary pl-2.5 pr-1.5 active:bg-accent"
+      className="min-h-12 max-w-full flex-row items-center gap-1 rounded-[10px] bg-secondary pl-2.5 pr-1.5 active:bg-accent"
     >
       <Icon icon={icon} size={15} tone="primary" />
       <Text numberOfLines={1} className="shrink text-[13px] font-medium">

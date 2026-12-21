@@ -46,7 +46,7 @@ pub fn routes(cfg: &mut ServiceConfig) {
 }
 
 #[derive(Deserialize, ToSchema)]
-struct CreateGameRequest {
+struct CreateMatchGameRequest {
     /// Attributs de la partie par clé de statistique de portée `match` : une option pour un
     /// `select` (ex. la carte), un participant ou joueur pour un MVP.
     #[schema(value_type = Option<Object>, example = json!({"map": "ascent"}))]
@@ -98,6 +98,7 @@ struct GameOutcome {
 
 /// Parties du match, par numéro, avec les résultats de leurs participants.
 #[utoipa::path(
+    operation_id = "list_match_games",
     get,
     path = "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games",
     tag = "match-games",
@@ -128,6 +129,7 @@ async fn list_games(
 
 /// Détail d'une partie.
 #[utoipa::path(
+    operation_id = "get_match_game",
     get,
     path = "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games/{number}",
     tag = "match-games",
@@ -163,6 +165,7 @@ async fn get_game(
 /// doivent être au bon nombre. Une seule partie est ouverte à la fois, et jamais plus que
 /// `best_of` : terminez la précédente d'abord.
 #[utoipa::path(
+    operation_id = "create_match_game",
     post,
     path = "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games",
     tag = "match-games",
@@ -172,7 +175,7 @@ async fn get_game(
         ("step_id" = Uuid, Path, description = "Identifiant de l'étape"),
         ("match_id" = Uuid, Path, description = "Identifiant du match"),
     ),
-    request_body = CreateGameRequest,
+    request_body = CreateMatchGameRequest,
     responses(
         (status = 201, description = "Partie ouverte", body = MatchGame),
         (status = 400, description = "Attributs ou participants invalides", body = ErrorResponse),
@@ -187,7 +190,7 @@ async fn create_game(
     state: web::Data<AppState>,
     claims: web::ReqData<Claims>,
     path: web::Path<(Uuid, Uuid, Uuid)>,
-    body: web::Json<CreateGameRequest>,
+    body: web::Json<CreateMatchGameRequest>,
 ) -> Result<HttpResponse, ApiError> {
     require_admin(&state, &claims).await?;
     let (tournament_id, step_id, match_id) = path.into_inner();
@@ -465,6 +468,7 @@ async fn finish_game(
 /// Supprime une partie en cours (administrateur). Une partie terminée compte dans le résultat
 /// du match : elle ne se supprime pas.
 #[utoipa::path(
+    operation_id = "delete_match_game",
     delete,
     path = "/tournaments/{id}/steps/{step_id}/matches/{match_id}/games/{number}",
     tag = "match-games",

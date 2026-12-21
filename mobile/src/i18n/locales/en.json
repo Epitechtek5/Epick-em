@@ -99,9 +99,7 @@
     "identifier": "Account UUID",
     "recoveryEmail": "Recovery email",
     "recoveryEmailMissing": "No recovery email configured",
-    "recoveryEmailHint": "Use this address to sign in and recover your account.",
-    "pictureUrl": "Profile picture URL",
-    "pictureUrlHint": "Enter an HTTP(S) image URL, or leave it empty to remove the picture."
+    "recoveryEmailHint": "Use this address to sign in and recover your account."
   },
   "users": {
     "title": "Users",
@@ -140,8 +138,7 @@
     "passwordSpecial": "Password must contain at least one special character.",
     "match": "Passwords do not match.",
     "email": "Enter a valid email address.",
-    "emailRemovalUnsupported": "A recovery email cannot currently be removed.",
-    "pictureUrl": "Enter an HTTP(S) URL of at most 2,048 bytes."
+    "emailRemovalUnsupported": "A recovery email cannot currently be removed."
   },
   "form": {
     "noChanges": "No changes to save.",
@@ -208,8 +205,8 @@
     "formHint": "A name is required. Description and images are optional.",
     "name": "Name",
     "descriptionField": "Description",
-    "images": "Image URLs",
-    "imagesHint": "Up to 10 HTTP(S) URLs. The first image is the primary visual.",
+    "images": "Images",
+    "imagesHint": "Up to 10 images. The first is the cover.",
     "imageNumber": "Image {{number}}",
     "moveUp": "Move image {{number}} up",
     "moveDown": "Move image {{number}} down",
@@ -233,7 +230,7 @@
     "validation": {
       "name": "Enter a name of 1–64 characters after trimming.",
       "description": "Description must contain at most 2,000 characters.",
-      "images": "Use up to 10 HTTP(S) URLs, without whitespace, at most 2,048 UTF-8 bytes each.",
+      "images": "Choose an image for each slot or remove empty slots.",
       "fileSize": "Select a non-empty file no larger than 256 KiB.",
       "fileFormat": "Select a .json or .csv file.",
       "fileContent": "The file must contain valid UTF-8 text and valid JSON when using .json."
@@ -370,6 +367,27 @@
     "withdraw": "Withdraw",
     "removeParticipant": "Remove",
     "confirmSelfWithdrawal": "Withdraw from this tournament?",
+    "roster": {
+      "players": "{{count}} / {{capacity}} players",
+      "teams": "{{count}} / {{capacity}} teams",
+      "full": "Full",
+      "searchTeam": "Search for a team",
+      "searchPlayer": "Search for a player",
+      "all": "All",
+      "registered": "Registered",
+      "pending": "Pending",
+      "waitlisted": "Waiting list",
+      "registeredTeam": "Registered",
+      "checkedIn": "Checked in",
+      "empty": "No participants found.",
+      "join": "Register my team",
+      "leave": "Withdraw my team",
+      "starters_one": "{{count}} starter",
+      "starters_other": "{{count}} starters",
+      "substitutes_one": "{{count}} substitute",
+      "substitutes_other": "{{count}} substitutes",
+      "registeredAt": "Registered · {{date}}"
+    },
     "emptyParticipants": "No participants yet.",
     "emptyRanking": "Rankings are not available yet.",
     "emptyRules": "No scoring rules configured.",
@@ -383,6 +401,10 @@
     "coefficient": "Coefficient",
     "pointsTable": "Value-to-points table (JSON)",
     "pointsTableHint": "Example: {\"1\": 8, \"2\": 7}",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "timeLabel": "Time (HH:MM)",
+    "invalidTime": "This local date or time is invalid.",
     "chooseDate": "Choose date and time",
     "clearDate": "Clear date",
     "transition": "Move to {{status}}",
@@ -439,6 +461,20 @@
       "teamScoringN": "Scored team members"
     },
     "editor": {
+      "untitled": "Tournament name",
+      "optional": "Optional",
+      "choose": "Choose",
+      "tournament": "Tournament",
+      "schedule": "Dates",
+      "settings": "Mode and visibility",
+      "info": "Description and rules",
+      "eventDates": "Tournament dates",
+      "advanced": "Advanced scheduling",
+      "capacity": "Capacity",
+      "custom": "Custom form",
+      "modify": "Edit",
+      "submit": "Create tournament",
+      "next": "Continue",
       "general": "General information",
       "generalHelp": "Name the tournament and choose its game.",
       "dates": "Dates and registration",
@@ -670,7 +706,6 @@
     "fields": {
       "name": "Team name",
       "tag": "Tag",
-      "picture_url": "Profile picture URL",
       "game_id": "Game"
     },
     "roles": {
@@ -681,7 +716,6 @@
     "validation": {
       "name": "Enter a name of 1–64 characters.",
       "tag": "Tag must contain at most 8 characters.",
-      "picture": "Enter an HTTP(S) URL of at most 2,048 bytes.",
       "game": "Select a game.",
       "fileFormat": "Choose a JSON or CSV file.",
       "fileSize": "File must be between 1 byte and 256 KiB.",
@@ -708,6 +742,7 @@
     "noGames": "No games available."
   },
   "matches": {
+    "liveUpdated": "Tournament results updated.",
     "title": "View matches",
     "detail": "Match details",
     "create": "Schedule a match",
@@ -1039,6 +1074,32 @@
       "matches": "Matches"
     }
   },
+  "activity": {
+    "title": "Activity",
+    "badge_one": "Activity, 1 unread",
+    "badge": "Activity, {{count}} unread",
+    "unread": "{{count}} unread",
+    "unread_one": "1 unread item",
+    "read": "All caught up",
+    "all": "Mark alerts read",
+    "denied": "In-app alerts only",
+    "prediction_reminder": "Prediction deadline",
+    "pickem_reminder": "Pick’em deadline",
+    "match_followed_result": "Followed match result",
+    "pickem_question_cancelled": "Question cancelled",
+    "prediction_points": "Prediction",
+    "pickem_points": "Pick’em",
+    "award_granted": "Award granted",
+    "award_revoked": "Award revoked",
+    "predict": "Predict",
+    "lock": "Locks in {{minutes}} min",
+    "more": "Show more",
+    "error": "Could not sync alerts.",
+    "new": "Unread",
+    "seen": "Read",
+    "invitation": "Invitation",
+    "empty": "No activity yet"
+  },
   "invitations": {
     "to": "To {{name}}",
     "title": "Invitations",
@@ -1086,15 +1147,16 @@
       "link": "Share a link"
     },
     "ttl": {
-      "default": "Server default",
       "24": "24 hours",
-      "168": "7 days"
+      "168": "7 days",
+      "default": "Server default"
     },
     "types": {
       "all": "All types",
       "team": "Team",
       "tournament_team": "Tournament team",
-      "tournament": "Tournament"
+      "tournament": "Tournament",
+      "group": "Private group"
     },
     "statuses": {
       "all": "All statuses",
@@ -1134,7 +1196,10 @@
     "dismiss": "Dismiss notification",
     "badgeLabel": "Invitations, {{count}} pending invitations or new responses",
     "newResponses": "View new responses ({{count}})",
-    "markRead": "Mark responses as read"
+    "markRead": "Mark responses as read",
+    "joinGroup": "Join",
+    "later": "Later",
+    "openGroup": "Open group"
   },
   "matchGames": {
     "format": "Match format",
@@ -1509,5 +1574,80 @@
       "step_qualifiers": "Who will qualify for the next stage?",
       "stepQualifiersAt": "Who will qualify from stage {{step}}?"
     }
+  },
+  "spectators": {
+    "follow": "Follow",
+    "following": "Following",
+    "unfollow": "Unfollow this match",
+    "missingQuestion": "This question is no longer available.",
+    "missingEntry": "This points change is no longer available.",
+    "allQuestions": "All questions",
+    "voidAnswer": "Your answer no longer counts towards the leaderboard.",
+    "synced": "Up to date",
+    "myRank": "My rank",
+    "offline": "Offline",
+    "connecting": "Connecting…",
+    "predict": "Predict",
+    "title": "Rankings",
+    "global": "Global",
+    "season": "Season",
+    "group": "Group",
+    "groups": "My groups",
+    "members_one": "Private group · {{count}} member",
+    "members_other": "Private group · {{count}} members",
+    "awards": "Rewards",
+    "points": "My points",
+    "unavailable": "Group unavailable",
+    "unranked": "Unranked",
+    "leave": "Leave group",
+    "confirm": "Leave this group?",
+    "warning": "You will need another invitation to return.",
+    "emptySeason": "No seasons yet",
+    "emptyTournament": "No tournaments yet",
+    "badges": "Streak badges",
+    "streak": "Correct picks in a row",
+    "level": "{{count}} in a row",
+    "earned": "Earned",
+    "locked": "Not earned",
+    "revoked": "Revoked",
+    "titleAward": "Title",
+    "best": "Best predictor",
+    "removed": "Title revoked after correction",
+    "history": "History",
+    "result": "Result",
+    "correction": "Correction",
+    "cancelled": "Cancelled",
+    "emptyHistory": "No points recorded",
+    "match": "Match",
+    "question": "Pick’em",
+    "noAwards": "No rewards yet"
+  },
+  "friendPicks": {
+    "match": "Group predictions",
+    "question": "Group answers",
+    "afterLock": "Visible after lock",
+    "empty": "No picks yet",
+    "noGroups": "No groups yet",
+    "group": "Group",
+    "you": "You"
+  },
+  "pictures": {
+    "users": "Profile picture",
+    "teams": "Team logo",
+    "tournaments": "Tournament image",
+    "games": "Game image",
+    "hint": "PNG, JPEG or WebP · 2 MB max.",
+    "upload": "Upload",
+    "gallery": "Gallery",
+    "remove": "Remove picture",
+    "preview": "Image preview",
+    "preset": "Preset {{id}}",
+    "tooLarge": "This image exceeds 2 MB.",
+    "format": "Choose a PNG, JPEG or WebP image.",
+    "loadFailed": "Unable to load. Try again.",
+    "error": "Image not saved. Check the format and dimensions (up to 4096 × 4096).",
+    "saveFailed": "Details saved. Try again to save the image.",
+    "tournament-teams": "Team logo",
+    "replaceLegacy": "Replace or remove all old linked images to edit this gallery."
   }
 }

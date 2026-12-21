@@ -7,6 +7,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
 import { useLocalSearchParams } from 'expo-router';
 
+import { buttonVariants } from '../src/components/ui/button';
 import ForgotPasswordScreen from '../src/screens/auth/ForgotPasswordScreen';
 import LoginScreen from '../src/screens/auth/LoginScreen';
 import RegisterScreen from '../src/screens/auth/RegisterScreen';
@@ -98,6 +99,19 @@ const screens: [string, () => React.JSX.Element][] = [
 ];
 
 describe('accessibilité des écrans d’authentification', () => {
+  it('exposes account actions as individually named links', async () => {
+    await render(<LoginScreen />);
+    for (const name of [
+      'Add email to an older account',
+      'Forgot password?',
+      'Create one',
+    ]) {
+      expect(screen.getByRole('link', { name })).toBeOnTheScreen();
+    }
+    await render(<RegisterScreen />);
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeOnTheScreen();
+  });
+
   it.each(screens)('%s : rôles, noms et libellés', async (_, Screen) => {
     await render(<Screen />);
     expectAccessible();
@@ -123,4 +137,9 @@ describe('accessibilité des écrans d’authentification', () => {
     expect(announced).toBe(true);
     expectAccessible();
   });
+});
+
+it('reserves 48 dp for compact and icon actions', () => {
+  expect(buttonVariants({ size: 'sm' })).toContain('min-h-12');
+  expect(buttonVariants({ size: 'icon' })).toContain('h-12 w-12');
 });
