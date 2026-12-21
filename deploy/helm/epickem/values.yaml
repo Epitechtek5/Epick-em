@@ -30,7 +30,7 @@ ingress:
 
 secrets:
   # Clés attendues : JWT_SECRET, POSTGRES_PASSWORD ; facultatives : RESEND_API_KEY,
-  # STARTGG_TOKEN, GOOGLE_CLIENT_SECRET, TOTP_ENCRYPTION_KEY.
+  # STARTGG_TOKEN, GOOGLE_CLIENT_SECRET, TOTP_ENCRYPTION_KEY, EXPO_ACCESS_TOKEN.
   existingSecret: epickem-secrets
 
 postgres:
@@ -56,6 +56,7 @@ redis:
 apiPublic:
   replicas: 1
   port: 8080
+  pushEnabled: false
   env: {}
   resources:
     requests: { cpu: 100m, memory: 64Mi }

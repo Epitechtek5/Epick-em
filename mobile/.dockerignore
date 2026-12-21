@@ -13,6 +13,8 @@ coverage
 *.jks
 *.keystore
 *.p8
+google-services.json
+*-firebase-adminsdk-*.json
 *.p12
 *.pem
 *.key

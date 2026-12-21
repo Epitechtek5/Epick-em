@@ -2,6 +2,7 @@
   "expo": {
     "name": "Epick’em",
     "slug": "epickem",
+    "owner": "bxp444s-team",
     "version": "1.0.0",
     "scheme": "epickem",
     "orientation": "default",

@@ -50,6 +50,13 @@ spec:
             {{- include "epickem.backendEnv" $ | nindent 12 }}
             - name: {{ $component | replace "-" "_" | upper }}_PORT
               value: {{ $spec.port | quote }}
+            {{- if and (eq $component "api-public") $spec.pushEnabled }}
+            - name: PUSH_ENABLED
+              value: "true"
+            - name: EXPO_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef: { name: {{ $.Values.secrets.existingSecret }}, key: EXPO_ACCESS_TOKEN, optional: true }
+            {{- end }}
             {{- range $key, $value := $spec.env }}
             - { name: {{ $key }}, value: {{ $value | quote }} }
             {{- end }}

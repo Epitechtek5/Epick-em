@@ -125,6 +125,10 @@ jobs:
 
   mobile-native:
     needs: mobile-source
+    # Permission ceiling for the reusable workflow. Only main pushes run publish-apk.
+    permissions:
+      contents: read
+      packages: write
     if: ${{ !cancelled() && needs.mobile-source.result == 'success' }}
     uses: ./.github/workflows/mobile-builds.yml
     with:
