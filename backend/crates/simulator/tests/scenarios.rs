@@ -2,6 +2,9 @@
 //! un port local, avec le connecteur jsonfile et une boucle de résolution (le rôle
 //! d'api-internal).
 
+#[path = "../../../test-support/http.rs"]
+mod test_server;
+
 use api_public::config::AuthConfig;
 use api_public::projection::StoreProjector;
 use api_public::store::{AuthStore, MemoryStore, Role};
@@ -36,7 +39,7 @@ impl Bootstrap for MemoryBootstrap {
 
 /// API en mémoire servie en HTTP ; la résolution tourne toutes les 50 ms.
 struct Server {
-    _http: actix_test::TestServer,
+    _http: test_server::TestServer,
     url: String,
     store: Arc<MemoryStore>,
     json_dir: PathBuf,
@@ -72,8 +75,8 @@ fn serve() -> Server {
     let state = AppState::new(shared.clone(), config)
         .unwrap()
         .with_sync(Arc::new(sync));
-    let http = actix_test::start(move || app(state.clone()));
-    let url = format!("http://{}", http.addr());
+    let http = test_server::start!(move || app(state.clone()));
+    let url = format!("http://{}", http.addr);
     let resolver = tokio::spawn(async move {
         loop {
             let _ = api_public::resolution::resolve_pending(shared.as_ref(), 100).await;
@@ -173,6 +176,43 @@ fn finished_cup() -> serde_json::Value {
                           { "entrant_id": "b", "placement": 3 }, { "entrant_id": "d", "placement": 4 }],
         }],
     })
+}
+
+#[actix_web::test]
+async fn teams_register_unique_duos_and_complete_a_round_robin() {
+    let server = serve();
+    let options = options(&server, "teams", &["--tag", "duos", "--spectators", "6"]);
+    let report = play(&server, &options).await;
+    let played = &report.tournaments[0];
+    assert_eq!(played.matches, 6);
+    assert_eq!(played.standings.len(), 4);
+    assert!(
+        played
+            .standings
+            .iter()
+            .all(|(name, points)| name.starts_with("duos · Duo ") && *points > 0.0)
+    );
+    assert!(played.predictions > 0);
+    assert_eq!(played.late_rejected, played.waves);
+    let teams = server
+        .store
+        .list_tournament_teams(played.tournament_id.parse().unwrap(), 10, 0)
+        .await
+        .unwrap();
+    assert_eq!(teams.len(), 4);
+    let mut ids = std::collections::HashSet::new();
+    for team in teams {
+        let roster = server
+            .store
+            .list_tournament_team_members(team.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(roster.len(), 2);
+        for member in roster {
+            assert!(ids.insert(member.user_id));
+        }
+    }
 }
 
 #[actix_web::test]

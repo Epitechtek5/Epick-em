@@ -39,8 +39,8 @@ export function TournamentCard({ tournament, gameName, gameImage, href, sourceNa
       <div className="relative">
         <TournamentCover source={cover} name={tournament.name} provider={sourceName} gameName={gameName} gameImage={gameImage} />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-black/0 to-black/0" aria-hidden="true" />
-        <TournamentStatusBadge status={tournament.status} className="absolute top-3 left-3 shadow-sm" />
-        {sourceName ? <SourceBadge name={sourceName} className="absolute top-3 right-3 shadow-sm" /> : null}
+        <TournamentStatusBadge status={tournament.status} className="absolute top-3 left-3 shadow-sm dark:bg-card" />
+        {sourceName ? <SourceBadge name={sourceName} className="absolute top-3 right-3 shadow-sm dark:bg-card" /> : null}
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-4">

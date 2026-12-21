@@ -9,7 +9,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from seed_demo import (
     DEMO_TOURNAMENTS, NOTIFICATION_CATEGORIES, PREDICTION_TOURNAMENTS, TEAMS, USERS,
-    DEMO_GROUPS, DEMO_SEASON, configure_accounts, seed_mobile_predictions, seed_prediction_questions,
+    DEMO_GROUPS, DEMO_SEASON, configure_accounts, create_global_teams, picture_presets,
+    seed_mobile_predictions, seed_prediction_questions,
     seed_spectators, seed_state,
 )
 
@@ -20,12 +21,13 @@ class FakeApi:
         self.profiles = {}
 
     def request(self, method, path, payload, token, expected):
-        assert method == "PATCH"
-        assert expected == (200,)
         if path == "/me/settings":
+            assert (method, expected) == ("PATCH", (200,))
             self.settings[token] = copy.deepcopy(payload)
-        elif path == "/me/update":
-            self.profiles[token] = {"picture_url": payload["picture_url"] or None}
+        elif path == "/pictures/users/" + token.removeprefix("token-"):
+            assert (method, expected) == ("PUT", (204,))
+            assert payload == {"preset": "sample"}
+            self.profiles[token] = {"picture_url": path}
         else:
             raise AssertionError(path)
 
@@ -33,17 +35,46 @@ class FakeApi:
         if path == "/me/settings":
             return copy.deepcopy(self.settings[token])
         if path == "/me":
-            return self.profiles[token].copy()
+            return self.profiles.get(token, {"picture_url": None}).copy()
         raise AssertionError(path)
 
 
 class AccountFixtureTests(unittest.TestCase):
     def setUp(self):
-        self.users = {name: {"token": f"token-{name}"} for name in ["seed_admin", *USERS]}
+        self.users = {name: {"id": name, "token": f"token-{name}"} for name in ["seed_admin", *USERS]}
 
     def configure(self, api):
         with contextlib.redirect_stdout(io.StringIO()):
-            return configure_accounts(api, self.users)
+            return configure_accounts(api, self.users, ["sample"])
+
+    def test_requires_available_pictures_before_creating_accounts(self):
+        class EmptyApi:
+            def request(self, method, path):
+                assert (method, path) == ("GET", "/pictures/defaults")
+                return []
+
+        with self.assertRaisesRegex(RuntimeError, "no default pictures"):
+            picture_presets(EmptyApi())
+
+    def test_team_pictures_use_the_owner_after_creation(self):
+        uploads = []
+
+        class TeamApi:
+            def post(self, path, payload, token):
+                if path == "/teams":
+                    assert "picture_url" not in payload
+                    return {"id": payload["name"]}
+                assert path.endswith("/members") and token == "admin"
+
+            def request(self, method, path, payload, token, expected):
+                uploads.append((method, path, payload, token, expected))
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            create_global_teams(TeamApi(), self.users, "game", "admin", ["sample"])
+        self.assertEqual(uploads, [
+            ("PUT", f"/pictures/teams/{name}", {"preset": "sample"}, f"token-{owner}", (204,))
+            for name, _, owner, _, _ in TEAMS
+        ])
 
     def test_profiles_cover_languages_themes_channels_and_avatar_fallback(self):
         profiles = self.configure(FakeApi())

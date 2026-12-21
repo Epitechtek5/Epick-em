@@ -272,7 +272,7 @@ function Editor({
             disabled={busy}
             onPress={() => go(index)}
             className={
-              'min-h-11 flex-1 items-center justify-center rounded-full ' +
+              'min-h-12 flex-1 items-center justify-center rounded-full ' +
               (page === index ? 'bg-primary' : '')
             }
           >

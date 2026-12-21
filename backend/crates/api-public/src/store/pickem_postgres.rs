@@ -430,8 +430,14 @@ impl PickemStore for PgStore {
 
     async fn create_question(&self, input: QuestionInput) -> Result<Question, StoreError> {
         let row = sqlx::query_as::<_, QuestionRow>(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO pickem_question (tournament_id, kind, params, points, locks_at, opens_at) \
-             VALUES ($1, $2, $3::jsonb, $4, $5::timestamptz, $6::timestamptz) RETURNING {}",
+            "WITH inserted AS (
+                 INSERT INTO pickem_question (tournament_id, kind, params, points, locks_at, opens_at)
+                 VALUES ($1, $2, $3::jsonb, $4, $5::timestamptz, $6::timestamptz) RETURNING *
+             ), logged AS (
+                 INSERT INTO pickem_audit (tournament_id, question_id, event, actor_id, payload)
+                 SELECT tournament_id, id, 'created', $7, to_jsonb(inserted) FROM inserted
+             )
+             SELECT {} FROM inserted",
             question_columns()
         )))
         .bind(input.tournament_id)
@@ -440,6 +446,7 @@ impl PickemStore for PgStore {
         .bind(input.points)
         .bind(input.locks_at)
         .bind(input.opens_at)
+        .bind(input.actor_id)
         .fetch_one(&self.pool)
         .await?;
         question(row)
@@ -574,7 +581,7 @@ impl PickemStore for PgStore {
         &self,
         tournament_id: Uuid,
         predictions: Vec<Resolved>,
-        answers: Vec<Resolved>,
+        results: super::QuestionResults,
         settled: bool,
         revision: Option<String>,
     ) -> Result<Vec<super::LedgerEntry>, StoreError> {
@@ -583,7 +590,7 @@ impl PickemStore for PgStore {
             &mut tx,
             tournament_id,
             predictions,
-            answers,
+            results,
             settled,
             revision,
         )
@@ -771,7 +778,7 @@ pub(super) async fn save_resolution_in(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     tournament_id: Uuid,
     predictions: Vec<Resolved>,
-    answers: Vec<Resolved>,
+    results: super::QuestionResults,
     settled: bool,
     revision: Option<String>,
 ) -> Result<Vec<super::LedgerEntry>, StoreError> {
@@ -783,6 +790,49 @@ pub(super) async fn save_resolution_in(
                 .collect(),
             rows.iter().map(|r| r.points).collect(),
         )
+    }
+    let super::QuestionResults {
+        answers,
+        mut decisions,
+    } = results;
+    if !decisions.is_empty() {
+        // A tie is a set. Keep the order only for ordered ranking questions.
+        for decision in decisions.values_mut() {
+            if let super::Resolution::Known(truth) = decision {
+                match truth {
+                    super::Truth::Participants(ids) => ids.sort_unstable(),
+                    super::Truth::Choices(keys) => keys.sort_unstable(),
+                    _ => {}
+                }
+            }
+        }
+        let payload = serde_json::to_string(&decisions)
+            .map_err(|error| StoreError::Other(error.to_string()))?;
+        // Imported tournaments have no local competition lock. Take the row locks in
+        // a separate statement so the next snapshot includes a concurrent writer's commit.
+        sqlx::query(
+            "SELECT id FROM pickem_question WHERE tournament_id = $1 ORDER BY id FOR UPDATE",
+        )
+        .bind(tournament_id)
+        .execute(&mut **tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO pickem_audit (tournament_id, question_id, event, payload, revision)
+             SELECT $1, q.id, d.value->>'state', d.value, $3
+             FROM jsonb_each($2::jsonb) d
+             JOIN pickem_question q ON q.id = d.key::uuid AND q.tournament_id = $1
+             LEFT JOIN LATERAL (
+                 SELECT payload FROM pickem_audit
+                 WHERE question_id = q.id AND event <> 'created' ORDER BY id DESC LIMIT 1
+             ) last_decision ON true
+             WHERE last_decision.payload IS DISTINCT FROM d.value
+               AND (last_decision.payload IS NOT NULL OR d.value->>'state' <> 'pending')",
+        )
+        .bind(tournament_id)
+        .bind(payload)
+        .bind(revision.as_deref())
+        .execute(&mut **tx)
+        .await?;
     }
     let mut written = Vec::new();
     for (table, source, subject, rows) in [

@@ -70,6 +70,8 @@ struct BracketSummary {
     locks_at: Option<String>,
     picked: usize,
     total: usize,
+    /// Sum of the weighted points of all competitive matches, excluding byes.
+    possible_points: f64,
     rounds: Vec<RoundScoring>,
 }
 
@@ -447,16 +449,19 @@ impl Board {
         let mut rounds = BTreeMap::new();
         let mut total = 0;
         let mut picked = 0;
+        let mut possible_points = 0.0;
         let saved_ids: HashSet<_> = saved.iter().map(|row| row.match_id).collect();
         for node in self.nodes.iter().filter(|node| node.competitive()) {
             total += 1;
+            let points = node.points(&self.scoring);
+            possible_points += points;
             picked += usize::from(saved_ids.contains(&node.found.id));
             rounds
                 .entry((bracket_order(node.found.bracket), node.found.round))
-                .or_insert_with(|| RoundScoring {
+                .or_insert(RoundScoring {
                     bracket: node.found.bracket,
                     round: node.found.round,
-                    points: node.points(&self.scoring),
+                    points,
                 });
         }
         BracketSummary {
@@ -466,6 +471,7 @@ impl Board {
             locks_at: self.locks_at.clone(),
             picked,
             total,
+            possible_points,
             rounds: rounds.into_values().collect(),
         }
     }

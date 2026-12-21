@@ -197,7 +197,7 @@ export function TournamentDateField({
                       accessibilityLabel={dateLabel.format(date)}
                       accessibilityState={{ selected }}
                       className={
-                        'min-h-11 w-[14.285%] items-center justify-center rounded-full' +
+                        'min-h-12 w-[14.285%] items-center justify-center rounded-full' +
                         (selected ? ' bg-primary' : '')
                       }
                       onPress={() => changeDay(cellDay)}

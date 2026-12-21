@@ -7,11 +7,6 @@ const exceptions = new Map([
   ['GHSA-vfj7-8cjw-p6xm', 'braces'],
   ['GHSA-86w9-cpqp-85rv', 'node-forge'],
   ['GHSA-rj75-hqrm-r3gf', 'postcss-selector-parser'],
-  // react-native-svg -> css-select 5 (CommonJS) pins css-what ^6; the 8.1.0 fix is ESM-only and
-  // only css-select 7 (ESM) accepts it. The parser only reads selectors shipped in the app bundle.
-  ['GHSA-2xp8-p559-r942', 'css-what'],
-  ['GHSA-4x64-245j-54h4', 'css-what'],
-  ['GHSA-9j36-46c5-8qff', 'css-what'],
 ]);
 // Explicitly authorized temporary acceptance; the vulnerability remains unfixed.
 const picomatchException = {
@@ -188,16 +183,23 @@ export function inspectAudit(result, now = new Date()) {
   };
 }
 
-export function runAudits(execute = spawnSync, log = console.log) {
+export function runAudits(
+  execute = spawnSync,
+  log = console.log,
+  platform = process.platform,
+) {
   const failures = [];
   const auditResults = [];
+  // Windows ships npm as a batch file. Only pass the fixed audit arguments below.
+  const [command, ...prefix] =
+    platform === 'win32' ? ['cmd.exe', '/d', '/c', 'npm.cmd'] : ['npm'];
 
   for (const [label, args] of [
     ['Full tree', ['audit', '--json']],
     ['Production tree', ['audit', '--omit=dev', '--json']],
   ]) {
     try {
-      const result = execute('npm', args, {
+      const result = execute(command, [...prefix, ...args], {
         cwd: fileURLToPath(new URL('../', import.meta.url)),
         encoding: 'utf8',
         timeout: 120_000,

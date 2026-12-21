@@ -87,6 +87,9 @@
   },
   "private": true,
   "overrides": {
+    "react-native-svg@15.16.0": {
+      "css-select": "7.0.0"
+    },
     "deepmerge": "$deepmerge",
     "glob@>=9.0.0 <14.0.6": "14.0.6",
     "minimatch@>=7.0.0 <11.0.10": "11.0.10",

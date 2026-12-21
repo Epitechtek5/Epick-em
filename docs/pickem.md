@@ -22,6 +22,27 @@ inscrits choisis n'ont donc pas de clé étrangère ; leurs identifiants import�
 (UUID v5), si bien qu'un pronostic reste valable après une resynchronisation ou une
 reconstruction de Redis.
 
+## Journal des questions
+
+Depuis la migration 0030, PostgreSQL conserve dans `pickem_audit` une ligne par création et
+par changement de décision, même si personne n'a répondu. La création enregistre l'identifiant
+de l'administrateur authentifié et les paramètres de la question dans la même instruction SQL.
+Le moteur enregistre la réponse de référence (`known`), le motif d'annulation (`void`) ou le
+retour en attente après correction (`pending`) dans la transaction des points. Son identifiant
+d'acteur est nul. La révision de la compétition est disponible pour les tournois locaux.
+
+Un recalcul identique ne crée pas de ligne. L'ordre des ex æquo est sans effet, contrairement
+à l'ordre d'une réponse de classement. Supprimer une question n'efface pas son historique.
+Les créations antérieures à la migration ne sont pas reconstituées. Le journal est réservé à
+l'exploitation en base, car il peut contenir la réponse avant la clôture.
+
+```sql
+SELECT id, created_at, event, actor_id, payload, revision
+FROM pickem_audit
+WHERE question_id = $1
+ORDER BY id;
+```
+
 ## Résolution
 
 `resolve_tournament` relit l'état (matchs et participants de chaque étape, inscrits et rangs

@@ -15,7 +15,6 @@ sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio",
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "sync"] }
 
 [dev-dependencies]
-actix-test = "0.1"
 actix-web = { version = "4", default-features = false, features = ["macros"] }
 infra.workspace = true
 

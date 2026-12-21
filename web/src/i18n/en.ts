@@ -954,8 +954,6 @@ export const en: Messages = {
       fill: 'Fill in the bracket',
       edit: 'Edit the bracket',
       view: 'View the bracket',
-      fillOf: 'Fill in the step {position} bracket',
-      viewOf: 'View the step {position} bracket',
       nowLocked: 'The bracket is now closed.',
       resultsIn: 'New results: {points} points earned in total.',
       corrected: 'A result was corrected: your outcomes and points were recalculated.',
@@ -2946,7 +2944,6 @@ export const en: Messages = {
       tbd: 'Participants to be determined',
       notScheduled: 'Time to be confirmed',
       follow: 'Show in bracket',
-      followOf: 'Show match {number} of stage {position} in the bracket',
     },
     competition: {
       title: 'Competition',

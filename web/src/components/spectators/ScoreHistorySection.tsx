@@ -93,7 +93,7 @@ export function ScoreHistorySection({
                       {t(reason.label)}
                     </PredictionBadge>
                   </p>
-                  <p className="text-muted-foreground">
+                  <p className="wrap-anywhere text-muted-foreground">
                     {showTournament ? `${tournamentName(entry.tournament_id)} · ` : null}
                     <time dateTime={entry.created_at}>{formatDateTime(lang, entry.created_at)}</time>
                     {entry.revision ? ` · ${t('spectators.history.revision', { revision: entry.revision })}` : null}

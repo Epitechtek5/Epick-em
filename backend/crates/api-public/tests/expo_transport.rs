@@ -1,3 +1,6 @@
+#[path = "../../../test-support/http.rs"]
+mod test_server;
+
 use actix_web::{App, HttpRequest, HttpResponse, web};
 use api_public::push::{ExpoPush, PushError, PushSender};
 use serde_json::{Value, json};
@@ -5,7 +8,7 @@ use serde_json::{Value, json};
 #[actix_web::test]
 async fn sends_the_notification_payload_and_only_configured_credentials() {
     for credential in [None, Some("expo-test-token")] {
-        let server = actix_test::start(move || {
+        let server = test_server::start!(move || {
             App::new().route(
                 "/deliver",
                 web::post().to(
@@ -28,9 +31,11 @@ async fn sends_the_notification_payload_and_only_configured_credentials() {
                 ),
             )
         });
-        let sender =
-            ExpoPush::with_endpoint(credential.map(str::to_owned), &server.url("/deliver"))
-                .unwrap();
+        let sender = ExpoPush::with_endpoint(
+            credential.map(str::to_owned),
+            &format!("http://{}/deliver", server.addr),
+        )
+        .unwrap();
         sender
             .send(
                 "ExpoPushToken[abc]",
@@ -45,7 +50,7 @@ async fn sends_the_notification_payload_and_only_configured_credentials() {
 
 #[actix_web::test]
 async fn delivery_distinguishes_invalid_devices_temporary_failures_and_permanent_refusals() {
-    let server = actix_test::start(|| {
+    let server = test_server::start!(|| {
         App::new()
             .route(
                 "/removed",
@@ -77,7 +82,8 @@ async fn delivery_distinguishes_invalid_devices_temporary_failures_and_permanent
             )
     });
     let send = |path| {
-        let sender = ExpoPush::with_endpoint(None, &server.url(path)).unwrap();
+        let sender =
+            ExpoPush::with_endpoint(None, &format!("http://{}{path}", server.addr)).unwrap();
         async move {
             sender
                 .send("ExpoPushToken[abc]", "Match", "Ready", &Value::Null)

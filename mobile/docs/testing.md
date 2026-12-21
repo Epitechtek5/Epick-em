@@ -57,6 +57,13 @@ Session tests mock fetch and SecureStore to verify login contracts, restoration,
 
 With a configured emulator, build `npm run build:apk`, install `binaries/epickem.apk` with ADB and use a reachable HTTPS backend according to the existing release network policy. Register a new account, confirm the inbox link, sign in with invalid then valid credentials, restart the app, edit username/password, browse pages/details, and confirm/cancel account deletion. Verify user/watcher cannot open administrative routes and a real backend administrator can edit/delete accounts and safely demote/delete itself. Check refresh after backend access expiry, revoked refresh tokens and logout followed by restart. On macOS repeat these flows on an iOS simulator. Report native testing separately from bundle exports and mocked tests; never use fixture accounts in production code.
 
+### Security settings recovery
+
+1. Sign in with an ordinary demo account. Open Profile → Account and settings. Verify the Google and two-factor statuses without starting enrollment.
+2. Return to Profile, disconnect the emulator and open Account and settings again. Wait for the request to fail. A connection error must not report an expired sign-in challenge.
+3. Reconnect and press Retry once. Both statuses must return and the error and Retry button must disappear. Leave the screen and open it again to check that the result persists.
+4. Repeat while changing the system font scale and after restarting the app. The security section must wait for session restoration. The component tests also simulate a late response from an earlier access token.
+
 ## Tournament ownership and uploaded pictures
 
 1. Sign in with an ordinary user account. From Tournaments, tap + Create. Select a game, name and preset, then expand mode, visibility, description and rules. In Dates, pick a day, enter local time and confirm. Check invalid dates and cancellation, then set the end, registration deadline and advanced registration and check-in windows. In Participants, switch between solo and team, set starter limits and substitutes, capacity, registration approval, waiting list and a required question. Go back to confirm the previous values and submit. Check the draft, its owner and the picture in the list and details.
@@ -225,6 +232,47 @@ The manifest records the open tournament, phase, semifinals, final and question 
    selected state, ranking position, score options, deadline and errors to be announced.
    Verify the primary actions remain visible and reachable at larger font sizes. Record
    the device, backend revision, tested locale and which steps completed.
+
+## Native simulator walkthrough (#258)
+
+Use the [Android demo build](builds.md) with the emulator profile and
+`EXPO_PUBLIC_API_URL=http://10.0.2.2:8080`. Keep both APIs, PostgreSQL and Redis on
+the same isolated stack as [the simulator](../../docs/simulateur.md). The disposable
+standalone load script removes its database on exit. Use the existing-stack command
+below for the resume check.
+
+1. Start with the fresh Nina fixture above. For this run, save **only** Alpha 2–1
+   over Delta in the first semifinal and Alpha as the tournament winner in **Pick’em**.
+   Follow the match, reopen it before lock and leave the match visible. Have the
+   organizer finish both semifinals (Alpha and Bravo win 2–1), then the final
+   (Alpha wins 2–1) and the tournament. The mobile match should update in place.
+2. Check the match award (10 + 5), the resolved winner question (+10), then
+   **Mon rang** (25 points). The position depends on the other spectators.
+   Open the bell and follow a points notification to its history.
+3. Check **FFA demo → Mon rang** against the [web runbook](../../docs/demonstration-web.md)
+   and open both imported tournaments’ **Pick’em** results. With seed 42 the top
+   FFA totals are 85, 82 and 80. The winner answers are MACKA | Beefy and ChuChu.
+4. Sign out. In `backend/`, with `DATABASE_URL` set to the same disposable database,
+   run this once per fresh stack. The simulator writes the load picks itself.
+
+   ```sh
+   cargo run --release -p simulator -- --target http://127.0.0.1:8080 --scenario load --seed 42 --tag rang --spectators 2000 --concurrency 64
+   ```
+
+   Sign in as `rang.s1.zorqui68@example.test` with the simulator password from the
+   web runbook as soon as the account exists. Open **Charge rang → Mon rang**.
+   For a timed capture, prepare the credentials before launching and open
+   `epickem://tournaments/<tournament-id>/leaderboard` when the tournament appears.
+   Record the first frame showing the personal rank against the match's
+   `ended_at` on a synchronized clock. Turn airplane mode on, background the app,
+   restore connectivity and resume. Check rank 1 (tied), 10 points and a single
+   0 → 10 entry in **Activité → +10 pts**.
+
+Local run on 2026-12-21, 97b1e24 plus local audit fixes, Pixel 9 Pro emulator
+(Android 17, x86_64). Nina saw the 2–1 result in the foreground and ranked second
+with 25 points. Under load the API reported 503 ms. The last loading capture
+started at +2.36 s and the first visible rank capture spanned +2.81 to +3.09 s.
+This includes screen navigation and sampling. Rank and points survived resume.
 
 ## Mobile query budgets
 

@@ -127,6 +127,22 @@ test('rejects spawn failures, timeouts, signals and unexpected exit codes', () =
   );
 });
 
+test('runs both npm batch commands on Windows without cmd autorun', () => {
+  const calls = [];
+  runAudits(
+    (command, args) => {
+      calls.push([command, ...args]);
+      return result(fixture());
+    },
+    () => {},
+    'win32',
+  );
+  assert.deepEqual(calls, [
+    ['cmd.exe', '/d', '/c', 'npm.cmd', 'audit', '--json'],
+    ['cmd.exe', '/d', '/c', 'npm.cmd', 'audit', '--omit=dev', '--json'],
+  ]);
+});
+
 test('runs both exact audit commands even when the full-tree audit finds an advisory', () => {
   const calls = [];
   const messages = [];
@@ -167,6 +183,7 @@ test('runs both exact audit commands even when the full-tree audit finds an advi
           return { status: null, signal: 'SIGTERM' };
         },
         (message) => messages.push(message),
+        'linux',
       ),
     /Production tree: Audit execution failed/,
   );

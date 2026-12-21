@@ -131,7 +131,7 @@ function Paged<T>({ items, label, children }: { items: readonly T[]; label: stri
     <>
       {children(items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE))}
       {pages > 1 ? (
-        <nav aria-label={label} className="flex items-center justify-between gap-3">
+        <nav aria-label={label} className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             <Icon icon={ArrowLeft01Icon} />
             {t('games.previous')}

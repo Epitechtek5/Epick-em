@@ -21,7 +21,7 @@ export function TeamCard({ to, name, tag, pictureUrl, gameName, ownerName, owned
     <Card className="relative h-full transition-shadow focus-within:ring-2 focus-within:ring-ring hover:ring-2 hover:ring-primary/40">
       <CardContent className="flex items-start gap-3">
         <TeamImage src={pictureUrl} name={name} className="size-16" />
-        <div className="grid min-w-0 gap-1">
+        <div className="grid min-w-0 gap-1 wrap-anywhere">
           <h2 className="text-base font-semibold">
             <Link to={to} className="outline-none after:absolute after:inset-0 after:rounded-xl">
               {name}
@@ -37,12 +37,12 @@ export function TeamCard({ to, name, tag, pictureUrl, gameName, ownerName, owned
             {gameName !== undefined ? (
               <div className="flex gap-1">
                 <dt>{t('teams.game')}{t('common.colon')}</dt>
-                <dd className="truncate">{gameName}</dd>
+                <dd>{gameName}</dd>
               </div>
             ) : null}
             <div className="flex gap-1">
               <dt>{t('teams.owner')}{t('common.colon')}</dt>
-              <dd className="truncate">
+              <dd>
                 {ownerName ?? t('teams.unknownUser')}
                 {owned ? ` (${t('teams.you')})` : ''}
               </dd>

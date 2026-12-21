@@ -17051,6 +17051,7 @@
           "locked",
           "picked",
           "total",
+          "possible_points",
           "rounds"
         ],
         "properties": {
@@ -17066,6 +17067,11 @@
           "picked": {
             "type": "integer",
             "minimum": 0
+          },
+          "possible_points": {
+            "type": "number",
+            "format": "double",
+            "description": "Sum of the weighted points of all competitive matches, excluding byes."
           },
           "rounds": {
             "type": "array",

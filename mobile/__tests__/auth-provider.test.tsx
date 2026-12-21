@@ -57,6 +57,31 @@ async function mount() {
   return result;
 }
 
+it('keeps the active session when a previous Android root unmounts late', async () => {
+  const previous = await renderHook(useAuth, { wrapper: AuthProvider });
+  await waitFor(() => expect(previous.result.current.initializing).toBe(false));
+
+  jest
+    .mocked(SecureStore.getItemAsync)
+    .mockResolvedValue(
+      JSON.stringify({ ...tokens, expiresAt: Date.now() + 60000 }),
+    );
+  respond(profile);
+  const active = await mount();
+  expect(active.current.user).toEqual(profile);
+  await previous.unmount();
+
+  respond({ two_factor_enabled: false });
+  await authenticatedRequest('/account/security', {});
+  expect(fetch).toHaveBeenLastCalledWith(
+    'https://api.example.test/account/security',
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer access' }),
+    }),
+  );
+  expect(peekSessionQuery(tokens.access_token, '/me')).toEqual(profile);
+});
+
 it('restores a stored session, refreshes the profile and clears stale push and login state on logout', async () => {
   jest
     .mocked(SecureStore.getItemAsync)

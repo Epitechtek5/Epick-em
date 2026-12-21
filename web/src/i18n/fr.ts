@@ -952,8 +952,6 @@ export const fr = {
       fill: 'Remplir le tableau',
       edit: 'Modifier le tableau',
       view: 'Voir le tableau',
-      fillOf: 'Remplir le tableau de l’étape {position}',
-      viewOf: 'Voir le tableau de l’étape {position}',
       nowLocked: 'Le tableau est fermé.',
       resultsIn: 'Nouveaux résultats : {points} points gagnés au total.',
       corrected: 'Un résultat a été corrigé : vos issues et vos points ont été recalculés.',
@@ -2944,7 +2942,6 @@ export const fr = {
       tbd: 'Participants à déterminer',
       notScheduled: 'Horaire à définir',
       follow: 'Voir dans le tableau',
-      followOf: 'Voir le match {number} de l’étape {position} dans le tableau',
     },
     competition: {
       title: 'Compétition',

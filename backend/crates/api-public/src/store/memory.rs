@@ -2974,7 +2974,7 @@ impl AuthStore for MemoryStore {
         tournament_id: Uuid,
         expected_revision: String,
         predictions: Vec<super::Resolved>,
-        answers: Vec<super::Resolved>,
+        results: super::QuestionResults,
         settled: bool,
     ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let state = self.state();
@@ -2985,7 +2985,7 @@ impl AuthStore for MemoryStore {
         let result = self.save_resolution_now(
             tournament_id,
             predictions,
-            answers,
+            results,
             settled,
             Some(expected_revision),
         );
