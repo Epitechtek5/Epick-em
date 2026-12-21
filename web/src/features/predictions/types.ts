@@ -243,6 +243,7 @@ export interface BracketSummary {
   locks_at: string | null
   picked: number
   total: number
+  possible_points: number
   rounds: Array<{ bracket: Bracket | null; round: number | null; points: number }>
 }
 

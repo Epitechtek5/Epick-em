@@ -253,6 +253,18 @@ impl MemoryStore {
         Ok(())
     }
 
+    /// Marque l'adresse du compte comme vérifiée, sans passer par le lien envoyé par e-mail.
+    pub fn verify_email(&self, username: &str) {
+        let mut state = self.state();
+        if let Some(user) = state
+            .users
+            .iter_mut()
+            .find(|user| user.username.eq_ignore_ascii_case(username))
+        {
+            user.email_verified_at.get_or_insert_with(now_rfc3339);
+        }
+    }
+
     /// Change le rôle d'un compte existant (les inscriptions créent toujours un `User`).
     pub fn set_role(&self, username: &str, role: Role) {
         let mut state = self.state();
@@ -2962,7 +2974,7 @@ impl AuthStore for MemoryStore {
         tournament_id: Uuid,
         expected_revision: String,
         predictions: Vec<super::Resolved>,
-        answers: Vec<super::Resolved>,
+        results: super::QuestionResults,
         settled: bool,
     ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let state = self.state();
@@ -2973,7 +2985,7 @@ impl AuthStore for MemoryStore {
         let result = self.save_resolution_now(
             tournament_id,
             predictions,
-            answers,
+            results,
             settled,
             Some(expected_revision),
         );

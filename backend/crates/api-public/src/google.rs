@@ -295,10 +295,14 @@ impl OidcProvider for GoogleHttp {
 }
 
 #[cfg(test)]
+#[path = "../../../test-support/http.rs"]
+mod test_server;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    fn provider(server: &actix_test::TestServer) -> GoogleHttp {
+    fn provider(server: &test_server::TestServer) -> GoogleHttp {
         let config = GoogleConfig {
             client_id: "test-client".into(),
             client_secret: "test-secret".into(),
@@ -306,8 +310,8 @@ mod tests {
             web_redirect_uri: None,
         };
         GoogleHttp {
-            token_endpoint: server.url("/token"),
-            jwks_uri: server.url("/certs"),
+            token_endpoint: format!("http://{}/token", server.addr),
+            jwks_uri: format!("http://{}/certs", server.addr),
             ..GoogleHttp::new(&config).unwrap()
         }
     }
@@ -317,7 +321,7 @@ mod tests {
         use actix_web::{App, HttpResponse, web};
         use std::collections::HashMap;
 
-        let server = actix_test::start(|| {
+        let server = test_server::start!(|| {
             App::new().route(
                 "/token",
                 web::post().to(|form: web::Form<HashMap<String, String>>| async move {
@@ -372,7 +376,7 @@ mod tests {
 
         let calls = web::Data::new(AtomicUsize::new(0));
         let counter = calls.clone();
-        let server = actix_test::start(move || {
+        let server = test_server::start!(move || {
             App::new().app_data(counter.clone()).route(
                 "/certs",
                 web::get().to(|calls: web::Data<AtomicUsize>| async move {

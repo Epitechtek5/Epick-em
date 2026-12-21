@@ -4,7 +4,7 @@
 Uses real API authorization, Argon2 password hashing, registration, scoring and
 match lifecycle logic. Requires a backend containing Tournament, Step and Match.
 
-Run against a fresh local database with migration 0016 applied, RESEND_API_KEY unset and
+Run against a fresh local database with all migrations applied, RESEND_API_KEY unset and
 PUSH_ENABLED=false. Fixture addresses use example.test and cannot receive real email. Register
 real push tokens by signing in on a physical device. The manifest records settings and profile
 pictures for manual verification.
@@ -171,7 +171,14 @@ def create_users(api: Api, admin_name: str, exec_prefix: list[str]) -> dict[str,
     return created
 
 
-def configure_accounts(api: Api, users: dict[str, dict[str, str]]) -> dict[str, Any]:
+def picture_presets(api: Api) -> list[str]:
+    presets = [item["id"] for item in api.request("GET", "/pictures/defaults")]
+    if not presets:
+        raise RuntimeError("The API returned no default pictures")
+    return presets
+
+
+def configure_accounts(api: Api, users: dict[str, dict[str, str]], presets: list[str]) -> dict[str, Any]:
     """Persist varied settings through the same endpoints as the mobile app."""
     profiles: dict[str, Any] = {}
     for index, (username, user) in enumerate(users.items()):
@@ -197,14 +204,13 @@ def configure_accounts(api: Api, users: dict[str, dict[str, str]]) -> dict[str, 
             raise RuntimeError(f"Settings did not persist for {username}")
 
         # Keep some accounts without a picture to exercise the avatar fallback.
-        picture_url = (
-            "https://api.dicebear.com/9.x/shapes/png?"
-            + urllib.parse.urlencode({"seed": username})
-            if index % 3 else ""
-        )
-        api.request("PATCH", "/me/update", {"picture_url": picture_url}, user["token"], expected=(200,))
+        picture_url = None
+        if index % 3:
+            picture_url = f"/pictures/users/{user['id']}"
+            api.request("PUT", picture_url, {"preset": presets[index % len(presets)]},
+                        user["token"], expected=(204,))
         profile = api.get("/me", user["token"])
-        if profile.get("picture_url") != (picture_url or None):
+        if profile.get("picture_url") != picture_url:
             raise RuntimeError(f"Profile picture did not persist for {username}")
         profiles[username] = {
             "settings": stored,
@@ -228,15 +234,16 @@ def create_stat(api: Api, admin: str, game_id: str, name: str, key: str, kind: s
 
 
 def create_global_teams(
-    api: Api, users: dict[str, dict[str, str]], game_id: str, admin_token: str
+    api: Api, users: dict[str, dict[str, str]], game_id: str, admin_token: str, presets: list[str]
 ) -> dict[str, dict[str, str]]:
     result: dict[str, dict[str, str]] = {}
-    for name, tag, owner, second, substitute in TEAMS:
+    for index, (name, tag, owner, second, substitute) in enumerate(TEAMS):
         token = users[owner]["token"]
-        image = "https://api.dicebear.com/9.x/shapes/png?" + urllib.parse.urlencode({"seed": name})
         team = api.post("/teams", {
-            "game_id": game_id, "name": name, "tag": tag, "picture_url": image,
+            "game_id": game_id, "name": name, "tag": tag,
         }, token)
+        api.request("PUT", f"/pictures/teams/{team['id']}", {"preset": presets[index % len(presets)]},
+                    token, expected=(204,))
         # L'ajout de membres est réservé aux administrateurs (require_admin côté API).
         api.post(f"/teams/{team['id']}/members", {
             "user_id": users[second]["id"], "role": "member"
@@ -943,7 +950,8 @@ def main() -> int:
         "/verify-email": ("post",),
         "/me/settings": ("get", "patch"),
         "/me/push-tokens": ("post", "delete"),
-        "/me/update": ("patch",),
+        "/pictures/defaults": ("get",),
+        "/pictures/{kind}/{id}": ("put",),
         "/seasons": ("get", "post"),
         "/groups": ("get", "post"),
     }
@@ -970,12 +978,13 @@ def main() -> int:
             "Reset the local database (`make reset`) and seed again."
         )
 
+    presets = picture_presets(api)
     print("Creating accounts via /register (backend hashes passwords)...")
     users = create_users(api, args.admin, exec_prefix)
     admin = users[args.admin]["token"]
 
     print("Configuring account settings and profile pictures...")
-    profiles = configure_accounts(api, users)
+    profiles = configure_accounts(api, users, presets)
 
     print("Creating games and statistics...")
     # Migrations may preseed Counter-Strike 2, so reuse games by name when found.
@@ -1005,7 +1014,7 @@ def main() -> int:
     wins = ensure_stat(chess["id"], "Wins", "wins", "flat")
 
     print("Creating global teams...")
-    global_teams = create_global_teams(api, users, cs2["id"], admin)
+    global_teams = create_global_teams(api, users, cs2["id"], admin, presets)
 
     print("Creating tournaments, steps and real matches...")
     created: dict[str, TournamentData] = {}

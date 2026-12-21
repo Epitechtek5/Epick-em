@@ -202,7 +202,7 @@ export default function TournamentsScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     className={
-                      'min-h-11 justify-center rounded-full border px-3 ' +
+                      'min-h-12 justify-center rounded-full border px-3 ' +
                       (selected
                         ? 'border-primary bg-accent'
                         : 'border-border bg-card')

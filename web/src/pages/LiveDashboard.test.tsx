@@ -140,7 +140,7 @@ describe('Écran en direct (/live)', () => {
     await screen.findByRole('region', { name: /^En cours/ })
 
     // Suivre le match en cours dans le tableau : le focus va sur sa carte.
-    await user.click(await screen.findByRole('button', { name: /Voir le match 1 de l’étape 2 dans le tableau/ }))
+    await user.click(await screen.findByRole('button', { name: 'Voir dans le tableau Étape 2 · Match 1' }))
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-match-id', SEMI_1_ID))
 
     // Liste par ronde, équivalent du tableau graphique.

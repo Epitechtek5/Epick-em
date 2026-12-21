@@ -258,7 +258,7 @@ function PublicParticipants({ tournament }: { tournament: PublicTournament }) {
         </ul>
       ) : null}
       {state.status === 'success' && (page > 1 || hasNext) ? (
-        <nav aria-label={t('tournaments.participants.pagination')} className="flex items-center justify-between gap-3">
+        <nav aria-label={t('tournaments.participants.pagination')} className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             <Icon icon={ArrowLeft01Icon} />
             {t('games.previous')}

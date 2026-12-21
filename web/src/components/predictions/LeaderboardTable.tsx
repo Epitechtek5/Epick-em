@@ -23,7 +23,12 @@ export function LeaderboardTable({
   const { userId } = useAuth()
   const number = new Intl.NumberFormat(lang)
   return (
-    <div className="overflow-x-auto rounded-xl ring-1 ring-foreground/10">
+    <div
+      role="group"
+      aria-label={caption}
+      tabIndex={0}
+      className="overflow-x-auto rounded-xl ring-1 ring-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
       <table className={cn('w-full text-left', large ? 'text-lg' : 'text-sm')}>
         <caption className="sr-only">{caption}</caption>
         <thead>

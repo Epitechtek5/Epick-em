@@ -45,7 +45,8 @@ export function BracketPredictionsSection({ tournamentId, version }: { tournamen
       <ul className="grid gap-3 sm:grid-cols-2">
         {brackets.map((bracket) => {
           const title = t('predictions.bracket.titleOf', { position: bracket.step_position })
-          const possible = bracket.rounds.reduce((sum, round) => sum + round.points, 0)
+          const possible = bracket.possible_points
+          const action = t(bracket.locked ? 'predictions.bracket.view' : bracket.picked > 0 ? 'predictions.bracket.edit' : 'predictions.bracket.fill')
           return (
             <li key={bracket.step_id} className="grid content-start gap-2 rounded-xl bg-background/60 p-4 ring-1 ring-foreground/10 dark:bg-input/20">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -64,11 +65,11 @@ export function BracketPredictionsSection({ tournamentId, version }: { tournamen
                 {possible > 0 ? ` · ${t('predictions.bracket.upTo', { points: formatPoints(lang, possible) })}` : null}
               </p>
               <Link
+                aria-label={`${action} · ${title}`}
                 to={`/tournaments/${tournamentId}/steps/${bracket.step_id}/bracket-prediction`}
                 className={buttonVariants({ variant: bracket.locked ? 'outline' : 'default', size: 'sm', className: 'justify-self-start' })}
-                aria-label={t(bracket.locked ? 'predictions.bracket.viewOf' : 'predictions.bracket.fillOf', { position: bracket.step_position })}
               >
-                {t(bracket.locked ? 'predictions.bracket.view' : bracket.picked > 0 ? 'predictions.bracket.edit' : 'predictions.bracket.fill')}
+                {action}
                 <Icon icon={ArrowRight01Icon} />
               </Link>
             </li>

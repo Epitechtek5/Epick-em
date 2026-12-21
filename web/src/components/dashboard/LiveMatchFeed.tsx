@@ -106,11 +106,11 @@ function FeedMatch({
             variant="ghost"
             size="sm"
             className="justify-self-start"
-            aria-label={t('liveDashboard.feed.followOf', { number, position: step.position })}
+            aria-labelledby={`${titleId}-action ${titleId}`}
             onClick={() => onFollow(match)}
           >
             <Icon icon={HierarchyIcon} />
-            {t('liveDashboard.feed.follow')}
+            <span id={`${titleId}-action`}>{t('liveDashboard.feed.follow')}</span>
           </Button>
         ) : null}
       </article>

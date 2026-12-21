@@ -5,7 +5,7 @@ import { FormMessage } from '@/components/ui/feedback';
 import { useTranslation } from '@/i18n';
 import { Link, Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -131,13 +131,23 @@ export default function LoginScreen() {
               if (!initializing) void submit();
             }}
           />
-          <Link href="/enroll-email">
-            <Text>{t('verification.enroll')}</Text>
+          <Link href="/enroll-email" asChild>
+            <Pressable
+              accessibilityRole="link"
+              className="min-h-12 min-w-12 justify-center"
+            >
+              <Text>{t('verification.enroll')}</Text>
+            </Pressable>
           </Link>
-          <Link href="/forgot-password" className="self-end">
-            <Text className="text-sm font-semibold text-primary">
-              {t('login.forgotPassword')}
-            </Text>
+          <Link href="/forgot-password" asChild>
+            <Pressable
+              accessibilityRole="link"
+              className="min-h-12 min-w-12 justify-center self-end"
+            >
+              <Text className="text-sm font-semibold text-primary">
+                {t('login.forgotPassword')}
+              </Text>
+            </Pressable>
           </Link>
         </View>
 
@@ -168,14 +178,19 @@ export default function LoginScreen() {
       <Button variant="ghost" onPress={() => router.push('/help')}>
         <Text>{copy.help}</Text>
       </Button>
-      <View className="flex-row flex-wrap justify-center gap-1">
+      <View className="flex-row flex-wrap items-center justify-center gap-1">
         <Text className="text-sm text-muted-foreground">
           {t('login.noAccount')}
         </Text>
-        <Link href="/register">
-          <Text className="font-semibold text-primary">
-            {t('login.create')}
-          </Text>
+        <Link href="/register" asChild>
+          <Pressable
+            accessibilityRole="link"
+            className="min-h-12 min-w-12 justify-center"
+          >
+            <Text className="font-semibold text-primary">
+              {t('login.create')}
+            </Text>
+          </Pressable>
         </Link>
       </View>
     </AuthScreen>

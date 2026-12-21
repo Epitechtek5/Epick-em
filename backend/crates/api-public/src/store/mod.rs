@@ -58,7 +58,7 @@ pub use self::pickem::{
     Answer, AnswerInput, BracketPredictionInput, Cancellation, CancellationReason, DuelScore,
     LeaderboardEntry, LeaderboardFilter, NewCancellation, PickOutcome, PickemStore, Prediction,
     PredictionConfig, PredictionConfigInput, PredictionInput, PredictionMode, Question,
-    QuestionInput, QuestionKind, QuestionUpdate, Resolved,
+    QuestionInput, QuestionKind, QuestionResults, QuestionUpdate, Resolution, Resolved, Truth,
 };
 pub use self::postgres::PgStore;
 pub use self::projection::{
@@ -1025,7 +1025,7 @@ pub trait AuthStore: SecurityStore + PictureStore + Send + Sync {
         tournament_id: Uuid,
         expected_revision: String,
         predictions: Vec<Resolved>,
-        answers: Vec<Resolved>,
+        results: QuestionResults,
         settled: bool,
     ) -> Result<Vec<LedgerEntry>, StoreError>;
     async fn commit_competition_correction(

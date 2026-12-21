@@ -6,7 +6,8 @@ module.exports = {
     require('jest-expo/jest-preset').transformIgnorePatterns.map((pattern) =>
       pattern.replace(
         '.pnpm|react-native',
-        '.pnpm|@rn-primitives|react-native',
+        // The SVG selector engine and its DOM helpers ship ES modules.
+        '.pnpm|@rn-primitives|css-select|css-what|boolbase|domhandler|domutils|dom-serializer|domelementtype|entities|nth-check|react-native',
       ),
     ),
   testMatch: ['**/__tests__/**/*.test.[jt]s?(x)'],

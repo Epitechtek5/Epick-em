@@ -22,7 +22,7 @@ export function PasswordInput(props: ComponentProps<typeof Input>) {
       <Button
         variant="ghost"
         size="icon"
-        className="absolute right-1 min-h-11 min-w-11"
+        className="absolute right-1"
         disabled={props.editable === false}
         accessibilityLabel={t(
           visible ? 'common.hidePassword' : 'common.showPassword',

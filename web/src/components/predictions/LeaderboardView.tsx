@@ -138,12 +138,12 @@ export function LeaderboardView({
         </Button>
       ) : null}
       {shown && shown.rows.length > 0 ? (
-        <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
+        <div aria-busy={loading} className="min-w-0 aria-busy:opacity-60">
           <LeaderboardTable rows={shown.rows} caption={title} />
         </div>
       ) : null}
       {shown && shown.rows.length > 0 && (loading || page > 1 || shown.hasNext) ? (
-        <nav aria-label={t('predictions.leaderboard.pagination')} className="flex items-center justify-between gap-3">
+        <nav aria-label={t('predictions.leaderboard.pagination')} className="flex flex-wrap items-center justify-between gap-3">
           {/* aria-disabled plutôt que disabled : un bouton désactivé perd le focus clavier. */}
           <Button
             variant="outline"

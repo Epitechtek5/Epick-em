@@ -7,7 +7,7 @@ import { FormMessage } from '@/components/ui/feedback';
 import { useTranslation } from '@/i18n';
 import { Link, Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -210,14 +210,19 @@ export default function RegisterScreen() {
         <GoogleSignInButton disabled={isSubmitting} />
       </View>
 
-      <View className="flex-row flex-wrap justify-center gap-1">
+      <View className="flex-row flex-wrap items-center justify-center gap-1">
         <Text className="text-sm text-muted-foreground">
           {t('register.hasAccount')}
         </Text>
-        <Link href="/login">
-          <Text className="font-semibold text-primary">
-            {t('login.submit')}
-          </Text>
+        <Link href="/login" asChild>
+          <Pressable
+            accessibilityRole="link"
+            className="min-h-12 min-w-12 justify-center"
+          >
+            <Text className="font-semibold text-primary">
+              {t('login.submit')}
+            </Text>
+          </Pressable>
         </Link>
       </View>
     </AuthScreen>

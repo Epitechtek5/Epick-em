@@ -128,27 +128,7 @@ pub struct TournamentFacts {
     pub games: Vec<MatchGame>,
 }
 
-/// Ce qui est établi pour une question.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Truth {
-    /// Inscrits gagnants (plusieurs en cas d'égalité).
-    Participants(Vec<Uuid>),
-    /// Choix gagnants (plusieurs en cas d'égalité), par clé d'option.
-    Choices(Vec<String>),
-    Number(f64),
-    /// Classement du premier au dernier.
-    Order(Vec<Uuid>),
-    Boolean(bool),
-}
-
-/// État d'une question. Distingue une donnée **pas encore arrivée** (`Pending`) d'une donnée
-/// **définitivement absente** (`Void`, avec son motif).
-#[derive(Debug, Clone, PartialEq)]
-pub enum Resolution {
-    Pending,
-    Void(CancellationReason),
-    Known(Truth),
-}
+pub use crate::store::{Resolution, Truth};
 
 fn numeric(value: &Value) -> Option<f64> {
     value.as_f64()
@@ -804,25 +784,23 @@ pub async fn resolve_tournament(
         awards: AwardChanges::default(),
         ledger: Vec::new(),
     };
+    let results = crate::store::QuestionResults {
+        answers: resolved_answers,
+        decisions: resolutions,
+    };
     report.ledger = if let Some(revision) = revision {
         store
             .commit_competition_resolution(
                 tournament_id,
                 revision,
                 resolved_predictions,
-                resolved_answers,
+                results,
                 settled,
             )
             .await?
     } else {
         pickem
-            .save_resolution(
-                tournament_id,
-                resolved_predictions,
-                resolved_answers,
-                settled,
-                None,
-            )
+            .save_resolution(tournament_id, resolved_predictions, results, settled, None)
             .await?
     };
     // Après l'écriture des issues : rejouer ne recrée aucune annulation déjà enregistrée.

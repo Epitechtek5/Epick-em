@@ -8,7 +8,12 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
-import { ApiError, configureSessionRequest } from '@/lib/api';
+import {
+  ApiError,
+  type AuthenticatedRequest,
+  configureSessionRequest,
+  releaseSessionRequest,
+} from '@/lib/api';
 import { revokeCurrentPushToken } from '@/features/notifications/registration';
 import { SessionClient } from './client';
 import { cancelGoogle } from './google';
@@ -80,14 +85,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [client]);
 
   useEffect(() => {
+    const request: AuthenticatedRequest = (path, options) => {
+      if (verifyingIdentity.current)
+        return Promise.reject(
+          new ApiError(401, 'Session verification is required'),
+        );
+      return client.request(path, options);
+    };
     configureSessionRequest(
-      (path, options) => {
-        if (verifyingIdentity.current)
-          return Promise.reject(
-            new ApiError(401, 'Session verification is required'),
-          );
-        return client.request(path, options);
-      },
+      request,
       client.invalidate,
       <T,>(token: string, path: string) =>
         verifyingIdentity.current ? undefined : client.peek<T>(token, path),
@@ -99,7 +105,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       else if (client.session) void refreshUser().catch(() => undefined);
     });
     return () => {
-      configureSessionRequest(null);
+      releaseSessionRequest(request);
       subscription.remove();
     };
   }, [client, refreshUser, retryRestore]);

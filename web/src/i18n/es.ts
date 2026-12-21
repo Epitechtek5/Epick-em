@@ -933,8 +933,6 @@ export const es: Messages = {
       fill: 'Completar el cuadro',
       edit: 'Modificar el cuadro',
       view: 'Ver el cuadro',
-      fillOf: 'Completar el cuadro de la fase {position}',
-      viewOf: 'Ver el cuadro de la fase {position}',
       nowLocked: 'El cuadro está cerrado.',
       resultsIn: 'Nuevos resultados: {points} puntos ganados en total.',
       corrected: 'Se ha corregido un resultado: tus resultados y puntos se han recalculado.',
@@ -2925,7 +2923,6 @@ export const es: Messages = {
       tbd: 'Participantes por determinar',
       notScheduled: 'Horario por confirmar',
       follow: 'Ver en el cuadro',
-      followOf: 'Ver el partido {number} de la fase {position} en el cuadro',
     },
     competition: {
       title: 'Competición',

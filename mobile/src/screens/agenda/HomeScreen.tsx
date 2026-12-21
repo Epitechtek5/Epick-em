@@ -38,7 +38,7 @@ function HeadingLink({
 }) {
   const { colorScheme } = useColorScheme();
   return (
-    <View className="min-h-11 flex-row items-center justify-between gap-2">
+    <View className="min-h-12 flex-row items-center justify-between gap-2">
       <Text
         accessibilityRole="header"
         className="min-w-0 flex-1 text-[20px] font-bold tracking-tight text-foreground"
@@ -48,7 +48,7 @@ function HeadingLink({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        className="min-h-11 max-w-[46%] flex-row items-center justify-end gap-0.5"
+        className="min-h-12 max-w-[46%] flex-row items-center justify-end gap-0.5"
       >
         <Text
           numberOfLines={2}

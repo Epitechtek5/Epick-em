@@ -144,7 +144,7 @@ export function StageLinks({
         <Pressable
           key={step.id}
           accessibilityRole="button"
-          className="min-h-11 flex-row items-center gap-2"
+          className="min-h-12 flex-row items-center gap-2"
           onPress={() =>
             router.push({
               pathname:

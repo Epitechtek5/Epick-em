@@ -3348,6 +3348,11 @@ export interface components {
             locked: boolean;
             locks_at?: string | null;
             picked: number;
+            /**
+             * Format: double
+             * @description Sum of the weighted points of all competitive matches, excluding byes.
+             */
+            possible_points: number;
             rounds: components["schemas"]["RoundScoring"][];
             /** Format: uuid */
             step_id: string;

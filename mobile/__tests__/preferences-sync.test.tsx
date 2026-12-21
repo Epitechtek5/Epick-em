@@ -58,6 +58,31 @@ beforeEach(() => {
   });
 });
 
+it('does not start a settings request when storage resolves after unmount', async () => {
+  let resolveRead!: (value: string | null) => void;
+  const pending = new Promise<string | null>((resolve) => {
+    resolveRead = resolve;
+  });
+  jest
+    .mocked(SecureStore.getItemAsync)
+    .mockResolvedValueOnce(null)
+    .mockReturnValueOnce(pending);
+  const view = await render(
+    <PreferencesProvider accountId="account-a">
+      <Probe />
+    </PreferencesProvider>,
+  );
+  await waitFor(() =>
+    expect(SecureStore.getItemAsync).toHaveBeenCalledTimes(2),
+  );
+  await view.unmount();
+  await act(async () => {
+    resolveRead(JSON.stringify({ theme: 'dark', language: 'es' }));
+  });
+  expect(getSettings).not.toHaveBeenCalled();
+  expect(updateSettings).not.toHaveBeenCalled();
+});
+
 it('migrates legacy local preferences once and scopes them to the account', async () => {
   storage.set(
     'epickem.preferences',

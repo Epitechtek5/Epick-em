@@ -281,6 +281,7 @@ describe('Classements par portée', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Saison Hiver 2026' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Saison' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('rowheader', { name: /alice \(vous\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Saison Hiver 2026' })).toHaveAttribute('tabindex', '0')
     expect(calls.some((call) => call.path.startsWith(`/seasons/${SEASON_ID}/leaderboard?limit=26&offset=0`))).toBe(true)
     await user.selectOptions(screen.getByLabelText('Saison'), autumn.id)
     expect(await screen.findByRole('heading', { level: 2, name: 'Saison Automne 2026' })).toBeInTheDocument()
@@ -413,7 +414,7 @@ describe('Récompenses et points', () => {
       history: [
         change(),
         change({ id: 2, source: 'answer', subject_id: QUESTION_ID, new_points: 30 }),
-        change({ id: 3, reason: 'correction', old_outcome: 'correct', new_outcome: 'incorrect', old_points: 10, new_points: 0, revision: 'r42' }),
+        change({ id: 3, reason: 'correction', old_outcome: 'correct', new_outcome: 'incorrect', old_points: 10, new_points: 0, revision: 'ab'.repeat(32) }),
       ],
     })
     renderApp('/rewards')
@@ -435,7 +436,7 @@ describe('Récompenses et points', () => {
     expect(history).toHaveLength(3)
     // Du plus récent au plus ancien : la correction d'abord.
     expect(history[0]).toHaveTextContent('Correction')
-    expect(history[0]).toHaveTextContent('révision r42')
+    expect(history[0]).toHaveTextContent(`révision ${'ab'.repeat(32)}`)
     expect(history[0]).toHaveTextContent('Juste → Faux · 10 → 0 pts')
     expect(history[0]).toHaveTextContent('-10 pts')
     expect(within(history[0]).getByRole('link', { name: 'Match 3 · alice – bob' })).toHaveAttribute(

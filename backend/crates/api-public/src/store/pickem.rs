@@ -206,6 +206,7 @@ pub struct Question {
 
 #[derive(Debug, Clone)]
 pub struct QuestionInput {
+    pub actor_id: Uuid,
     pub tournament_id: Uuid,
     pub kind: QuestionKind,
     pub params: Value,
@@ -251,6 +252,37 @@ pub struct Resolved {
     pub id: Uuid,
     pub outcome: PickOutcome,
     pub points: f64,
+}
+
+/// Ce qui est établi pour une question.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Truth {
+    /// Inscrits gagnants (plusieurs en cas d'égalité).
+    Participants(Vec<Uuid>),
+    /// Choix gagnants (plusieurs en cas d'égalité), par clé d'option.
+    Choices(Vec<String>),
+    Number(f64),
+    /// Classement du premier au dernier.
+    Order(Vec<Uuid>),
+    Boolean(bool),
+}
+
+/// État d'une question. Distingue une donnée **pas encore arrivée** (`Pending`) d'une donnée
+/// **définitivement absente** (`Void`, avec son motif).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case", tag = "state", content = "result")]
+pub enum Resolution {
+    Pending,
+    Void(CancellationReason),
+    Known(Truth),
+}
+
+/// Every question is resolved, including those with no spectator answers.
+#[derive(Debug, Default)]
+pub struct QuestionResults {
+    pub answers: Vec<Resolved>,
+    pub decisions: std::collections::HashMap<Uuid, Resolution>,
 }
 
 /// Ligne d'un classement des spectateurs.
@@ -368,7 +400,7 @@ pub trait PickemStore: Send + Sync {
         &self,
         tournament_id: Uuid,
         predictions: Vec<Resolved>,
-        answers: Vec<Resolved>,
+        results: QuestionResults,
         settled: bool,
         revision: Option<String>,
     ) -> Result<Vec<super::LedgerEntry>, StoreError>;

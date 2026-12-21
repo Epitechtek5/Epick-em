@@ -108,6 +108,11 @@ describe('Tournoi importé : fiche', () => {
     const phases = within(section.getByRole('list', { name: 'Phases' })).getAllByRole('heading')
     expect(phases.map((item) => item.textContent)).toEqual(['Poules', 'Top 8'])
     expect(section.getByText('Groupe A1')).toBeInTheDocument()
+    // L'épreuve garde sa page d'origine, même quand ses données viennent d'un rejeu (source jsonfile).
+    expect(section.getByRole('link', { name: /Page d’origine/ })).toHaveAttribute(
+      'href',
+      'https://www.start.gg/tournament/genesis-10/event/ultimate-singles',
+    )
 
     await user.click(section.getByRole('button', { name: 'Participants' }))
     expect(section.getByText('Tête de série 1')).toBeInTheDocument()

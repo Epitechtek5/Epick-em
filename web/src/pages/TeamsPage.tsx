@@ -143,7 +143,7 @@ export default function TeamsPage() {
       ) : null}
 
       {teams.length > 0 ? (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('teams.list')}>
+        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('teams.list')}>
           {teams.map((team) => (
             <li key={team.id}>
               <TeamCard
@@ -161,7 +161,7 @@ export default function TeamsPage() {
       ) : null}
 
       {state.status === 'success' && (page > 1 || hasNext) ? (
-        <nav aria-label={t('teams.pagination')} className="flex items-center justify-between gap-3">
+        <nav aria-label={t('teams.pagination')} className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" disabled={page <= 1} onClick={() => update({ page: page - 1 })}>
             <Icon icon={ArrowLeft01Icon} />
             {t('games.previous')}

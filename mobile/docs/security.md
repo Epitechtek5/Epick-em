@@ -1,5 +1,21 @@
 # Dependency security
 
+## Dependency updates: 2026-12-21
+
+Expo SDK 58 pins `react-native-svg` to 15.16.0. Its default selector engine
+depends on the vulnerable `css-what` 6.x line. The scoped npm override selects
+`css-select` 7.0.0 for that SVG version only. The lockfile resolves its supported
+parser range to `css-what` 8.1.0. All three parser exceptions have been removed.
+Jest transforms the ESM selector packages. The SVG regression test checks that
+the native SVG adapter applies a style only to the matching shape.
+
+Run `npm audit`, `npm audit --omit=dev` and `node scripts/audit-security.mjs`
+after `npm ci`. Both dependency trees reported zero findings on this revision.
+When updating Expo or SVG, check `npm ls css-what` and remove the override once
+the upstream chain resolves a patched parser. Recheck the SVG test and APK.
+
+The following dependency findings and exceptions describe earlier reviews.
+
 ## Dependency updates: 2026-12-06
 
 The Expo compatibility updates stay on SDK 58. The lockfile uses patched releases of `cross-spawn`, `terser`, and `ws` within their parent dependency ranges. Existing modern `glob` and `minimatch` overrides now use patched releases. The `test-exclude` 6.0.0 override adopts 7.0.2 so the older Babel coverage plugin can use the maintained `glob` API through `test-exclude`.
@@ -25,7 +41,7 @@ installed 10.2.6 continues to fail CI. A global override to minimatch 11 was not
 used because legacy consumers call the pre-v9 CommonJS function export, which
 minimatch 11 no longer provides.
 
-## Current audit snapshot: 2026-10-28
+## Historical audit snapshot: 2026-10-28
 
 The raw npm reports contain 15 affected packages in the full tree and 13 in the production tree; every entry propagates the same low-severity `deepmerge` advisory. The strict gate temporarily accepts only `deepmerge` / `GHSA-gcqx-w48m-w2h4` through the November 28, 2026 review deadline. Raw `npm audit` still exits with status 1. The mobile security job succeeds only if both reports are valid, all findings match existing exceptions, and no exception has expired.
 

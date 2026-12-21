@@ -846,6 +846,7 @@ async fn create_question(
         .store
         .pickem()
         .create_question(QuestionInput {
+            actor_id: claims.sub,
             tournament_id: tournament.id,
             kind: request.kind,
             params,

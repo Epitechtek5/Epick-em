@@ -4652,7 +4652,7 @@ impl AuthStore for PgStore {
         tournament_id: Uuid,
         expected_revision: String,
         predictions: Vec<super::Resolved>,
-        answers: Vec<super::Resolved>,
+        results: super::QuestionResults,
         settled: bool,
     ) -> Result<Vec<super::LedgerEntry>, StoreError> {
         let mut tx = self.pool.begin().await?;
@@ -4679,7 +4679,7 @@ impl AuthStore for PgStore {
             &mut tx,
             tournament_id,
             predictions,
-            answers,
+            results,
             settled,
             Some(expected_revision),
         )

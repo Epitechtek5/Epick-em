@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0030-pickem-audit
+      author: epickem
+      changes:
+        - sql:
+            sql: |
+              -- Preserve the event even when its question, tournament or actor is removed.
+              CREATE TABLE pickem_audit (
+                id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                tournament_id uuid NOT NULL,
+                question_id uuid NOT NULL,
+                event text NOT NULL CHECK (event IN ('created', 'known', 'void', 'pending')),
+                actor_id uuid,
+                payload jsonb NOT NULL,
+                revision text,
+                created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+                CHECK ((event = 'created') = (actor_id IS NOT NULL))
+              );
+              CREATE INDEX pickem_audit_question_history ON pickem_audit (question_id, id DESC);
+              CREATE INDEX pickem_audit_tournament_history ON pickem_audit (tournament_id, id);
+      rollback:
+        - sql:
+            sql: DROP TABLE pickem_audit;

@@ -236,7 +236,7 @@ export function HomeMatchHero({
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={open}
-        className="min-h-11 flex-row items-center justify-between gap-2 rounded-[10px] bg-[#f8f2ff] px-3 py-2 active:bg-[#e2d4f0]"
+        className="min-h-12 flex-row items-center justify-between gap-2 rounded-[10px] bg-[#f8f2ff] px-3 py-2 active:bg-[#e2d4f0]"
       >
         <Text className="text-[14px] font-bold text-[#391158]">
           {t('navigation.homeView.open')}

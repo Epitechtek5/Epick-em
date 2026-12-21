@@ -41,7 +41,7 @@ export const SOURCE: TournamentSource = {
         external_id: '900',
         name: 'Ultimate Singles',
         game: 'Super Smash Bros. Ultimate',
-        url: null,
+        url: 'https://www.start.gg/tournament/genesis-10/event/ultimate-singles',
         starts_at: null,
         state: 'active',
         entrant_count: 2,

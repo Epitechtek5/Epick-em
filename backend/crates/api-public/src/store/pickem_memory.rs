@@ -376,11 +376,11 @@ impl PickemStore for MemoryStore {
         &self,
         tournament_id: Uuid,
         predictions: Vec<Resolved>,
-        answers: Vec<Resolved>,
+        results: super::QuestionResults,
         settled: bool,
         revision: Option<String>,
     ) -> Result<Vec<LedgerEntry>, StoreError> {
-        self.save_resolution_now(tournament_id, predictions, answers, settled, revision)
+        self.save_resolution_now(tournament_id, predictions, results, settled, revision)
     }
 
     async fn list_prediction_configs(
@@ -573,7 +573,7 @@ impl super::MemoryStore {
         &self,
         tournament_id: Uuid,
         predictions: Vec<Resolved>,
-        answers: Vec<Resolved>,
+        results: super::QuestionResults,
         settled: bool,
         revision: Option<String>,
     ) -> Result<Vec<LedgerEntry>, StoreError> {
@@ -601,7 +601,7 @@ impl super::MemoryStore {
                 p.updated_at = now.clone();
             }
         }
-        for resolved in answers {
+        for resolved in results.answers {
             if let Some(a) = state
                 .answers
                 .iter_mut()

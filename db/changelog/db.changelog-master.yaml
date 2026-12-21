@@ -70,3 +70,5 @@ databaseChangeLog:
       file: changelog/0028-spectator-follows-and-inbox.yaml
   - include:
       file: changelog/0029-binary-pictures.yaml
+  - include:
+      file: changelog/0030-pickem-audit.yaml

@@ -1,6 +1,8 @@
 name: Mobile native artifacts
 
 on:
+  push:
+    branches: [main]
   workflow_call:
     inputs:
       ref:
@@ -16,38 +18,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: android
-            runner: ubuntu-latest
-            api_variable: MOBILE_API_URL
-            script: build:android
-            artifact: epickem-android-demo
-            file: epickem-android-demo.apk
-          - platform: ios
-            runner: macos-26
-            api_variable: MOBILE_IOS_API_URL
-            script: build:ios:simulator
-            artifact: epickem-ios-simulator
-            file: epickem-ios-simulator.tar.gz
-    runs-on: ${{ matrix.runner }}
+        platform: ${{ fromJSON(github.event_name == 'push' && '["android"]' || '["android","ios"]') }}
+    runs-on: ${{ matrix.platform == 'android' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile
     env:
+      SOURCE_COMMIT: ${{ github.event_name == 'push' && github.sha || inputs.ref }}
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
       EPICKEM_BUILD_PROFILE: ${{ matrix.platform == 'android' && (vars.MOBILE_ANDROID_BUILD_PROFILE || 'demo') || 'demo' }}
-      EXPO_PUBLIC_API_URL: ${{ vars[matrix.api_variable] || vars.MOBILE_API_URL }}
+      EXPO_PUBLIC_API_URL: ${{ matrix.platform == 'ios' && vars.MOBILE_IOS_API_URL || vars.MOBILE_API_URL }}
+      ARTIFACT_NAME: ${{ matrix.platform == 'android' && 'epickem-android-demo' || 'epickem-ios-simulator' }}
+      ARTIFACT_FILE: ${{ matrix.platform == 'android' && 'epickem-android-demo.apk' || 'epickem-ios-simulator.tar.gz' }}
       PUBLIC_URL: ${{ vars.MOBILE_PUBLIC_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ env.SOURCE_COMMIT }}
           persist-credentials: false
       - name: Verify the source commit
-        env:
-          SOURCE_COMMIT: ${{ inputs.ref }}
         run: test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
       - uses: actions/setup-node@v4
         with:
@@ -55,6 +46,11 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
+      - name: Use the local emulator API for unconfigured main pushes
+        if: github.event_name == 'push' && !vars.MOBILE_API_URL && !vars.MOBILE_ANDROID_BUILD_PROFILE
+        run: |
+          echo 'EPICKEM_BUILD_PROFILE=demo-emulator' >> "$GITHUB_ENV"
+          echo 'EXPO_PUBLIC_API_URL=http://10.0.2.2:8080' >> "$GITHUB_ENV"
       - name: Validate public build configuration
         run: |
           node -e '
@@ -93,17 +89,20 @@ jobs:
       - name: Verify CocoaPods
         if: matrix.platform == 'ios'
         run: pod _1.17.0_ --version
-      - run: npm run ${{ matrix.script }}
+      - run: npm run build:android
+        if: matrix.platform == 'android'
+      - run: npm run build:ios:simulator
+        if: matrix.platform == 'ios'
       - name: Record artifact source
-        env:
-          ARTIFACT_NAME: ${{ matrix.artifact }}
-        run: git rev-parse HEAD > "build/${ARTIFACT_NAME}.commit"
+        run: |
+          test -s "build/$ARTIFACT_FILE"
+          git rev-parse HEAD > "build/${ARTIFACT_NAME}.commit"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: |
-            mobile/build/${{ matrix.file }}
-            mobile/build/${{ matrix.artifact }}.commit
+            mobile/build/${{ env.ARTIFACT_FILE }}
+            mobile/build/${{ env.ARTIFACT_NAME }}.commit
           if-no-files-found: error
           retention-days: 30
           overwrite: true
